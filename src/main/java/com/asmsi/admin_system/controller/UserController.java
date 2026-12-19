@@ -37,6 +37,12 @@ public class UserController {
     private com.asmsi.admin_system.inventory.CanvassSignerRepository canvassSigners;
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.accounting.PaymentApproverRepository paymentApprovers;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.repository.UserLoginStepRepository loginSteps;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.PositionStepService positionSteps;
     private final AuthUtil authUtil;
     private final AccessService accessService;
     private final UserAccessRepository userAccess;
@@ -92,6 +98,12 @@ public class UserController {
         java.util.Map<Long, java.util.Set<String>> canvassSteps = new java.util.HashMap<>();
         canvassSigners.findAll().forEach(cs -> canvassSteps.computeIfAbsent(cs.userId, k -> new java.util.HashSet<>()).add(cs.step));
         model.addAttribute("canvassSteps", canvassSteps);
+        java.util.Map<Long, java.util.Set<String>> flowBy = flows.byUser();
+        java.util.Set<Long> twoStep = new java.util.HashSet<>();
+        loginSteps.findAll().forEach(t -> { if (t.isOn()) twoStep.add(t.userId); });
+        model.addAttribute("flowBy", flowBy);
+        model.addAttribute("flowSteps", com.asmsi.admin_system.service.FlowService.Step.values());
+        Map<Long, Set<String>> fromPosition = positionSteps.byUser();
         for (User u : userService.getApprovedUsers()) {
             OrganizationNode n = nodeByUser.get(u.getId());
             UserAccess ua = accessByUser.get(u.getId());
@@ -111,6 +123,9 @@ public class UserController {
             d.put("canvassNote", cs.contains("NOTE"));
             d.put("canvassProcess", cs.contains("PROCESS"));
             d.put("paymentApprover", payApproverIds.contains(u.getId()));
+            d.put("flow", flowBy.getOrDefault(u.getId(), java.util.Set.of()));
+            d.put("positionSteps", fromPosition.getOrDefault(u.getId(), Set.of()));
+            d.put("twoStep", twoStep.contains(u.getId()));
             d.put("self", u.getId().equals(me));
             d.put("linked", n != null);
             d.put("position", n == null ? null : n.getTitle());
@@ -157,6 +172,7 @@ public class UserController {
     public String approveUser(@RequestParam("id") Long id, RedirectAttributes redirect) {
         userService.approveUser(id, authUtil.getCurrentUserId());
         accessService.changed();
+        positionSteps.sync();
         redirect.addFlashAttribute("success", "User approved. They can now sign in.");
         return "redirect:/users";
     }
@@ -193,6 +209,12 @@ public class UserController {
         for (OrganizationNode n : nodes.findByAccountUserId(userId)) { n.setAccountUserId(null); nodes.save(n); }
         userAccess.findById(userId).ifPresent(userAccess::delete);
         activations.deleteByUserId(userId);
+        // Someone who leaves must not keep a step of a flow: with them gone it goes back to whoever else is ticked.
+        flows.assign(userId, List.of());
+        if (quoteApprovers.existsById(userId)) quoteApprovers.deleteById(userId);
+        if (paymentApprovers.existsById(userId)) paymentApprovers.deleteById(userId);
+        canvassSigners.deleteAll(canvassSigners.findByUserId(userId));
+        loginSteps.findById(userId).ifPresent(loginSteps::delete);
         accessService.changed();
     }
 
@@ -210,6 +232,8 @@ public class UserController {
             @RequestParam(defaultValue = "false") boolean canvassNote,
             @RequestParam(defaultValue = "false") boolean canvassProcess,
             @RequestParam(defaultValue = "false") boolean paymentApprover,
+            @RequestParam(required = false, name = "flow") List<String> flow,
+            @RequestParam(defaultValue = "false") boolean resetTwoStep,
             @RequestParam(required = false, name = "modules") List<String> modules,
             RedirectAttributes redirect) {
 
@@ -241,6 +265,12 @@ public class UserController {
         updatedUser.setUsername(username.trim());
         updatedUser.setRole(role == null || role.isBlank() ? "user" : role);
         userService.updateUser(id, updatedUser);
+        // Steps that come with their position stay: they are changed on the org chart, and the form shows them locked.
+        Set<String> held = positionSteps.byUser().getOrDefault(id, Set.of());
+        quoteApprover |= held.contains("QUOTE_APPROVE"); paymentApprover |= held.contains("PAYMENT_APPROVE");
+        canvassApprove |= held.contains("CANVASS_APPROVE"); canvassNote |= held.contains("CANVASS_NOTE"); canvassProcess |= held.contains("CANVASS_PROCESS");
+        List<String> steps = new ArrayList<>(flow == null ? List.of() : flow);
+        steps.addAll(held);
         if (quoteApprover) { if (!quoteApprovers.existsById(id)) quoteApprovers.save(new com.asmsi.admin_system.entity.QuoteApprover(id)); }
         else if (quoteApprovers.existsById(id)) quoteApprovers.deleteById(id);
         setCanvassStep(id, "APPROVE", canvassApprove);
@@ -248,6 +278,9 @@ public class UserController {
         setCanvassStep(id, "PROCESS", canvassProcess);
         if (paymentApprover) { if (!paymentApprovers.existsById(id)) paymentApprovers.save(new com.asmsi.admin_system.accounting.PaymentApprover(id)); }
         else if (paymentApprovers.existsById(id)) paymentApprovers.deleteById(id);
+        flows.assign(id, steps);
+        positionSteps.sync();
+        if (resetTwoStep) loginSteps.findById(id).ifPresent(loginSteps::delete);
 
         UserAccess ua = userAccess.findById(id).orElse(new UserAccess(id));
         ua.setFollowDepartment(followDepartment);

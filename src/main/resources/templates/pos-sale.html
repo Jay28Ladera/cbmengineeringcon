@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sale')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Sale">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/POS/Sales}">Store sales</a></div><h1 class="page-title"><span th:text="${sale.number}"></span> <span class="status status-rejected" th:if="${sale.voided}">Void</span></h1>
+        <p class="page-sub" th:text="${store.name + ' · ' + #temporals.format(sale.soldAt, 'MMM d, yyyy h:mm a') + ' · ' + sale.cashierName}"></p></div>
+        <div class="page-actions"><a class="btn btn-outline" target="_blank" rel="noopener" th:href="@{/POS/Sales/{id}/receipt(id=${sale.id},copy=true)}"><i class="bi bi-printer"></i>Reprint</a>
+          <button th:if="${canVoid}" class="btn btn-danger-outline" type="button" data-open-dialog="voidDialog">Void</button>
+          <button th:if="${canReturn and myShift}" class="btn btn-primary" type="button" data-open-dialog="returnDialog"><i class="bi bi-arrow-return-left"></i>Return items</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="alert alert-info mb-3" th:if="${canReturn and !myShift}">To return items from this sale, open a shift in <b th:text="${store.name}"></b> first.</div>
+      <div class="alert alert-danger mb-3" th:if="${sale.voided}" th:text="${'Voided: ' + sale.voidReason + '. Approved by ' + sale.voidedBy + '.'}"></div>
+      <div class="row g-3"><div class="col-lg-8"><section class="panel"><div class="table-wrap"><table class="data-table"><thead><tr><th>Item</th><th class="num">Qty</th><th class="money">Price</th><th class="money">Discount</th><th class="money">Amount</th></tr></thead>
+        <tbody><tr th:each="l : ${lines}"><td><div class="cell-main" th:text="${l.name}"></div><div class="cell-sub mono" th:text="${l.code}"></div></td><td class="num"><span th:text="${@posFmt.q(l.qty) + ' ' + l.unit}"></span><div class="cell-sub text-danger" th:if="${l.returnedQty.signum() > 0}" th:text="${@posFmt.q(l.returnedQty) + ' returned'}"></div></td>
+          <td class="money" th:text="${@posFmt.m(l.price)}"></td><td class="money" th:text="${l.discount.signum() == 0 ? '' : @posFmt.m(l.discount)}"></td><td class="money" th:text="${@posFmt.m(l.shown)}"></td></tr></tbody></table></div></section>
+        <section class="panel" th:each="r : ${returns}"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-arrow-return-left"></i><span th:text="${r.number}"></span></h2><a class="btn btn-sm btn-outline" target="_blank" rel="noopener" th:href="@{/POS/Returns/{id}/receipt(id=${r.id})}"><i class="bi bi-printer"></i>Print</a></div>
+          <div class="panel-body small"><div th:each="x : ${returnLines[r.id]}" class="pos-kv"><span th:text="${@posFmt.q(x.qty) + ' × ' + x.name}"></span><span th:text="${@posFmt.m(x.amount)}"></span></div>
+            <div class="text-muted" th:text="${#temporals.format(r.returnedAt, 'MMM d, yyyy h:mm a') + ' · ' + r.reason + ' · ' + (r.restocked ? 'back in stock' : 'damaged, not restocked') + ' · approved by ' + r.approvedBy}"></div></div></section>
+      </div><div class="col-lg-4"><section class="panel"><div class="panel-body">
+        <div class="pos-kv"><span>Subtotal</span><span th:text="${@posFmt.m(sale.subtotal)}"></span></div>
+        <div class="pos-kv" th:if="${sale.discount.signum() > 0}"><span>Discount<small th:text="${(sale.discountReason ?: '') + (sale.discountRef == null ? '' : ' · ' + sale.discountRef) + (sale.approvedBy == null ? '' : ' · ' + sale.approvedBy)}"></small></span><span th:text="${'−' + @posFmt.m(sale.discount)}"></span></div>
+        <div class="pos-kv pos-kv-total"><span>Total</span><span th:text="${@posFmt.p(sale.total)}"></span></div>
+        <th:block th:if="${vatRegistered}"><div class="pos-kv small text-muted"><span>VATable sales</span><span th:text="${@posFmt.m(sale.vatable)}"></span></div><div class="pos-kv small text-muted"><span>VAT (12%)</span><span th:text="${@posFmt.m(sale.vat)}"></span></div><div class="pos-kv small text-muted"><span>VAT-exempt sales</span><span th:text="${@posFmt.m(sale.exempt)}"></span></div></th:block>
+        <hr /><div class="pos-kv" th:each="p : ${payments}"><span><span th:text="${p.methodLabel}"></span><small th:text="${p.reference}"></small></span><span th:text="${@posFmt.m(p.amount)}"></span></div>
+        <div class="pos-kv small text-muted" th:if="${sale.tendered.signum() > 0}"><span>Cash given / change</span><span th:text="${@posFmt.m(sale.tendered) + ' / ' + @posFmt.m(sale.changeDue)}"></span></div>
+        <div class="pos-kv" th:if="${sale.returned.signum() > 0}"><span>Returned</span><span class="text-danger" th:text="${'−' + @posFmt.m(sale.returned)}"></span></div>
+        <hr /><div class="small"><b th:text="${sale.customerName ?: 'Walk-in customer'}"></b><div th:if="${sale.customerTin}" th:text="${'TIN ' + sale.customerTin}"></div><div th:text="${sale.customerAddress}"></div><div th:if="${sale.invoiceNo}" th:text="${'BIR invoice no. ' + sale.invoiceNo}"></div><div th:text="${sale.note}"></div></div></div></section></div></div>
+      <dialog th:if="${canVoid}" class="app-dialog app-dialog-sm" id="voidDialog" aria-labelledby="vdT"><form th:action="@{/POS/Sales/{id}/void(id=${sale.id})}" method="post"><header class="dialog-header"><div><h2 id="vdT">Void this sale</h2><p>The items go back to stock. Give back whatever the customer paid.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="voidDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><label class="form-label" for="vd1">Reason <span class="req">*</span></label><input id="vd1" name="reason" class="form-control" maxlength="200" required placeholder="e.g. Wrong item scanned" /><th:block th:replace="~{fragments/pos :: approval('void')}"></th:block></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="voidDialog">Cancel</button><button class="btn btn-primary" type="submit">Void sale</button></footer></form></dialog>
+      <dialog th:if="${canReturn and myShift}" class="app-dialog" id="returnDialog" aria-labelledby="rdT"><form th:action="@{/POS/Sales/{id}/return(id=${sale.id})}" method="post"><header class="dialog-header"><div><h2 id="rdT">Return items</h2><p th:if="${owed.signum() > 0}" th:text="${'Unpaid on account: ' + @posFmt.p(owed) + '. The return is taken off this first; only the rest is refunded.'}"></p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="returnDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><table class="data-table mb-3"><thead><tr><th>Item</th><th class="num">Can be returned</th><th style="width:130px">Quantity</th></tr></thead><tbody><tr th:each="l : ${lines}" th:if="${l.left.signum() > 0}"><td th:text="${l.name}"></td><td class="num" th:text="${@posFmt.q(l.left) + ' ' + l.unit}"></td><td><input class="form-control form-control-sm" inputmode="decimal" th:name="${'qty_' + l.id}" th:attr="aria-label=${'Quantity of ' + l.name}" /></td></tr></tbody></table>
+          <div class="row g-3"><div class="col-md-6"><label class="form-label" for="rd1">Reason <span class="req">*</span></label><input id="rd1" name="reason" class="form-control" maxlength="200" required /></div>
+            <div class="col-md-6"><label class="form-label" for="rd2">Condition</label><select id="rd2" name="restock" class="form-select"><option value="true">Good: put back in stock</option><option value="false">Damaged: do not restock</option></select></div>
+            <div class="col-md-6"><label class="form-label" for="rd3">Refund by</label><select id="rd3" name="method" class="form-select"><option th:each="m : ${methods}" th:if="${m.key != 'ACCOUNT'}" th:value="${m.key}" th:text="${m.value}"></option></select></div>
+            <div class="col-md-6"><label class="form-label" for="rd4">Reference no.</label><input id="rd4" name="reference" class="form-control" maxlength="80" placeholder="If not cash" /></div></div><th:block th:replace="~{fragments/pos :: approval('return')}"></th:block></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="returnDialog">Cancel</button><button class="btn btn-primary" type="submit">Save return</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

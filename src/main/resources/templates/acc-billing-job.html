@@ -83,13 +83,15 @@
             <div class="col-md-4"><label class="form-label" for="t2">VAT</label><select id="t2" name="vatMode" class="form-select">
               <option value="VAT" th:selected="${c.vat}">Amount includes 12% VAT</option><option value="NONE" th:selected="${!c.vat}">No VAT</option></select></div>
             <div class="col-md-4"><label class="form-label" for="t3">Billing by</label><select id="t3" name="basis" class="form-select">
-              <option value="ITEMS" th:selected="${c.basis == 'ITEMS'}">% accomplishment per quotation item</option><option value="LUMP" th:selected="${c.basis == 'LUMP'}">Overall % (lump sum / milestones)</option></select></div>
+              <option value="ITEMS" th:selected="${c.basis == 'ITEMS'}">% accomplishment per quotation item</option><option value="PROG" th:selected="${c.basis == 'PROG'}">Progress: overall % of the work done</option><option value="LUMP" th:selected="${c.basis == 'LUMP'}">Lump sum / milestones</option></select></div>
             <div class="col-md-3"><label class="form-label" for="t4">Downpayment %</label><input id="t4" name="dpPct" class="form-control text-end" inputmode="decimal" th:value="${c.dpPct.stripTrailingZeros().toPlainString()}" />
               <div class="form-text">Recouped from each progress billing at the same %.</div></div>
             <div class="col-md-3"><label class="form-label" for="t5">Retention %</label><input id="t5" name="retentionPct" class="form-control text-end" inputmode="decimal" th:value="${c.retentionPct.stripTrailingZeros().toPlainString()}" />
               <div class="form-text">Held from each progress billing; billed at the end.</div></div>
-            <div class="col-md-3"><label class="form-label" for="t6">Client withholds (CWT) %</label><select id="t6" name="cwtRate" class="form-select">
-              <option th:each="r : ${ {'2','1','5','0'} }" th:value="${r}" th:text="${r == '0' ? 'None' : r + '%' + (r == '2' ? ' · contractors' : '')}" th:selected="${c.cwtRate.stripTrailingZeros().toPlainString() == r}"></option></select></div>
+            <div class="col-md-3"><label class="form-label" for="t11">Retention period (months)</label><input id="t11" name="retentionMonths" class="form-control text-end" inputmode="numeric" th:value="${c.retention()}" />
+              <div class="form-text" th:text="${c.retentionDue(jobOrder.completedAt) != null ? 'Work completed; retention can be billed on ' + #temporals.format(c.retentionDue(jobOrder.completedAt), 'MMMM d, yyyy') + '.' : 'Counted from the day the job order is marked completed.'}"></div></div>
+            <div class="col-md-3"><label class="form-label" for="t6">Client withholds (CWT) %</label><input id="t6" name="cwtRate" class="form-control text-end" inputmode="decimal" list="cwtRates" th:value="${c.cwtRate.stripTrailingZeros().toPlainString()}" />
+              <datalist id="cwtRates"><option value="2">2% · contractors</option><option value="1">1% · goods</option><option value="5">5%</option><option value="0">None</option></datalist></div>
             <div class="col-md-3"><label class="form-label" for="t7">Payment terms (days)</label><input id="t7" name="termDays" class="form-control text-end" inputmode="numeric" th:value="${c.termDays}" /></div>
             <div class="col-md-5"><label class="form-label" for="t8">Bill to</label><input id="t8" name="billTo" class="form-control" maxlength="300" th:value="${c.billTo}" /></div>
             <div class="col-md-3"><label class="form-label" for="t10">Client TIN</label><input id="t10" name="clientTin" class="form-control" maxlength="40" th:value="${c.clientTin}" placeholder="For the SAWT" /></div>

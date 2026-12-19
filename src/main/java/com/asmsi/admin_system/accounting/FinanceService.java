@@ -84,7 +84,7 @@ public class FinanceService {
             if ("INCOME".equals(a.type)) (Acct.OTHER_INCOME.equals(a.code) ? oth : rev).add(l);
             else (a.code.startsWith("5") ? dir : op).add(l);
         }
-        Section r = section("Revenue", rev), d = section("Cost of contracts", dir), o = section("Operating expenses", op), x = section("Other income", oth);
+        Section r = section("Revenue", rev), d = section("Cost of contracts and store sales", dir), o = section("Operating expenses", op), x = section("Other income", oth);
         BigDecimal gp = r.total().subtract(d.total()), gpp = r.prior().subtract(d.prior());
         BigDecimal oi = gp.subtract(o.total()), oip = gpp.subtract(o.prior());
         return new IncomeStatement(from, to, pf, pt, r, d, o, x, gp, gpp, oi, oip, oi.add(x.total()), oip.add(x.prior()));
@@ -146,6 +146,7 @@ public class FinanceService {
     static String flowLabel(String source) {
         return switch (source) {
             case "COLLECTION" -> "Collections from clients";
+            case "POS_SHIFT" -> "Store sales and collections";
             case "PAYMENT" -> "Payments to suppliers and subcontractors";
             case "PAYROLL_PAY" -> "Salaries paid";
             case "REMITTANCE" -> "Taxes and contributions remitted";
@@ -349,8 +350,43 @@ public class FinanceService {
     public void lockThrough(LocalDate date, String by) {
         PeriodLock l = locks.findById(1L).orElseGet(PeriodLock::new);
         l.lockedThrough = date; l.lockedBy = by; l.lockedAt = LocalDateTime.now();
+        l.clearOverride();
         locks.save(l);
     }
+
+    private LocalDate lastClosedYearEnd() {
+        for (YearClose c : closes.findAllByOrderByYearDesc()) if ("CLOSED".equals(c.status)) return LocalDate.of(c.year, 12, 31);
+        return null;
+    }
+
+    /** Moves the closing date. Closing later months is routine; opening closed ones again needs the General Manager (mayReopen). */
+    @Transactional
+    public void changeLock(LocalDate date, boolean mayReopen, String by) {
+        LocalDate now = lock() == null ? null : lock().lockedThrough, year = lastClosedYearEnd();
+        boolean reopens = now != null && (date == null || date.isBefore(now));
+        if (reopens && !mayReopen) throw new IllegalStateException("Only the General Manager can reopen closed periods.");
+        if (reopens && year != null && (date == null || date.isBefore(year))) throw new IllegalStateException(year.getYear() + " is closed. Reopen the year first.");
+        lockThrough(date, by);
+    }
+
+    /** General Manager's override: postings into closed dates are accepted for a few hours, then refused again by themselves. */
+    @Transactional
+    public PeriodLock override(LocalDate from, int hours, String reason, String by) {
+        PeriodLock l = lock();
+        if (l == null || l.lockedThrough == null) throw new IllegalStateException("Nothing is closed, so there is nothing to override.");
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Give the reason for the override.");
+        if (hours < 1 || hours > 72) throw new IllegalArgumentException("An override can last 1 to 72 hours.");
+        LocalDate year = lastClosedYearEnd(), first = year == null ? LocalDate.of(2000, 1, 1) : year.plusDays(1);
+        LocalDate f = from == null ? first : from;
+        if (f.isBefore(first)) throw new IllegalStateException(year.getYear() + " is closed to retained earnings. Reopen the year to change it.");
+        if (f.isAfter(l.lockedThrough)) throw new IllegalArgumentException(year != null && !year.isBefore(l.lockedThrough)
+                ? "Only the closed year is locked. Reopen the year to change it." : "That date is not closed. The books are closed through " + l.lockedThrough + ".");
+        l.openFrom = f; l.openUntil = LocalDateTime.now().plusHours(hours); l.openBy = by; l.openReason = reason.trim().length() > 300 ? reason.trim().substring(0, 300) : reason.trim();
+        return locks.save(l);
+    }
+
+    @Transactional
+    public void endOverride() { PeriodLock l = lock(); if (l != null) { l.clearOverride(); locks.save(l); } }
 
     /** Closes a year's income and expenses into retained earnings with an entry dated December 31. */
     @Transactional

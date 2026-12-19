@@ -97,6 +97,13 @@
       <div class="sig-role" th:with="coName=${company != null ? company.name : 'CBM Engineering & Construction'}" th:text="${signoff.approved ? signoff.approverTitle + ' · ' + coName : coName}"></div>
       <div class="sig-date" th:if="${signoff.approved}" th:text="${'Approved ' + #temporals.format(signoff.approvedAt, 'MMMM d, yyyy')}"></div>
     </div>
+    <div class="sig-box" th:if="${signoff.checked and signoff.checkerId != signoff.approverId}">
+      <h2>Checked and approved by</h2>
+      <div class="sig-img"><img th:if="${signoff.checkerSigUrl != null}" th:src="${signoff.checkerSigUrl}" alt="Signature of the Operations Manager" /></div>
+      <div class="sig-name" th:text="${signoff.checkerName}"></div>
+      <div class="sig-role" th:with="coName=${company != null ? company.name : 'CBM Engineering & Construction'}" th:text="${signoff.checkerTitle + ' · ' + coName}"></div>
+      <div class="sig-date" th:text="${'Checked ' + #temporals.format(signoff.checkedAt, 'MMMM d, yyyy')}"></div>
+    </div>
     <div class="sig-box">
       <h2>Conforme · accepted by the client</h2>
       <div class="sig-img">

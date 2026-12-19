@@ -17,6 +17,7 @@ public class PettyCashVoucher {
     @Column(nullable = false, length = 300) public String description;
     @Column(name = "account_id", nullable = false) public Long accountId;
     @Column(name = "job_order_id") public Long jobOrderId;
+    @Column(name = "office_id") public Long officeId;
     @Column(nullable = false, precision = 14, scale = 2) public BigDecimal amount = BigDecimal.ZERO;
     @Column(name = "receipt_no", length = 60) public String receiptNo;
     @Column(name = "received_by", length = 160) public String receivedBy;

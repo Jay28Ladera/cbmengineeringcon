@@ -46,24 +46,24 @@
                 <td class="cell-wrap" th:text="${p.notes}"></td>
                 <td class="actions">
                   <a class="btn btn-sm btn-outline" th:href="@{/HR/TimeSheets(period=${p.id})}"><i class="bi bi-table"></i>Time sheet</a>
-                  <a class="btn btn-sm btn-outline" th:href="@{/HR/PaySheets(period=${p.id})}"><i class="bi bi-file-earmark-spreadsheet"></i>Pay sheet</a>
+                  <a class="btn btn-sm btn-outline" th:if="${isAdmin}" th:href="@{/HR/PaySheets(period=${p.id})}"><i class="bi bi-file-earmark-spreadsheet"></i>Pay sheet</a>
                   <div class="dropdown d-inline-block">
                     <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><i class="bi bi-three-dots"></i></button>
                     <ul class="dropdown-menu dropdown-menu-end">
                       <li th:unless="${p.locked}"><button class="dropdown-item" type="button" data-hr-edit-period
                           th:attr="data-id=${p.id},data-start=${p.startDate},data-end=${p.endDate},data-notes=${p.notes}"><i class="bi bi-pencil"></i>Change dates</button></li>
-                      <li th:unless="${p.locked}">
+                      <li th:if="${isAdmin and !p.locked}">
                         <form th:action="@{/HR/PayrollPeriod/{id}/lock(id=${p.id})}" method="post" data-confirm="Lock this payroll? Payslips become final and this cut-off's loan installments are deducted from the balances." data-confirm-ok="Lock payroll">
                           <input type="hidden" name="back" value="periods" /><button class="dropdown-item" type="submit"><i class="bi bi-lock"></i>Lock payroll</button>
                         </form>
                       </li>
-                      <li th:if="${p.locked}">
+                      <li th:if="${isAdmin and p.locked}">
                         <form th:action="@{/HR/PayrollPeriod/{id}/unlock(id=${p.id})}" method="post" data-confirm="Unlock this payroll? It will be recomputed with the current rates and rules, and loan installments go back to their balances." data-confirm-ok="Unlock" data-confirm-tone="danger">
                           <input type="hidden" name="back" value="periods" /><button class="dropdown-item" type="submit"><i class="bi bi-unlock"></i>Unlock</button>
                         </form>
                       </li>
-                      <li th:unless="${p.locked}"><hr class="dropdown-divider" /></li>
-                      <li th:unless="${p.locked}">
+                      <li th:if="${isAdmin and !p.locked}"><hr class="dropdown-divider" /></li>
+                      <li th:if="${isAdmin and !p.locked}">
                         <form th:action="@{/HR/PayrollPeriod/{id}/delete(id=${p.id})}" method="post" data-confirm="Delete this period with its time sheet and pay sheet entries? This can't be undone." data-confirm-ok="Delete" data-confirm-tone="danger">
                           <button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash"></i>Delete</button>
                         </form>

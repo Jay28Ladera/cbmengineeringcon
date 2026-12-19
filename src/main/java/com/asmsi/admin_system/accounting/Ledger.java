@@ -37,8 +37,8 @@ public class Ledger {
     public JournalEntry post(LocalDate date, String memo, String source, Long sourceId, String sourceRef, List<JournalLine> in, String by) {
         if (locks != null && !"CLOSING".equals(source)) {
             PeriodLock lk = locks.findById(1L).orElse(null);
-            if (lk != null && lk.lockedThrough != null && date != null && !date.isAfter(lk.lockedThrough))
-                throw new IllegalStateException("The books are closed through " + lk.lockedThrough + ". Use a later date, or reopen the period in Accounting › Closing.");
+            if (lk != null && lk.blocks(date == null ? LocalDate.now() : date))
+                throw new IllegalStateException("The books are closed through " + lk.lockedThrough + ". Use a later date, or ask the General Manager to override it in Accounting › Closing.");
         }
         List<JournalLine> keep = new ArrayList<>();
         BigDecimal dr = BigDecimal.ZERO, cr = BigDecimal.ZERO;
@@ -82,7 +82,7 @@ public class Ledger {
         List<JournalLine> mirror = new ArrayList<>();
         for (JournalLine l : lines.findByJournalIdOrderBySortOrderAscIdAsc(e.id)) {
             JournalLine m = new JournalLine();
-            m.accountId = l.accountId; m.debit = l.credit; m.credit = l.debit; m.memo = l.memo; m.jobOrderId = l.jobOrderId; m.supplierId = l.supplierId;
+            m.accountId = l.accountId; m.debit = l.credit; m.credit = l.debit; m.memo = l.memo; m.jobOrderId = l.jobOrderId; m.supplierId = l.supplierId; m.officeId = l.officeId;
             mirror.add(m);
         }
         JournalEntry r = post(date == null ? LocalDate.now() : date, "Reversal of " + e.number + (reason == null || reason.isBlank() ? "" : ": " + reason),

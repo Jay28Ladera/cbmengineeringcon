@@ -10,7 +10,7 @@
       <div class="page-header">
         <div>
           <div class="page-eyebrow"><a th:href="@{/Purchasing/Procurements}">Purchase orders</a></div>
-          <h1 class="page-title"><span class="mono" th:text="${po.number}"></span> <span class="status" th:classappend="${'status-po-' + #strings.toLowerCase(po.status)}" th:text="${po.status}"></span></h1>
+          <h1 class="page-title"><span class="mono" th:text="${po.number}"></span> <span class="status" th:if="${po.requestLabel() != 'Purchase order'}" th:text="${po.requestLabel()}"></span> <span class="status" th:classappend="${'status-po-' + #strings.toLowerCase(po.status)}" th:text="${po.status}"></span></h1>
           <p class="page-sub"><span th:text="${supplier != null ? supplier.name : ''}"></span> · <span th:text="${job != null ? job.label : 'Warehouse stock'}"></span>
             <span th:if="${canvass}"> · from canvass <a th:href="@{/Purchasing/Canvasses/{id}(id=${canvass.id})}" th:text="${canvass.number}"></a></span></p>
         </div>
@@ -40,7 +40,7 @@
             <div><dt>Order date</dt><dd th:text="${#temporals.format(po.orderDate, 'MMM d, yyyy')}"></dd></div>
             <div><dt>Expected delivery</dt><dd th:text="${po.expectedDate != null ? #temporals.format(po.expectedDate, 'MMM d, yyyy') : '—'}"></dd></div>
             <div><dt>Payment</dt><dd th:text="${!#strings.isEmpty(po.termsLabel()) ? po.termsLabel() + (po.paymentTerms != null ? ' · ' + po.paymentTerms : '') : (po.paymentTerms ?: '—')}"></dd></div>
-            <div><dt>Prices</dt><dd th:text="${po.vatInclusive == null ? '—' : (po.vatInclusive ? 'VAT-inclusive' : 'No VAT')}"></dd></div>
+            <div><dt>Prices</dt><dd th:text="${po.vatInclusive == null ? '—' : (po.vatInclusive ? 'VAT-inclusive' : (tax.signum() != 0 ? 'VAT-exclusive' : 'No VAT'))}"></dd></div>
             <div th:if="${payStatus != null}"><dt>Accounting</dt><dd th:text="${payStatus}"></dd></div>
             <div><dt>Deliver to</dt><dd th:text="${po.deliverTo ?: '—'}"></dd></div>
             <div><dt>Placed</dt><dd th:text="${po.orderedAt != null ? #temporals.format(po.orderedAt, 'MMM d, h:mm a') + ' · ' + po.orderedBy : 'Not yet'}"></dd></div>
@@ -62,6 +62,8 @@
               <tr><td colspan="4" class="text-end">Subtotal</td><td class="money" th:text="${'₱' + #numbers.formatDecimal(subtotal, 1, 'COMMA', 2, 'POINT')}"></td></tr>
               <tr th:if="${tax.signum() != 0}"><td colspan="4" class="text-end" th:text="${'Tax ' + po.taxRate.stripTrailingZeros().toPlainString() + '%'}"></td><td class="money" th:text="${'₱' + #numbers.formatDecimal(tax, 1, 'COMMA', 2, 'POINT')}"></td></tr>
               <tr><td colspan="4" class="text-end fw-semibold">Total</td><td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}"></td></tr>
+              <tr th:if="${ewt.signum() > 0}"><td colspan="4" class="text-end" th:text="${'Less withholding tax (2307) ' + ewtRate.stripTrailingZeros().toPlainString() + '% of ₱' + #numbers.formatDecimal(ewtBase, 1, 'COMMA', 2, 'POINT') + ' net of VAT'}"></td><td class="money" th:text="${'(₱' + #numbers.formatDecimal(ewt, 1, 'COMMA', 2, 'POINT') + ')'}"></td></tr>
+              <tr th:if="${ewt.signum() > 0}"><td colspan="4" class="text-end fw-semibold">Net to pay the supplier</td><td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(netPay, 1, 'COMMA', 2, 'POINT')}"></td></tr>
             </tfoot>
           </table>
         </div>
@@ -79,6 +81,7 @@
           </tr>
         </tbody></table></div>
       </section>
+      <section th:replace="~{fragments/files :: panel('PO', ${po.id})}"></section>
     </main>
   </div>
 </div>

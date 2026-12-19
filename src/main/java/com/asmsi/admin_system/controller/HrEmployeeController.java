@@ -44,6 +44,7 @@ public class HrEmployeeController {
         payroll.syncFromOrgChart();
         List<Employee> all = payroll.sorted(employees.findAll());
         var settings = payroll.settings();
+        boolean admin = isAdmin();
 
         Map<Long, List<EmployeeRateChange>> history = new HashMap<>();
         for (EmployeeRateChange c : rateChanges.findAllByOrderByEffectiveDateDescIdDesc())
@@ -62,6 +63,16 @@ public class HrEmployeeController {
             m.put("payGroup", e.getPayGroup());
             m.put("statusCode", e.getStatusCode());
             m.put("employmentStatus", e.getEmploymentStatus());
+            m.put("workDays", e.getWorkDaysPerWeek());
+            m.put("driver", e.isDriver());
+            m.put("active", e.isActive());
+            m.put("dateHired", e.getDateHired() == null ? null : e.getDateHired().toString());
+            m.put("remarks", e.getRemarks());
+            m.put("tin", e.getTin()); m.put("sssNo", e.getSssNo()); m.put("philhealthNo", e.getPhilhealthNo()); m.put("pagibigNo", e.getPagibigNo());
+            m.put("birthDate", e.getBirthDate() == null ? null : e.getBirthDate().toString());
+            m.put("address", e.getAddress());
+            m.put("otherInfo", e.getOtherInfo());
+            if (!admin) { data.put(String.valueOf(e.getId()), m); continue; }
             m.put("rateType", e.isMonthly() ? "MONTHLY" : "DAILY");
             m.put("dailyRate", plain(e.getDailyRate()));
             m.put("monthlyRate", plain(e.getMonthlyRate()));
@@ -69,10 +80,9 @@ public class HrEmployeeController {
             m.put("sss", plain(e.getSssAmount()));
             m.put("philhealth", plain(e.getPhilhealthAmount()));
             m.put("pagibig", plain(e.getPagibigAmount()));
+            m.put("firstCutoffPercent", plain(e.getFirstCutoffPercent()));
             m.put("contributionCutoff", e.getContributionCutoff());
-            m.put("tin", e.getTin()); m.put("sssNo", e.getSssNo()); m.put("philhealthNo", e.getPhilhealthNo()); m.put("pagibigNo", e.getPagibigNo());
-            m.put("birthDate", e.getBirthDate() == null ? null : e.getBirthDate().toString());
-            m.put("address", e.getAddress()); m.put("taxStatus", e.getTaxStatus());
+            m.put("taxStatus", e.getTaxStatus());
             // What the contribution tables give for this rate (shown as a hint)
             BigDecimal basis = PayrollCalculator.monthlyBasis(e, settings);
             if (basis.signum() > 0) {
@@ -81,9 +91,6 @@ public class HrEmployeeController {
                 m.put("tablePi", plain(com.asmsi.admin_system.payroll.Statutory.pagibig(basis).ee()));
                 m.put("tableBasis", plain(basis));
             }
-            m.put("active", e.isActive());
-            m.put("dateHired", e.getDateHired() == null ? null : e.getDateHired().toString());
-            m.put("remarks", e.getRemarks());
             List<Map<String, Object>> h = new ArrayList<>();
             for (EmployeeRateChange c : history.getOrDefault(e.getId(), List.of())) {
                 Map<String, Object> hm = new LinkedHashMap<>();
@@ -136,7 +143,11 @@ public class HrEmployeeController {
                        @RequestParam(required = false) String dateHired,
                        @RequestParam(required = false) String remarks,
                        @RequestParam(defaultValue = "false") boolean active,
+                       @RequestParam(defaultValue = "6") Integer workDaysPerWeek,
+                       @RequestParam(defaultValue = "false") boolean driver,
+                       @RequestParam(required = false) String otherInfo, @RequestParam(required = false) BigDecimal firstCutoffPercent,
                        RedirectAttributes redirect) {
+        boolean admin = isAdmin();
         Employee e = id == null ? new Employee() : employees.findById(id).orElse(null);
         if (e == null) { redirect.addFlashAttribute("error", "That employee no longer exists."); return "redirect:/HR/Employees"; }
         boolean isNew = id == null;
@@ -161,6 +172,21 @@ public class HrEmployeeController {
         e.setPayGroup(cut(payGroup, 80));
         e.setStatusCode(cut(statusCode == null ? null : statusCode.toUpperCase(), 8));
         e.setEmploymentStatus(cut(employmentStatus, 40));
+        e.setWorkDaysPerWeek(workDaysPerWeek);
+        e.setDriver(driver);
+        e.setTin(cut(tin, 40)); e.setSssNo(cut(sssNo, 40)); e.setPhilhealthNo(cut(philhealthNo, 40)); e.setPagibigNo(cut(pagibigNo, 40));
+        e.setBirthDate(parseDate(birthDate)); e.setAddress(cut(address, 300));
+        e.setOtherInfo(cut(otherInfo, 600));
+        e.setRemarks(cut(remarks, 600));
+        e.setActive(active || isNew);
+        if (!admin) {
+            // HR and the PM can add people and keep their details; the rate is set by an administrator.
+            if (isNew) { e.setRateType("DAILY"); e.setTaxStatus("REGULAR"); }
+            employees.save(e);
+            redirect.addFlashAttribute("success", (isNew ? "Added " : "Saved ") + e.getFullName() + "."
+                    + (isNew ? " An administrator sets the rate." : ""));
+            return "redirect:/HR/Employees";
+        }
         e.setRateType("MONTHLY".equalsIgnoreCase(rateType) ? "MONTHLY" : "DAILY");
 
         BigDecimal newDaily = positive(dailyRate), newMonthly = "MONTHLY".equals(e.getRateType()) ? positive(monthlyRate) : null;
@@ -168,16 +194,15 @@ public class HrEmployeeController {
         BigDecimal oldDaily = e.getDailyRate(), oldMonthly = e.getMonthlyRate();
         e.setDailyRate(newDaily);
         e.setMonthlyRate(newMonthly);
+        boolean split = newMonthly != null && firstCutoffPercent != null && firstCutoffPercent.signum() >= 0
+                && firstCutoffPercent.compareTo(BigDecimal.valueOf(100)) <= 0 && firstCutoffPercent.compareTo(BigDecimal.valueOf(50)) != 0;
+        e.setFirstCutoffPercent(split ? firstCutoffPercent : null);
 
         e.setSssAmount(positive(sss));
         e.setPhilhealthAmount(positive(philhealth));
         e.setPagibigAmount(positive(pagibig));
         e.setContributionCutoff(switch (contributionCutoff.toUpperCase()) { case "FIRST" -> "FIRST"; case "BOTH" -> "BOTH"; default -> "SECOND"; });
-        e.setTin(cut(tin, 40)); e.setSssNo(cut(sssNo, 40)); e.setPhilhealthNo(cut(philhealthNo, 40)); e.setPagibigNo(cut(pagibigNo, 40));
-        e.setBirthDate(parseDate(birthDate)); e.setAddress(cut(address, 300));
         e.setTaxStatus(taxStatus == null ? "REGULAR" : switch (taxStatus.toUpperCase()) { case "MWE" -> "MWE"; case "NONE" -> "NONE"; default -> "REGULAR"; });
-        e.setRemarks(cut(remarks, 600));
-        e.setActive(active || isNew);
         employees.save(e);
 
         if (rateChanged && (newDaily != null || newMonthly != null || oldDaily != null || oldMonthly != null)) {
@@ -225,6 +250,14 @@ public class HrEmployeeController {
         if (blank(s)) return null;
         try { return LocalDate.parse(s.trim()); } catch (Exception ex) { return null; }
     }
+    /** Rates, contributions, tax status and rate history: administrators only (Carl and Joan). */
+    static boolean isAdmin() {
+        var a = SecurityContextHolder.getContext().getAuthentication();
+        if (a == null) return false;
+        if (a.getPrincipal() instanceof com.asmsi.admin_system.entity.User u) return com.asmsi.admin_system.service.AccessService.isAdminRole(u.getRole());
+        return a.getAuthorities().stream().anyMatch(g -> g.getAuthority().equals("ROLE_ADMIN") || g.getAuthority().equals("ROLE_CEO"));
+    }
+
     static String currentUser() {
         var a = SecurityContextHolder.getContext().getAuthentication();
         return a == null ? null : a.getName();

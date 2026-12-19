@@ -87,7 +87,7 @@
   <div class="meta">
     <table>
       <tr><td>DATE:</td><td th:text="${#temporals.format(c.createdAt, 'MM/dd/yyyy')}"></td></tr>
-      <tr><td>MR #:</td><td th:text="${c.mrNo != null ? c.mrNo : ''}"></td></tr>
+      <tr><td>MRF #:</td><td th:text="${c.mrNo != null ? c.mrNo : ''}"></td></tr>
       <tr><td>PROJECT NAME:</td><td th:text="${#strings.toUpperCase(job != null ? job.label : c.title)}"></td></tr>
     </table>
     <div class="seq">CANVASS FORM SEQ #: <span th:text="${c.number}"></span>
@@ -148,19 +148,19 @@
       <div class="role">Approved By:</div>
       <div class="img"><img th:if="${so.approvedSigUrl != null}" th:src="${so.approvedSigUrl}" alt="" /></div>
       <div class="line" th:text="${so.approvedBy != null ? so.approvedBy + ' – ' + so.approvedTitle : ' '}"></div>
-      <div class="when" th:text="${so.approvedAt != null ? 'Approved via portal · ' + #temporals.format(so.approvedAt, 'MMM d, yyyy h:mm a') : 'Office Engineer/QS'}"></div>
+      <div class="when" th:text="${so.approvedAt != null ? 'Approved via portal · ' + #temporals.format(so.approvedAt, 'MMM d, yyyy h:mm a') : 'QS / QA / Project Engineer'}"></div>
     </div>
     <div class="sign">
-      <div class="role">Noted By:</div>
+      <div class="role">Noted &amp; Approved By:</div>
       <div class="img"><img th:if="${so.notedSigUrl != null}" th:src="${so.notedSigUrl}" alt="" /></div>
       <div class="line" th:text="${so.notedBy != null ? so.notedBy + ' – ' + so.notedTitle : ' '}"></div>
-      <div class="when" th:text="${so.notedAt != null ? 'Noted via portal · ' + #temporals.format(so.notedAt, 'MMM d, yyyy h:mm a') : 'Project Manager / Operations Manager'}"></div>
+      <div class="when" th:text="${so.notedAt != null ? 'Noted via portal · ' + #temporals.format(so.notedAt, 'MMM d, yyyy h:mm a') : 'Project / Operations Manager or GM'}"></div>
     </div>
     <div class="sign">
       <div class="role">Processed By:</div>
       <div class="img"><img th:if="${so.processedSigUrl != null}" th:src="${so.processedSigUrl}" alt="" /></div>
       <div class="line" th:text="${so.processedBy != null ? so.processedBy + ' – ' + so.processedTitle : ' '}"></div>
-      <div class="when" th:text="${so.processedAt != null ? 'Processed via portal · ' + #temporals.format(so.processedAt, 'MMM d, yyyy h:mm a') : 'Finance Staff'}"></div>
+      <div class="when" th:text="${so.processedAt != null ? 'Processed via portal · ' + #temporals.format(so.processedAt, 'MMM d, yyyy h:mm a') : 'Finance / Purchasing'}"></div>
     </div>
   </div>
 

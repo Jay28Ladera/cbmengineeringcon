@@ -1,0 +1,31 @@
+<!--
+  Files attached to a record. Use on any page inside <main>:
+    <section th:replace="~{fragments/files :: panel('JOB', ${jobOrder.id})}"></section>
+  Owners are listed in AttachmentService.Owner.
+-->
+<section class="panel mb-4 no-print" id="files" xmlns:th="http://www.thymeleaf.org" th:fragment="panel(type, id)" th:if="${id != null}" th:with="list=${@attachments.list(type, id)}">
+  <div class="panel-header"><h2 class="panel-title"><i class="bi bi-paperclip"></i>Files <span class="count-badge" th:text="${#lists.size(list)}">0</span></h2></div>
+  <div class="table-wrap" th:unless="${#lists.isEmpty(list)}">
+    <table class="data-table">
+      <tbody>
+        <tr th:each="f : ${list}">
+          <td><a th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load><i class="bi" th:classappend="${f.icon}"></i> <span th:text="${f.fileName}"></span></a>
+            <div class="cell-sub" th:text="${f.sizeText + ' · ' + f.uploadedBy + ', ' + #temporals.format(f.uploadedAt, 'MMM d, yyyy')}"></div></td>
+          <td><span th:text="${f.category ?: ''}"></span><div class="cell-sub" th:if="${f.note}" th:text="${f.note}"></div></td>
+          <td class="actions"><form th:action="@{/Files/{id}/remove(id=${f.id})}" method="post" th:attr="data-confirm=${'Remove ' + f.fileName + '? This cannot be undone.'}" data-confirm-ok="Remove" data-confirm-tone="danger">
+            <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove file"><i class="bi bi-x-lg"></i></button></form></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <form class="panel-body" th:action="@{/Files/{t}/{id}(t=${type},id=${id})}" method="post" enctype="multipart/form-data">
+    <div class="row g-2 align-items-end">
+      <div class="col-md-4"><label class="form-label" for="fileInput">Attach files</label><input id="fileInput" class="form-control form-control-sm" type="file" name="files" multiple required /></div>
+      <div class="col-md-3"><label class="form-label" for="fileCategory">Kind</label>
+        <select id="fileCategory" class="form-select form-select-sm" name="category"><option th:each="c : ${@attachments.categories(type)}" th:text="${c}" th:value="${c}"></option></select></div>
+      <div class="col-md-3"><label class="form-label" for="fileNote">Note</label><input id="fileNote" class="form-control form-control-sm" name="note" maxlength="300" /></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-outline w-100" type="submit"><i class="bi bi-upload"></i>Attach</button></div>
+    </div>
+    <div class="form-hint">PDF, pictures, Word, Excel, PowerPoint, CAD or ZIP, up to 10 MB each.</div>
+  </form>
+</section>

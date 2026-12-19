@@ -19,6 +19,7 @@
             <i class="bi bi-person-dash"></i>Resigned <span class="count-badge" th:text="${#lists.size(resigned)}">0</span>
           </button>
           <button type="button" class="btn btn-outline" data-oc-action="print"><i class="bi bi-printer"></i>Print</button>
+          <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocStandardDialog"><i class="bi bi-diagram-3"></i>CBM positions</button>
           <button th:if="${adminMode}" type="button" class="btn btn-primary" data-oc-action="add"><i class="bi bi-plus-lg"></i>Add position</button>
         </div>
       </div>
@@ -81,6 +82,7 @@
 
       <script type="application/json" id="ocData" th:utext="${chartJson}">[]</script>
       <script type="application/json" id="ocAccounts" th:utext="${accountsJson}">[]</script>
+      <script th:if="${adminMode}" type="application/json" id="ocUsual" th:utext="${usualJson}">[]</script>
 
       <!-- Staff profile -->
       <dialog class="app-dialog app-dialog-md" id="ocProfileDialog" aria-labelledby="ocProfileName">
@@ -120,7 +122,9 @@
             <section class="form-section">
               <h3 class="form-section-title"><span class="no">01</span>Position</h3>
               <div class="row g-3">
-                <div class="col-md-6"><label class="form-label" for="ocTitle">Position title <span class="req">*</span></label><input class="form-control" name="title" id="ocTitle" required maxlength="160" placeholder="e.g. Project Engineer" /></div>
+                <div class="col-md-6"><label class="form-label" for="ocTitle">Position title <span class="req">*</span></label><select class="form-select" id="ocTitle" required></select>
+                  <input class="form-control mt-2" name="title" id="ocTitleNew" maxlength="160" placeholder="Type the new position title" aria-label="New position title" hidden />
+                  <div class="form-hint" id="ocTitleHint" role="status" hidden></div></div>
                 <div class="col-md-6"><label class="form-label" for="ocDepartment">Department</label><input class="form-control" name="department" id="ocDepartment" list="ocDepartments" maxlength="120" placeholder="e.g. Engineering &amp; Projects" /></div>
                 <div class="col-md-6"><label class="form-label" for="ocParent">Reports to</label><select class="form-select" name="parentId" id="ocParent"></select></div>
                 <div class="col-md-6"><label class="form-label" for="ocSite">Office / site assignment</label><input class="form-control" name="siteAssignment" id="ocSite" list="ocSites" maxlength="160" placeholder="e.g. Main office, Mandaue" /></div>
@@ -134,7 +138,15 @@
             </section>
 
             <section class="form-section">
-              <h3 class="form-section-title"><span class="no">02</span>Person</h3>
+              <h3 class="form-section-title"><span class="no">02</span>Approval steps</h3>
+              <div class="form-hint mb-2">Whoever holds this position does these steps once their login account is active. While nobody holds a step, administrators do it, except the quotation check, which is skipped, and job orders, which anyone with access can create.</div>
+              <div class="oc-also-list mt-0" style="max-height:none">
+                <label class="oc-check" th:each="d : ${duties}"><input type="checkbox" name="approvalSteps" th:value="${d.key}" /><span th:text="${d.label}"></span></label>
+              </div>
+            </section>
+
+            <section class="form-section">
+              <h3 class="form-section-title"><span class="no">03</span>Person</h3>
               <div class="row g-3">
                 <div class="col-md-8">
                   <div class="row g-3">
@@ -162,7 +174,7 @@
             </section>
 
             <section class="form-section">
-              <h3 class="form-section-title"><span class="no">03</span>Qualifications</h3>
+              <h3 class="form-section-title"><span class="no">04</span>Qualifications</h3>
               <div class="row g-3">
                 <div class="col-md-4"><label class="form-label" for="ocProfession">Profession / trade</label><input class="form-control" name="profession" id="ocProfession" list="ocProfessions" maxlength="160" placeholder="e.g. Civil Engineer" /></div>
                 <div class="col-md-4"><label class="form-label" for="ocLicense">PRC licence / TESDA cert. no.</label><input class="form-control" name="licenseNumber" id="ocLicense" maxlength="80" /></div>
@@ -171,7 +183,7 @@
             </section>
 
             <section class="form-section">
-              <h3 class="form-section-title"><span class="no">04</span>Visibility</h3>
+              <h3 class="form-section-title"><span class="no">05</span>Visibility</h3>
               <div class="row g-3 align-items-end">
                 <div class="col-md-4">
                   <label class="oc-switch oc-switch-lg"><input type="checkbox" name="published" value="true" id="ocPublished" /><span></span>Published</label>
@@ -181,6 +193,7 @@
                 <div class="col-md-5">
                   <label class="oc-check"><input type="checkbox" name="resigned" value="true" id="ocResigned" />Resigned / no longer with CBM</label>
                   <input class="form-control mt-2" type="date" name="dateResigned" id="ocResignedDate" aria-label="Date resigned" hidden />
+                  <label class="oc-check mt-2" id="ocKeepOpenWrap" hidden><input type="checkbox" name="keepOpen" value="true" id="ocKeepOpen" checked />Keep the position open for a new person</label>
                 </div>
               </div>
             </section>
@@ -201,6 +214,39 @@
       </dialog>
 
       <!-- Resigned staff (admins) -->
+      <!-- CBM's usual positions with their approval steps -->
+      <dialog th:if="${adminMode}" class="app-dialog" id="ocStandardDialog" aria-labelledby="ocStandardTitle">
+        <form th:action="@{/organization-chart/standard}" method="post">
+          <header class="dialog-header">
+            <div><h2 id="ocStandardTitle">CBM positions</h2><p>New positions are added vacant and as drafts. Fill in the person's name and email after that.</p></div>
+            <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocStandardDialog"><i class="bi bi-x-lg"></i></button>
+          </header>
+          <div class="dialog-body">
+            <table class="data-table">
+              <thead><tr><th>Position</th><th>Approval steps</th><th>On the chart</th></tr></thead>
+              <tbody>
+                <tr th:each="r : ${standard}">
+                  <td><div class="cell-main" th:text="${r.standard.title}"></div><div class="cell-sub" th:text="${r.standard.department}"></div></td>
+                  <td class="small" th:text="${#lists.isEmpty(r.stepLabels) ? 'None' : #strings.listJoin(r.stepLabels, '; ')}"></td>
+                  <td>
+                    <label class="oc-check" th:if="${#lists.isEmpty(r.found)}"><input type="checkbox" name="add" th:value="${r.standard.key}" checked />Add</label>
+                    <th:block th:each="n : ${r.found}">
+                      <div class="small" th:text="${(n.personName == null ? 'Vacant' : n.personName) + ' · ' + n.title}"></div>
+                      <label class="oc-check" th:unless="${#lists.isEmpty(r.stepLabels)}"><input type="checkbox" name="setSteps" th:value="${n.id}" />Set these steps</label>
+                    </th:block>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="form-hint mt-2">Positions already on the chart are not changed unless you tick "Set these steps", which replaces the steps on that box.</div>
+          </div>
+          <footer class="dialog-footer">
+            <button class="btn btn-ghost" type="button" data-close-dialog="ocStandardDialog">Cancel</button>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save</button>
+          </footer>
+        </form>
+      </dialog>
+
       <dialog th:if="${adminMode and !#lists.isEmpty(resigned)}" class="app-dialog app-dialog-md" id="ocResignedDialog" aria-labelledby="ocResignedTitle">
         <header class="dialog-header">
           <div><h2 id="ocResignedTitle">Resigned staff</h2><p>Kept for records. Restore someone to put them back on the chart.</p></div>

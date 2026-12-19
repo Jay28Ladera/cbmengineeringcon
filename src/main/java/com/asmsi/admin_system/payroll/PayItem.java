@@ -8,6 +8,8 @@ public enum PayItem {
     THIRTEENTH_MONTH("13th month", true),
     COMMISSION("Commission", true),
     OTHER_EARNING("Other earning", true),
+    HOLIDAY_PAY("Regular holiday (not worked)", true),
+    LEAVE_PAY("Paid leave", true),
     LOAN("Loan", false),
     CASH_ADVANCE("Cash advance", false),
     SINKING("Sinking fund", false),
@@ -30,6 +32,9 @@ public enum PayItem {
     public boolean isBenefit() { return this == THIRTEENTH_MONTH || this == MIDYEAR_BONUS || this == BONUS; }
     /** Kinds a loan / advance schedule can post. */
     public boolean isPlanKind() { return this == LOAN || this == CASH_ADVANCE || this == SINKING || this == OTHER_DEDUCTION; }
+
+    /** Lines the system adds by itself (not offered when adding a line by hand). */
+    public boolean isAuto() { return this == HOLIDAY_PAY || this == LEAVE_PAY; }
 
     public static PayItem parse(String v) {
         if (v == null) return null;

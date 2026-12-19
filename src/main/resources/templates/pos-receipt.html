@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="UTF-8" />
+  <title th:text="${ret == null ? sale.number : ret.number}">Receipt</title>
+  <style th:replace="~{fragments/pos :: slipStyle}"></style>
+</head>
+<body onload="window.print()">
+<div class="bar"><button type="button" onclick="window.print()">Print</button></div>
+<div class="slip">
+  <div class="c"><h1 th:text="${company?.name ?: 'CBM Engineering &amp; Construction'}"></h1><div class="b" th:text="${store.name}"></div>
+    <div class="s" th:text="${store.address ?: company?.address}"></div><div class="s" th:if="${store.phone}" th:text="${store.phone}"></div>
+    <div class="s" th:if="${company?.tin}" th:text="${(vatRegistered ? 'VAT Reg. TIN ' : 'TIN ') + company.tin}"></div></div>
+  <hr />
+
+  <th:block th:if="${ret == null}">
+    <div class="c b" th:if="${sale.voided}">*** VOID ***</div><div class="c b" th:if="${copy}">*** REPRINT ***</div>
+    <div class="kv"><span>No.</span><span class="b" th:text="${sale.number}"></span></div>
+    <div class="kv"><span>Date</span><span th:text="${#temporals.format(sale.soldAt, 'MMM d, yyyy h:mm a')}"></span></div>
+    <div class="kv"><span>Cashier</span><span th:text="${sale.cashierName}"></span></div>
+    <th:block th:if="${sale.customerName}"><div class="kv"><span>Customer</span><span style="white-space:normal;text-align:right" th:text="${sale.customerName}"></span></div><div class="s" th:if="${sale.customerTin}" th:text="${'TIN ' + sale.customerTin}"></div><div class="s" th:text="${sale.customerAddress}"></div></th:block>
+    <hr />
+    <div th:each="l : ${lines}"><div th:text="${l.name}"></div><div class="kv"><span th:text="${@posFmt.q(l.qty) + ' ' + l.unit + ' × ' + @posFmt.m(l.price)}"></span><span th:text="${@posFmt.m(l.shown.add(l.discount))}"></span></div>
+      <div class="kv s" th:if="${l.discount.signum() > 0}"><span>&nbsp; Less discount</span><span th:text="${'-' + @posFmt.m(l.discount)}"></span></div></div>
+    <hr />
+    <div class="kv"><span>Subtotal</span><span th:text="${@posFmt.m(sale.subtotal)}"></span></div>
+    <div class="kv" th:if="${sale.discount.signum() > 0}"><span th:text="${'Discounts' + (sale.discountReason == null ? '' : ' (' + sale.discountReason + (sale.discountRef == null ? '' : ' ' + sale.discountRef) + ')')}"></span><span th:text="${'-' + @posFmt.m(sale.discount)}"></span></div>
+    <div class="kv big"><span>TOTAL</span><span th:text="${@posFmt.p(sale.total)}"></span></div>
+    <th:block th:each="p : ${payments}"><div class="kv" th:unless="${p.method == 'CASH'}"><span th:text="${p.methodLabel + (p.reference == null ? '' : ' ' + p.reference)}"></span><span th:text="${@posFmt.m(p.amount)}"></span></div></th:block>
+    <th:block th:if="${sale.tendered.signum() > 0}"><div class="kv"><span>Cash</span><span th:text="${@posFmt.m(sale.tendered)}"></span></div><div class="kv b"><span>Change</span><span th:text="${@posFmt.m(sale.changeDue)}"></span></div></th:block>
+    <th:block th:if="${vatRegistered}"><hr /><div class="kv s"><span>VATable sales</span><span th:text="${@posFmt.m(sale.vatable)}"></span></div><div class="kv s"><span>VAT (12%)</span><span th:text="${@posFmt.m(sale.vat)}"></span></div><div class="kv s"><span>VAT-exempt sales</span><span th:text="${@posFmt.m(sale.exempt)}"></span></div></th:block>
+    <div class="s" th:if="${sale.invoiceNo}" th:text="${'BIR invoice no. ' + sale.invoiceNo}"></div>
+    <div class="line" th:if="${sale.onAccount.signum() > 0}">Received by (customer's signature)</div>
+    <hr /><div class="c s" th:text="${store.receiptFooter ?: 'Thank you!'}"></div>
+  </th:block>
+
+  <th:block th:if="${ret != null}">
+    <div class="c b">RETURN SLIP</div>
+    <div class="kv"><span>No.</span><span class="b" th:text="${ret.number}"></span></div><div class="kv"><span>From receipt</span><span th:text="${sale.number}"></span></div>
+    <div class="kv"><span>Date</span><span th:text="${#temporals.format(ret.returnedAt, 'MMM d, yyyy h:mm a')}"></span></div><div class="kv"><span>Cashier</span><span th:text="${ret.createdBy}"></span></div><div class="kv"><span>Approved by</span><span th:text="${ret.approvedBy}"></span></div>
+    <hr /><div class="kv" th:each="l : ${back}"><span th:text="${@posFmt.q(l.qty) + ' × ' + l.name}"></span><span th:text="${@posFmt.m(l.amount)}"></span></div><hr />
+    <div class="kv big"><span>RETURNED</span><span th:text="${@posFmt.p(ret.total)}"></span></div>
+    <div class="kv" th:if="${ret.credited.signum() > 0}"><span>Taken off account</span><span th:text="${@posFmt.m(ret.credited)}"></span></div>
+    <div class="kv"><span>Refunded</span><span th:text="${@posFmt.m(ret.total.subtract(ret.credited))}"></span></div>
+    <div class="s" th:text="${'Reason: ' + ret.reason}"></div><div class="line">Customer's signature</div>
+  </th:block>
+  <div class="c s" style="margin-top:6px">This is not an official BIR invoice.<br />Please ask for your invoice.</div>
+</div>
+</body>
+</html>

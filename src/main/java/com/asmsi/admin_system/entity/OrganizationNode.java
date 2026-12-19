@@ -61,6 +61,10 @@ public class OrganizationNode {
     @Column(name = "account_user_id")
     private Long accountUserId;
 
+    /** Approval steps of this position (PositionStepService), comma separated; whoever holds it gets them. */
+    @Column(name = "approval_steps", length = 400)
+    private String approvalSteps;
+
     @Column(name = "parent_id")
     private Long parentId;
 
@@ -118,6 +122,8 @@ public class OrganizationNode {
     public void setLicenseExpiry(LocalDate v) { licenseExpiry = v; }
     public Long getAccountUserId() { return accountUserId; }
     public void setAccountUserId(Long v) { accountUserId = v; }
+    public String getApprovalSteps() { return approvalSteps; }
+    public void setApprovalSteps(String v) { approvalSteps = v; }
     public Long getParentId() { return parentId; }
     public void setParentId(Long v) { parentId = v; }
     public Integer getSortOrder() { return sortOrder == null ? 0 : sortOrder; }

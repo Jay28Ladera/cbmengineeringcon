@@ -47,7 +47,7 @@ public class UserService implements UserDetailsService {
                 .username(username)
                 .email(email)
                 .password(passwordEncoder.encode(password)) // ✅ Hash the password properly
-                .role(role)
+                .role("manager".equalsIgnoreCase(role) ? "manager" : "user")
                 .isApproved(false)
                 .build();
 
@@ -68,6 +68,8 @@ public class UserService implements UserDetailsService {
         if (userOptional.isPresent()) {
             User user = userOptional.get();
             user.setApproved(true);
+            // A sign-up never becomes an administrator by approval; admins are made on the Users page.
+            if (AccessService.isAdminRole(user.getRole())) user.setRole("user");
             user.setAdminId(adminId);
             user.setDateApproved(LocalDate.now()); // Set the date of approval
             emailService.sendApprovalEmail(user.getEmail(), user.getName()); // Send approval email

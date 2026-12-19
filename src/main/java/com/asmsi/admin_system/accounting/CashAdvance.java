@@ -25,6 +25,8 @@ public class CashAdvance {
     @Column(nullable = false, precision = 14, scale = 2) public BigDecimal returned = BigDecimal.ZERO;
     @Column(name = "to_payroll", nullable = false, precision = 14, scale = 2) public BigDecimal toPayroll = BigDecimal.ZERO;
     @Column(name = "plan_id") public Long planId;
+    /** The unspent balance was paid in cash at once (part of returned) instead of deducted from pay. */
+    @Column(name = "balance_in_cash", precision = 14, scale = 2) public BigDecimal balanceInCash;
     @Column(name = "liquidated_at") public LocalDateTime liquidatedAt;
     @Column(name = "liquidated_by", length = 120) public String liquidatedBy;
     @Column(name = "replenishment_id") public Long replenishmentId;

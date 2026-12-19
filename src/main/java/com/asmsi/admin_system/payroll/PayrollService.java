@@ -36,6 +36,9 @@ public class PayrollService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.asmsi.admin_system.accounting.PayrollPostingRepository payrollPostings;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.repository.LeaveRequestRepository leaveRequests;
+
     public PayrollService(EmployeeRepository employees, OrganizationNodeRepository nodes, PayrollPeriodRepository periods,
                           TimeEntryRepository entries, TimesheetRowRepository rows, PayAdjustmentRepository adjustments,
                           HolidayRepository holidays, DeductionPlanRepository plans, PayrollSettingsRepository settingsRepo,
@@ -281,6 +284,13 @@ public class PayrollService {
         return sorted(list);
     }
 
+    /** Approved leave that touches the period. */
+    public List<LeaveRequest> approvedLeave(PayrollPeriod p) {
+        List<LeaveRequest> out = new ArrayList<>();
+        for (LeaveRequest l : leaveRequests.overlapping(p.getStartDate(), p.getEndDate())) if (l.isApproved()) out.add(l);
+        return out;
+    }
+
     public List<Holiday> holidaysIn(PayrollPeriod p) {
         return holidays.findByDateBetweenOrderByDateAsc(p.getStartDate(), p.getEndDate());
     }
@@ -311,8 +321,14 @@ public class PayrollService {
         List<TimeEntry> e = entries.findByPeriodId(p.getId());
         List<TimesheetRow> r = rows.findByPeriodId(p.getId());
         List<PayAdjustment> a = adjustments.findByPeriodIdOrderByIdAsc(p.getId());
+        // The days before the period: lates already used this month, and who was present before a holiday
+        LocalDate from = p.getStartDate().minusDays(14), first = p.getStartDate().withDayOfMonth(1), to = p.getStartDate().minusDays(1);
+        if (first.isBefore(from)) from = first;
+        List<LeaveRequest> leave = new ArrayList<>();
+        for (LeaveRequest l : leaveRequests.overlapping(from, p.getEndDate())) if (l.isApproved()) leave.add(l);
         return calculator.compute(new PayrollCalculator.Input(p, employeesFor(e, r, a), e, r, a, holidaysIn(p),
-                plans.findByActiveTrue(), settings()));
+                plans.findByActiveTrue(), settings(), leave, entries.findByWorkDateBetween(from, to),
+                holidays.findByDateBetweenOrderByDateAsc(from, to)));
     }
 
     /**

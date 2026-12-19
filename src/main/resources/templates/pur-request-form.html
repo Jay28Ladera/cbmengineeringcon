@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Material Request')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Purchasing" data-title="Material Request">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow"><a th:href="@{/MaterialRequests}">Material requests</a></div>
+          <h1 class="page-title" th:text="${r.id == null ? 'New material request' : 'Edit ' + r.number}"></h1>
+          <p class="page-sub">It goes to the Project Manager for approval by email, with a copy to the QS.</p>
+        </div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form th:action="@{/MaterialRequests}" method="post" class="panel">
+        <input type="hidden" name="id" th:value="${r.id}" />
+        <div class="panel-body"><div class="row g-3">
+          <div class="col-md-5"><label class="form-label" for="m1">For job order</label>
+            <select id="m1" name="jobOrderId" class="form-select"><option value="">Warehouse stock (no job order)</option>
+              <option th:each="j : ${jobOrders}" th:value="${j.id()}" th:selected="${j.id() == r.jobOrderId}" th:text="${j.label}"></option></select></div>
+          <div class="col-md-3"><label class="form-label" for="m2">Needed on site by</label><input id="m2" type="date" name="neededBy" class="form-control" th:value="${r.neededBy}" /></div>
+          <div class="col-md-12"><label class="form-label" for="m3">Purpose or area</label><input id="m3" name="notes" class="form-control" maxlength="1000" th:value="${r.notes}" placeholder="e.g. 3rd floor piping" /></div>
+        </div></div>
+        <div class="table-wrap"><table class="data-table line-table" data-lines>
+          <thead><tr><th style="width:26%">Material</th><th>Description</th><th style="width:100px" class="num">Qty</th><th style="width:90px">Unit</th><th style="width:24%">Brand / details</th><th style="width:44px"></th></tr></thead>
+          <tbody>
+            <tr th:each="l : ${items}">
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                  <option th:each="m : ${materials}" th:value="${m.id}" th:selected="${m.id == l.materialId}" th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description" th:value="${l.description}" /></td>
+                <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity" th:value="${l.qty.stripTrailingZeros().toPlainString()}" /></td>
+                <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" th:value="${l.unit}" /></td>
+                <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details" th:value="${l.remarks}" /></td>
+                <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+            <tr th:if="${#lists.isEmpty(items)}">
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                  <option th:each="m : ${materials}" th:value="${m.id}"  th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description"  /></td>
+                <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity"  /></td>
+                <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" value="pc" /></td>
+                <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details"  /></td>
+                <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
+            </tr>
+          </tbody>
+          <template><tr>
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                  <option th:each="m : ${materials}" th:value="${m.id}"  th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description"  /></td>
+                <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity"  /></td>
+                <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" value="pc" /></td>
+                <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details"  /></td>
+                <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
+          </tr></template>
+          <tfoot><tr><td colspan="6"><button type="button" class="btn btn-sm btn-outline" data-add-line><i class="bi bi-plus-lg"></i>Add item</button></td></tr></tfoot>
+        </table></div>
+        <div class="panel-footer d-flex justify-content-between">
+          <a class="btn btn-ghost" th:href="${r.id == null ? '/MaterialRequests' : '/MaterialRequests/' + r.id}">Cancel</a>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send for approval</button>
+        </div>
+      </form>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

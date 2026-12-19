@@ -38,7 +38,7 @@
   <div class="sheet">
     <div class="top">
       <div class="co"><img th:src="@{/images/logo-cbm.webp}" alt="" /><div><b th:text="${company != null ? company.name : 'CBM Engineering & Construction'}">CBM Engineering &amp; Construction</b><span>Purchasing</span><small class="co-line" th:if="${company != null and !#strings.isEmpty(company.contactLine)}" th:text="${company.contactLine}"></small></div></div>
-      <div class="ttl"><h1>PURCHASE ORDER</h1><div class="no" th:text="${po.number}"></div><div th:text="${'Date: ' + #temporals.format(po.orderDate, 'MMMM d, yyyy')}"></div><div class="draft" th:if="${po.editable}">DRAFT</div></div>
+      <div class="ttl"><h1 th:text="${#strings.toUpperCase(po.requestLabel())}">PURCHASE ORDER</h1><div class="no" th:text="${po.number}"></div><div th:text="${'Date: ' + #temporals.format(po.orderDate, 'MMMM d, yyyy')}"></div><div class="draft" th:if="${po.editable}">DRAFT</div></div>
     </div>
     <div class="parties">
       <div><h2>Supplier</h2><b th:text="${supplier != null ? supplier.name : ''}"></b>
@@ -60,6 +60,8 @@
         <tr><td colspan="5" class="r">Subtotal</td><td class="r" th:text="${#numbers.formatDecimal(subtotal, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr th:if="${tax.signum() != 0}"><td colspan="5" class="r" th:text="${'Tax ' + po.taxRate.stripTrailingZeros().toPlainString() + '%'}"></td><td class="r" th:text="${#numbers.formatDecimal(tax, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr class="t"><td colspan="5" class="r">TOTAL</td><td class="r" th:text="${'₱' + #numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}"></td></tr>
+        <tr th:if="${ewt.signum() > 0}"><td colspan="5" class="r" th:text="${'Less EWT (2307) ' + ewtRate.stripTrailingZeros().toPlainString() + '% of ₱' + #numbers.formatDecimal(ewtBase, 1, 'COMMA', 2, 'POINT')}"></td><td class="r" th:text="${'(' + #numbers.formatDecimal(ewt, 1, 'COMMA', 2, 'POINT') + ')'}"></td></tr>
+        <tr th:if="${ewt.signum() > 0}"><td colspan="5" class="r"><b>Net amount to pay</b></td><td class="r"><b th:text="${'₱' + #numbers.formatDecimal(netPay, 1, 'COMMA', 2, 'POINT')}"></b></td></tr>
       </tfoot>
     </table>
     <div class="notes" th:if="${po.notes}" th:text="${po.notes}"></div>

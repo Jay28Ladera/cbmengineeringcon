@@ -19,6 +19,15 @@ public class QuotationSignoff {
     @Column(name = "submitted_by", length = 160) public String submittedBy;
     @Column(name = "submitted_by_id") public Long submittedById;
     @Column(name = "submitted_at") public LocalDateTime submittedAt;
+    /** "Checked and approved by" the Operations Manager, before the approver (when someone is set to check). */
+    @Column(name = "checker_id") public Long checkerId;
+    @Column(name = "checker_name", length = 160) public String checkerName;
+    @Column(name = "checker_title", length = 160) public String checkerTitle;
+    @Column(name = "checked_at") public LocalDateTime checkedAt;
+    @Column(name = "checker_sig", columnDefinition = "bytea") public byte[] checkerSig;
+    @Column(name = "checker_sig_type", length = 40) public String checkerSigType;
+    /** Who recorded the client's answer when it came outside the portal. */
+    @Column(name = "decision_by", length = 160) public String decisionBy;
     @Column(name = "approver_id") public Long approverId;
     @Column(name = "approver_name", length = 160) public String approverName;
     @Column(name = "approver_title", length = 160) public String approverTitle;
@@ -61,6 +70,8 @@ public class QuotationSignoff {
     }
     public String getApproverSigUrl() { return data(approverSigType, approverSig); }
     public String getClientSigUrl() { return data("image/png", clientSig); }
+    public String getCheckerSigUrl() { return data(checkerSigType, checkerSig); }
+    public boolean isChecked() { return checkedAt != null; }
     public boolean isApproved() { return approvedAt != null; }
     public boolean hasClientFile() { return clientFile != null && clientFile.length > 0; }
     public boolean isClientFileImage() { return clientFileType != null && clientFileType.startsWith("image/"); }

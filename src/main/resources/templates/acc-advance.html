@@ -32,14 +32,16 @@
         </table></div>
         <div class="panel-body d-flex gap-4 align-items-start">
           <div class="row g-3" style="max-width:480px">
-            <div class="col-6"><label class="form-label" for="l1">Cash returned</label><input id="l1" name="returned" class="form-control text-end" inputmode="decimal" data-ca-ret /></div>
-            <div class="col-6"><label class="form-label" for="l2">Payroll deduction per cut-off</label><input id="l2" name="perCutoff" class="form-control text-end" inputmode="decimal" placeholder="All at once" /></div>
+            <div class="col-12"><label class="form-label" for="l1">Cash returned</label><input id="l1" name="returned" class="form-control text-end" inputmode="decimal" data-ca-ret /></div>
+            <div class="col-12"><label class="form-label" for="l3">The balance is</label><select id="l3" name="balance" class="form-select" data-ca-how><option value="PAYROLL">Deducted from pay</option><option value="CASH">Paid in cash now</option></select>
+              <div class="form-text">Paid in cash now: the employee hands over the balance and it goes back to the fund it came from.</div></div>
+            <div class="col-6" data-ca-per><label class="form-label" for="l2">Payroll deduction per cut-off</label><input id="l2" name="perCutoff" class="form-control text-end" inputmode="decimal" placeholder="All at once" /></div>
           </div>
           <div class="acc-totals">
             <div><span>Advance</span><span th:text="${#numbers.formatDecimal(a.amount, 1, 'COMMA', 2, 'POINT')}"></span></div>
             <div><span>Receipts</span><span data-ca="spent">0.00</span></div>
             <div><span>Cash returned</span><span data-ca="ret">0.00</span></div>
-            <div class="grand"><span>Deduct from pay</span><span data-ca="left">0.00</span></div>
+            <div class="grand"><span data-ca="how">Deduct from pay</span><span data-ca="left">0.00</span></div>
           </div>
         </div>
         <div class="panel-body border-top d-flex justify-content-end"><button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i>Liquidate</button></div>
@@ -48,7 +50,7 @@
       <section class="panel" th:unless="${a.open}">
         <div class="panel-body"><dl class="meta-grid">
           <div><dt>Receipts</dt><dd th:text="${'₱' + #numbers.formatDecimal(a.spent, 1, 'COMMA', 2, 'POINT')}"></dd></div>
-          <div><dt>Cash returned</dt><dd th:text="${'₱' + #numbers.formatDecimal(a.returned, 1, 'COMMA', 2, 'POINT')}"></dd></div>
+          <div><dt>Cash returned</dt><dd th:text="${'₱' + #numbers.formatDecimal(a.returned, 1, 'COMMA', 2, 'POINT') + (a.balanceInCash != null ? ' (balance of ₱' + #numbers.formatDecimal(a.balanceInCash, 1, 'COMMA', 2, 'POINT') + ' paid in cash at liquidation)' : '')}"></dd></div>
           <div><dt>Deducted from pay</dt><dd th:text="${'₱' + #numbers.formatDecimal(a.toPayroll, 1, 'COMMA', 2, 'POINT') + (a.planId != null ? ' (HR › loans and deductions)' : '')}"></dd></div>
           <div th:if="${a.liquidatedAt}"><dt>Liquidated</dt><dd th:text="${a.liquidatedBy + ' · ' + #temporals.format(a.liquidatedAt, 'MMM d, yyyy')}"></dd></div>
         </dl></div>

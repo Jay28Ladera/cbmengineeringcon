@@ -9,23 +9,18 @@
     <main class="content-area" th:fragment="page" data-section="Reports" data-title="Project monthly summary">
       <div class="page-header">
         <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Project monthly summary</h1>
-          <p class="page-sub" th:text="${'Revenue and cost on job orders, month by month, ' + year + '.'}"></p></div>
-        <form class="page-actions d-flex gap-2 align-items-end" method="get">
-          <a class="btn btn-sm btn-outline" th:href="@{/Reports/ProjectMonthlySummary(year=${year - 1})}"><i class="bi bi-chevron-left"></i></a>
-          <span class="btn btn-sm btn-ghost disabled" th:text="${year}"></span>
-          <a class="btn btn-sm btn-outline" th:href="@{/Reports/ProjectMonthlySummary(year=${year + 1})}"><i class="bi bi-chevron-right"></i></a>
-          <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
-        </form>
+          <p class="page-sub" th:text="${'Revenue and cost on job orders, month by month, ' + #temporals.format(from, 'MMM d, yyyy') + ' to ' + #temporals.format(to, 'MMM d, yyyy') + '.'}"></p></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, null, false)}"></form>
       </div>
       <section class="panel mb-4">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-calendar3"></i>All jobs</h2></div>
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Month</th><th class="money">Revenue</th><th class="money">Cost</th><th class="money">Profit</th></tr></thead>
-          <tbody><tr th:each="e : ${byMonth}"><td th:text="${#temporals.format(e.key.atDay(1), 'MMMM')}"></td>
+          <tbody><tr th:each="e : ${byMonth}"><td th:text="${#temporals.format(e.key.atDay(1), 'MMMM yyyy')}"></td>
             <td class="money" th:text="${#numbers.formatDecimal(e.value[0], 1, 'COMMA', 2, 'POINT')}"></td><td class="money" th:text="${#numbers.formatDecimal(e.value[1], 1, 'COMMA', 2, 'POINT')}"></td>
             <td class="money fw-semibold" th:classappend="${e.value[0].subtract(e.value[1]).signum() < 0} ? ' text-danger'" th:text="${#numbers.formatDecimal(e.value[0].subtract(e.value[1]), 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
         </table></div>
-        <div class="panel-body text-muted small" th:if="${#maps.isEmpty(byMonth)}">Nothing posted to jobs in this year.</div>
+        <div class="panel-body text-muted small" th:if="${#maps.isEmpty(byMonth)}">Nothing posted to jobs in this period.</div>
       </section>
       <section class="panel" th:unless="${#lists.isEmpty(rows)}">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-briefcase"></i>By job</h2></div>

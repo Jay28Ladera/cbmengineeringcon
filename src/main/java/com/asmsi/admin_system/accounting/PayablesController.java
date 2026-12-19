@@ -50,6 +50,8 @@ public class PayablesController {
         this.signatures = signatures;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
+
     @GetMapping({"", "/"})
     public String home() { return "redirect:/Accounting/Dashboard"; }
 
@@ -115,6 +117,7 @@ public class PayablesController {
         model.addAttribute("lines", ls);
         model.addAttribute("suppliers", suppliers.findByActiveTrueOrderByNameAsc());
         model.addAttribute("expenseAccounts", accounts.findByActiveTrueOrderByCodeAsc().stream().filter(a -> !"INCOME".equals(a.type)).toList());
+        model.addAttribute("offices", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
         model.addAttribute("grni", ledger.id(Acct.GRNI));
         model.addAttribute("jobs", lookups.jobOrders());
         model.addAttribute("supplierMap", lookups.supplierMap());
@@ -131,6 +134,7 @@ public class PayablesController {
                            @RequestParam(name = "l_desc", required = false) List<String> desc, @RequestParam(name = "l_qty", required = false) List<String> qty,
                            @RequestParam(name = "l_price", required = false) List<String> price, @RequestParam(name = "l_account", required = false) List<String> acc,
                            @RequestParam(name = "l_job", required = false) List<String> job, @RequestParam(name = "l_poline", required = false) List<String> poLine,
+                           @RequestParam(name = "l_office", required = false) List<String> office,
                            RedirectAttributes ra) {
         Bill b = new Bill();
         b.supplierId = id(supplierId); b.poId = id(poId); b.kind = b.poId == null ? "EXPENSE" : "PO";
@@ -143,7 +147,7 @@ public class PayablesController {
         if (b.poId != null) orders.findById(b.poId).ifPresent(p -> { b.supplierId = p.supplierId; if (b.jobOrderId == null) b.jobOrderId = p.jobOrderId; });
         List<PayablesService.LineIn> in = new ArrayList<>();
         for (int i = 0; i < size(desc, qty, price); i++)
-            in.add(new PayablesService.LineIn(at(desc, i), num(at(qty, i)), num(at(price, i)), id(at(acc, i)), id(at(job, i)), id(at(poLine, i))));
+            in.add(new PayablesService.LineIn(at(desc, i), num(at(qty, i)), num(at(price, i)), id(at(acc, i)), id(at(job, i)), id(at(poLine, i)), id(at(office, i))));
         try {
             Bill saved = payables.create(b, in, auth.getCurrentUser().getName());
             ra.addFlashAttribute("success", "Bill " + saved.number + " recorded and posted: ₱" + String.format("%,.2f", saved.gross) + " owed, due " + saved.dueDate + ".");

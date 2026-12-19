@@ -82,7 +82,7 @@
         <tr class="h"><td colspan="3">A. Non-Taxable / Exempt Compensation Income</td></tr>
         <tr><td class="n">29</td><td>Basic Salary / Statutory Minimum Wage (MWE)</td><td class="r" th:text="${#numbers.formatDecimal(e.mwePay, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr><td class="n">30–33</td><td>Holiday, Overtime, Night Shift Differential, Hazard Pay (MWE)</td><td class="r">incl. above</td></tr>
-        <tr><td class="n">34</td><td>13th Month Pay and Other Benefits (max ₱90,000)</td><td class="r" th:text="${#numbers.formatDecimal(e.exemptBenefits, 1, 'COMMA', 2, 'POINT')}"></td></tr>
+        <tr><td class="n">34</td><td>13th Month Pay and Other Benefits <span th:text="${'(max ₱' + #numbers.formatDecimal(benefitsCeiling, 1, 'COMMA', 0, 'POINT') + ')'}"></span></td><td class="r" th:text="${#numbers.formatDecimal(e.exemptBenefits, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr><td class="n">35</td><td>De Minimis Benefits</td><td class="r">0.00</td></tr>
         <tr><td class="n">36</td><td>SSS, GSIS, PHIC &amp; Pag-IBIG Contributions and Union Dues (employee share only)</td><td class="r" th:text="${#numbers.formatDecimal(e.govEe, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr><td class="n">37</td><td>Salaries and Other Forms of Compensation</td><td class="r">0.00</td></tr>
@@ -90,7 +90,7 @@
         <tr class="h"><td colspan="3">B. Taxable Compensation Income – Regular</td></tr>
         <tr><td class="n">39</td><td>Basic Salary, Overtime, Holiday Pay, Night Differential and Other Pay (net of lates, absences and employee contributions)</td><td class="r" th:text="${#numbers.formatDecimal(e.taxableRegular, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr class="h"><td colspan="3">Supplementary</td></tr>
-        <tr><td class="n">51</td><td>Taxable 13th Month Pay and Other Benefits (over ₱90,000)</td><td class="r" th:text="${#numbers.formatDecimal(e.taxableBenefits, 1, 'COMMA', 2, 'POINT')}"></td></tr>
+        <tr><td class="n">51</td><td>Taxable 13th Month Pay and Other Benefits <span th:text="${'(over ₱' + #numbers.formatDecimal(benefitsCeiling, 1, 'COMMA', 0, 'POINT') + ')'}"></span></td><td class="r" th:text="${#numbers.formatDecimal(e.taxableBenefits, 1, 'COMMA', 2, 'POINT')}"></td></tr>
         <tr><td class="n">52</td><td><b>Total Taxable Compensation Income</b></td><td class="r" th:text="${#numbers.formatDecimal(e.taxableYear, 1, 'COMMA', 2, 'POINT')}"></td></tr>
       </table>
       <div class="note" th:if="${e.adjustment.signum() != 0}" th:text="${e.adjustment.signum() > 0 ? 'Note: ₱' + #numbers.formatDecimal(e.adjustment, 1, 'COMMA', 2, 'POINT') + ' still to be withheld (year-end adjustment) before this certificate is final.' : 'Note: ₱' + #numbers.formatDecimal(e.adjustment.negate(), 1, 'COMMA', 2, 'POINT') + ' over-withheld, to be refunded to the employee.'}"></div>

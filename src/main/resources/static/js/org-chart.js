@@ -763,8 +763,10 @@
       var box = $('ocProfileAccount');
       if (!box) return;
       box.replaceChildren();
-      if (!n.name) { box.hidden = true; return; }
-      box.hidden = false;
+      var steps = n.stepLabels || [];
+      box.hidden = !n.name && !steps.length;
+      if (steps.length) box.appendChild(text('div', 'small mb-2', 'Approval steps: ' + steps.join('; ') + '.'));
+      if (!n.name) return;
       var row = document.createElement('div'); row.className = 'oc-account-row';
       var state = document.createElement('div'); state.className = 'oc-account-state';
       var actions = document.createElement('div'); actions.className = 'oc-account-actions';
@@ -859,6 +861,72 @@
       values.sort().forEach(function (v) { var o = document.createElement('option'); o.value = v; dl.appendChild(o); });
     }
 
+    // Position title dropdown: CBM's usual positions, the titles already on the chart, or a new one
+    var NEW_TITLE = '__new';
+    var usual = $('ocUsual') ? JSON.parse($('ocUsual').textContent || '[]') : [];
+    var editingNode = null, filled = {};
+    function same(a, b) { return (a || '').trim().toLowerCase() === (b || '').trim().toLowerCase(); }
+
+    function fillTitles(current) {
+      var sel = $('ocTitle');
+      var first = new Option('— Select a position —', ''); first.disabled = true;
+      sel.replaceChildren(first);
+      var group = function (name, titles) {
+        if (!titles.length) return;
+        var g = document.createElement('optgroup'); g.label = name;
+        titles.forEach(function (t) { g.appendChild(new Option(t, t)); });
+        sel.appendChild(g);
+      };
+      var known = usual.map(function (u) { return u.title; }), others = [];
+      data.forEach(function (n) {
+        if (n.title && !known.concat(others).some(function (t) { return same(t, n.title); })) others.push(n.title);
+      });
+      group('Usual CBM positions', known);
+      group('Other positions on your chart', others.sort(function (a, b) { return a.localeCompare(b); }));
+      sel.appendChild(new Option('+ New position title…', NEW_TITLE));
+      var match = known.concat(others).filter(function (t) { return same(t, current); })[0];
+      sel.value = match || '';
+      // Sent as it is written on the box, so opening and saving a position never rewords its title
+      $('ocTitleNew').value = current || '';
+      showNewTitle(false);
+      titleHint('');
+    }
+    function showNewTitle(on) { $('ocTitleNew').hidden = !on; $('ocTitleNew').required = on; }
+    function titleHint(msg) { $('ocTitleHint').textContent = msg; $('ocTitleHint').hidden = !msg; }
+
+    /** Fills a field that is empty or still holds what was filled in for the person; never what they typed. */
+    function autoFill(id, value) {
+      var el = $(id);
+      if (el.value !== '' && el.value !== filled[id]) return;
+      el.value = value == null ? '' : value;
+      filled[id] = el.value;
+    }
+    function setSteps(steps) {
+      form.querySelectorAll('input[name=approvalSteps]').forEach(function (el) { el.checked = steps.indexOf(el.value) !== -1; });
+    }
+
+    function titlePicked() {
+      var v = $('ocTitle').value;
+      if (v === NEW_TITLE) {
+        $('ocTitleNew').value = ''; showNewTitle(true); $('ocTitleNew').focus();
+        titleHint('It will be in this list once you save. Please check the approval steps below.');
+        return;
+      }
+      showNewTitle(false);
+      $('ocTitleNew').value = v;
+      if (editingNode && same(v, editingNode.title)) { // back to what it was
+        $('ocTitleNew').value = editingNode.title; setSteps(editingNode.steps || []); titleHint(''); return;
+      }
+      var u = usual.filter(function (x) { return same(x.title, v); })[0];
+      var boxes = data.filter(function (n) { return same(n.title, v); });
+      var box = boxes.filter(function (n) { return (n.steps || []).length; })[0] || boxes[0];
+      // Steps already set for this title on the chart come before the usual ones
+      setSteps(box && (box.steps || []).length ? box.steps : u ? u.steps : []);
+      autoFill('ocDepartment', box && box.department ? box.department : u ? u.department : '');
+      if (!editingNode) autoFill('ocParent', box ? box.parentId : u ? u.parentId : null);
+      titleHint('The approval steps below now follow this position. You can still change them.');
+    }
+
     function descendants(n, set) { n.children.forEach(function (c) { set.add(c.id); descendants(c, set); }); return set; }
 
     function label(n) { return (n.name ? n.name + ' — ' : '') + n.title; }
@@ -868,6 +936,8 @@
       var editing = !!n;
       $('ocEditTitle').textContent = editing ? 'Edit position' : 'Add position';
       form.reset();
+      editingNode = editing ? n : null; filled = {};
+      fillTitles(editing ? n.title : '');
       $('ocId').value = editing ? n.id : '';
       var blocked = editing ? descendants(n, new Set([n.id])) : new Set();
 
@@ -900,19 +970,21 @@
 
       var set = function (id, v) { $(id).value = v == null ? '' : v; };
       if (editing) {
-        set('ocTitle', n.title); set('ocDepartment', n.department); set('ocSite', n.site); set('ocName', n.name);
+        set('ocDepartment', n.department); set('ocSite', n.site); set('ocName', n.name);
         set('ocEmployeeId', n.employeeId); set('ocEmail', n.email); set('ocPhone', n.phone); set('ocHired', n.dateHired);
         set('ocAccount', n.accountUserId); set('ocProfession', n.profession); set('ocLicense', n.license);
         set('ocLicenseExpiry', n.licenseExpiry); set('ocSort', n.sortOrder || 0);
         $('ocPublished').checked = !!n.published;
       } else {
         var p = parentId != null ? byId.get(parentId) : null;
-        if (p) { set('ocDepartment', p.department); set('ocSite', p.site); }
+        if (p) { set('ocDepartment', p.department); set('ocSite', p.site); filled.ocDepartment = $('ocDepartment').value; }
         $('ocPublished').checked = true;
         set('ocSort', 0);
       }
+      setSteps(editing ? (n.steps || []) : []);
       $('ocResigned').checked = false;
       $('ocResignedDate').hidden = true;
+      $('ocKeepOpenWrap').hidden = true;
       $('ocRemovePhoto').checked = false;
       $('ocRemovePhotoWrap').hidden = !(editing && n.ownPhoto);
       previewPhoto(editing ? n : { name: '' }, null);
@@ -943,8 +1015,10 @@
     if (form) {
       on(form, 'change', function (e) {
         if (e.target.name === 'alsoReportsTo') updateAlsoCount();
+        if (e.target.id === 'ocTitle') titlePicked();
         if (e.target.id === 'ocResigned') {
           $('ocResignedDate').hidden = !e.target.checked;
+          $('ocKeepOpenWrap').hidden = !e.target.checked;
           if (e.target.checked && !$('ocResignedDate').value) $('ocResignedDate').value = new Date().toISOString().slice(0, 10);
         }
         if (e.target.id === 'ocPhoto') {

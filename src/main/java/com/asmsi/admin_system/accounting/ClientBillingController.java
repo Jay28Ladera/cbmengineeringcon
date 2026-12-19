@@ -119,11 +119,15 @@ public class ClientBillingController {
                             @RequestParam(required = false) String dpPct, @RequestParam(required = false) String retentionPct,
                             @RequestParam(required = false) String cwtRate, @RequestParam(required = false) String termDays,
                             @RequestParam(required = false) String basis, @RequestParam(required = false) String clientRef,
-                            @RequestParam(required = false) String billTo, @RequestParam(required = false) String clientTin, RedirectAttributes ra) {
+                            @RequestParam(required = false) String billTo, @RequestParam(required = false) String clientTin,
+                            @RequestParam(required = false) String retentionMonths, RedirectAttributes ra) {
         try {
             Integer td = blank(termDays) ? null : Integer.valueOf(termDays.trim());
+            BigDecimal rm = num(retentionMonths), cw = num(cwtRate);
+            if (!blank(retentionMonths) && (rm == null || rm.signum() < 0 || rm.compareTo(BigDecimal.valueOf(120)) > 0)) throw new IllegalArgumentException("Retention period must be 0 to 120 months.");
+            if (cw != null && cw.compareTo(BigDecimal.valueOf(50)) > 0) throw new IllegalArgumentException("Check the withholding (CWT) %.");
             JobContract saved = service.saveTerms(jobId, num(contractAmount), vatMode, num(dpPct), num(retentionPct), num(cwtRate), td, basis, clientRef, billTo, me().getName());
-            saved.clientTin = cut(clientTin, 40); contracts.save(saved);
+            saved.clientTin = cut(clientTin, 40); if (rm != null) saved.retentionMonths = rm.intValue(); contracts.save(saved);
             ra.addFlashAttribute("success", "Billing terms saved.");
         } catch (NumberFormatException e) { ra.addFlashAttribute("error", "Payment terms must be a number of days.");
         } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
@@ -155,9 +159,9 @@ public class ClientBillingController {
         ClientBilling b = find(id);
         sheet.fill(b, model);
         var me = me();
-        model.addAttribute("canApprove", approvals.canApprove(me));
+        model.addAttribute("canApprove", service.canApprove(me));
         model.addAttribute("hasSignature", me != null && signatures.existsById(me.getId()));
-        model.addAttribute("approverNames", approvals.approvers().stream().map(u -> u.getName()).toList());
+        model.addAttribute("approverNames", service.approvers().stream().map(u -> u.getName()).toList());
         model.addAttribute("clientEmail", service.clientEmail(b.jobOrderId));
         model.addAttribute("clientLink", b.publicToken == null ? null : "/sb/" + b.publicToken);
         List<Map.Entry<ClientCollection, ClientCollectionLine>> pays = new ArrayList<>();

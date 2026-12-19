@@ -15,6 +15,9 @@ public class StockReceipt {
     @Column(name = "dr_number", length = 60) public String drNumber;
     @Column(name = "invoice_number", length = 60) public String invoiceNumber;
     @Column(name = "received_by", length = 120) public String receivedBy;
+    /** Where the supplier released the materials: WAREHOUSE or SITE. Null (older receipts) = not stated. */
+    @Column(name = "delivered_to", length = 10) public String deliveredTo;
+    public String deliveredLabel() { return "SITE".equals(deliveredTo) ? "Project site" : "WAREHOUSE".equals(deliveredTo) ? "Warehouse" : "—"; }
     @Column(length = 600) public String notes;
     @Column(nullable = false) public boolean voided;
     @Column(name = "void_reason", length = 300) public String voidReason;

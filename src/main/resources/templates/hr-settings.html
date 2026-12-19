@@ -37,6 +37,7 @@
             <div class="row g-3">
               <div class="col-md-4"><label class="form-label" for="s7">Late deduction (× per-minute rate)</label><input id="s7" class="form-control" type="number" step="0.01" min="0" name="lateMultiplier" th:value="*{lateMultiplier}" required /><div class="form-hint">1.3 = minute rate plus 30%</div></div>
               <div class="col-md-4"><label class="form-label" for="s8">Grace period (minutes per day)</label><input id="s8" class="form-control" type="number" step="1" min="0" max="120" name="lateGraceMinutes" th:value="*{lateGraceMinutes}" required /><div class="form-hint">Subtracted from each day's late minutes. Use 0 if you already type minutes after grace.</div></div>
+              <div class="col-md-4"><label class="form-label" for="s8b">Lates allowed per month</label><input id="s8b" class="form-control" type="number" step="1" min="0" max="31" name="latesAllowedMonth" th:value="${settings.latesAllowedMonth}" /><div class="form-hint">The first this-many late days of a calendar month aren't deducted. 0 = every late is deducted.</div></div>
             </div>
           </section>
           <section class="form-section">
@@ -49,6 +50,13 @@
               <div class="col-md-3"><label class="form-label" for="w4">Break to</label><input id="w4" class="form-control" type="time" name="breakEnd" th:value="${settings.breakEnd}" /></div>
               <div class="col-md-4"><label class="form-label" for="w5">OT counted in blocks of (minutes)</label><input id="w5" class="form-control" type="number" min="1" max="120" name="otBlockMinutes" th:value="${settings.otBlockMinutes}" /><div class="form-hint">30 = 6:00–6:29 PM out counts 1 hr OT</div></div>
               <div class="col-md-8 d-flex align-items-center"><label class="oc-switch"><input type="checkbox" name="otFromLogs" value="true" th:checked="${settings.otFromLogs}" /><span></span>Count time after the shift as OT automatically</label></div>
+              <div class="col-md-12"><label class="oc-switch"><input type="checkbox" name="otApproval" value="true" th:checked="${settings.otApproval}" /><span></span>OT from the machine needs approval before it is paid</label>
+                <div class="form-hint">OT read from the logs waits under <a th:href="@{/HR/OtApprovals}">OT Approvals</a>; only approved OT goes on the time sheet. OT typed on the time sheet by someone who can't approve it waits there too.</div></div>
+              <div class="col-md-12"><label class="oc-switch"><input type="checkbox" name="ndFromLogs" value="true" th:checked="${settings.ndFromLogs}" /><span></span>Read night differential hours (10 PM – 6 AM) from the logs</label>
+                <div class="form-hint">ND inside overtime counts once the OT is approved. ND hours typed by hand on the time sheet are kept.</div></div>
+              <div class="col-md-4"><label class="form-label" for="w6">Driver OT multiplier</label><input id="w6" class="form-control" type="number" step="0.01" min="0" name="driverOtMultiplier" th:value="${settings.driverOtMultiplier}" /><div class="form-hint">1.00 = no premium. Used for drivers' OT and Sunday OT.</div></div>
+              <div class="col-md-8 d-flex align-items-center"><label class="oc-switch"><input type="checkbox" name="payUnworkedRegularHoliday" value="true" th:checked="${settings.payUnworkedRegularHoliday}" /><span></span>Pay daily-paid staff for regular holidays they don't work</label></div>
+              <div class="col-md-12"><label class="oc-switch"><input type="checkbox" name="holidayNeedsAttendance" value="true" th:checked="${settings.holidayNeedsAttendance}" /><span></span>…only if present (or on paid leave) on the working day before and after the holiday</label></div>
             </div>
           </section>
           <section class="form-section">
@@ -57,7 +65,7 @@
               <div class="col-md-6"><label class="oc-switch"><input type="checkbox" name="withholdTax" value="true" th:checked="${settings.withholdTax}" /><span></span>Withhold tax on compensation (BIR table)</label>
                 <div class="form-hint">Taxable pay = gross − 13th month / bonuses − lates and absences − employee SSS, PhilHealth, Pag-IBIG. Minimum wage earners and employees set to "don't withhold" are skipped.</div></div>
               <div class="col-md-6"><label class="oc-switch"><input type="checkbox" name="autoContributions" value="true" th:checked="${settings.autoContributions}" /><span></span>Use the contribution tables when an employee's amount is blank</label>
-                <div class="form-hint">SSS 15% of the salary credit (5% employee), PhilHealth 5% (half each), Pag-IBIG 2% each up to ₱10,000. Fixed amounts on the employee still win.</div></div>
+                <div class="form-hint">Uses the tables below. Fixed amounts on the employee still win.</div></div>
             </div>
             <p class="form-hint mb-0 mt-2">Employer shares are worked out from the employee shares and posted with the payroll in Accounting.</p>
           </section>
@@ -65,7 +73,8 @@
             <h3 class="form-section-title"><span class="no">05</span>Rates and payslips</h3>
             <div class="row g-3">
               <div class="col-md-4"><label class="form-label" for="s9">Hours per day</label><input id="s9" class="form-control" type="number" step="1" min="1" max="24" name="hoursPerDay" th:value="*{hoursPerDay}" required /><div class="form-hint">Rate/hr = rate/day ÷ this</div></div>
-              <div class="col-md-4"><label class="form-label" for="s10">Working days per year</label><input id="s10" class="form-control" type="number" step="1" min="200" max="366" name="workDaysPerYear" th:value="*{workDaysPerYear}" required /><div class="form-hint">Daily rate of monthly staff with none set = monthly × 12 ÷ this</div></div>
+              <div class="col-md-4"><label class="form-label" for="s10">Working days per year</label><input id="s10" class="form-control" type="number" step="1" min="200" max="366" name="workDaysPerYear" th:value="*{workDaysPerYear}" required /><div class="form-hint">6-day week: daily rate of monthly staff = monthly × 12 ÷ this (313)</div></div>
+              <div class="col-md-4"><label class="form-label" for="s10b">Working days per year, 5-day week</label><input id="s10b" class="form-control" type="number" step="1" min="200" max="366" name="workDaysPerYear5" th:value="${settings.workDaysPerYear5}" /><div class="form-hint">Monday–Friday workers: monthly × 12 ÷ this (261)</div></div>
               <div class="col-md-4"><label class="form-label" for="s11">Company name on payslips</label><input id="s11" class="form-control" name="companyName" maxlength="160" th:value="*{companyName}" /></div>
             </div>
           </section>
@@ -73,6 +82,52 @@
         <div class="panel-footer d-flex justify-content-between">
           <a class="btn btn-ghost" th:href="@{/HR/PaySheets}"><i class="bi bi-arrow-left"></i>Back to pay sheet</a>
           <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save pay rules</button>
+        </div>
+      </form>
+
+      <form class="panel mt-4" id="tables" th:action="@{/HR/PayrollSettings/tables}" method="post">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-table"></i>Contribution and tax tables</h2>
+          <span class="small text-muted" th:text="${ratesSaved != null ? 'Changed by ' + ratesSaved.updatedBy + ' · ' + #temporals.format(ratesSaved.updatedAt, 'MMM d, yyyy') : 'Starting figures (2025)'}"></span></div>
+        <div class="panel-body">
+          <p class="form-hint mt-0 mb-3">Change these when SSS, PhilHealth, Pag-IBIG or the BIR issue new rates. Open pay sheets use them right away; locked ones keep their figures.</p>
+          <div class="row g-3">
+            <div class="col-md-3"><label class="form-label" for="t1">SSS employee (%)</label><input id="t1" name="sssEe" class="form-control" inputmode="decimal" required th:value="${rates.percent(rates.sssEe())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t2">SSS employer (%)</label><input id="t2" name="sssEr" class="form-control" inputmode="decimal" required th:value="${rates.percent(rates.sssEr())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t3">Lowest salary credit (₱)</label><input id="t3" name="sssMin" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.sssMin())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t4">Highest salary credit (₱)</label><input id="t4" name="sssMax" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.sssMax())}" /></div>
+            <div class="col-md-4"><label class="form-label" for="t5">EC, lower (₱)</label><input id="t5" name="ecLow" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.ecLow())}" /></div>
+            <div class="col-md-4"><label class="form-label" for="t6">EC, higher (₱)</label><input id="t6" name="ecHigh" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.ecHigh())}" /></div>
+            <div class="col-md-4"><label class="form-label" for="t7">Higher EC from salary credit (₱)</label><input id="t7" name="ecThreshold" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.ecThreshold())}" /></div>
+            <div class="col-md-4"><label class="form-label" for="t8">PhilHealth, total (%)</label><input id="t8" name="phRate" class="form-control" inputmode="decimal" required th:value="${rates.percent(rates.phRate())}" /><div class="form-hint">Shared half and half</div></div>
+            <div class="col-md-4"><label class="form-label" for="t9">PhilHealth lowest salary (₱)</label><input id="t9" name="phFloor" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.phFloor())}" /></div>
+            <div class="col-md-4"><label class="form-label" for="t10">PhilHealth highest salary (₱)</label><input id="t10" name="phCeiling" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.phCeiling())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t11">Pag-IBIG (%)</label><input id="t11" name="piRate" class="form-control" inputmode="decimal" required th:value="${rates.percent(rates.piRate())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t12">Pag-IBIG salary cap (₱)</label><input id="t12" name="piCap" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.piCap())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t13">Lower employee rate (%)</label><input id="t13" name="piLowRate" class="form-control" inputmode="decimal" required th:value="${rates.percent(rates.piLowRate())}" /></div>
+            <div class="col-md-3"><label class="form-label" for="t14">…up to a salary of (₱)</label><input id="t14" name="piLow" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.piLow())}" /></div>
+            <div class="col-md-6"><label class="form-label" for="t15">Non-taxable 13th month and benefits, per year (₱)</label><input id="t15" name="benefitsCeiling" class="form-control" inputmode="decimal" required th:value="${rates.plain(rates.benefitsCeiling())}" /></div>
+          </div>
+          <h3 class="form-section-title mt-4">Withholding tax on compensation, per year</h3>
+          <div class="table-wrap"><table class="data-table line-table" data-lines>
+            <thead><tr><th>Taxable income over (₱)</th><th>Tax (₱)</th><th>Plus % of the excess</th><th style="width:44px"></th></tr></thead>
+            <tbody><tr th:each="b : ${rates.tax()}">
+              <td><input name="taxOver" class="form-control form-control-sm num" inputmode="decimal" aria-label="Income over" th:value="${rates.plain(b.over())}" /></td>
+              <td><input name="taxBase" class="form-control form-control-sm num" inputmode="decimal" aria-label="Tax" th:value="${rates.plain(b.base())}" /></td>
+              <td><input name="taxRate" class="form-control form-control-sm num" inputmode="decimal" aria-label="Percent" th:value="${rates.percent(b.rate())}" /></td>
+              <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
+            </tr></tbody>
+            <template><tr>
+              <td><input name="taxOver" class="form-control form-control-sm num" inputmode="decimal" aria-label="Income over" /></td>
+              <td><input name="taxBase" class="form-control form-control-sm num" inputmode="decimal" aria-label="Tax" /></td>
+              <td><input name="taxRate" class="form-control form-control-sm num" inputmode="decimal" aria-label="Percent" /></td>
+              <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
+            </tr></template>
+            <tfoot><tr><td colspan="4"><button type="button" class="btn btn-sm btn-outline" data-add-line><i class="bi bi-plus-lg"></i>Add line</button></td></tr></tfoot>
+          </table></div>
+        </div>
+        <div class="panel-footer d-flex justify-content-between">
+          <button class="btn btn-ghost" type="submit" name="reset" value="true" formnovalidate th:disabled="${ratesSaved == null}">Use the starting figures</button>
+          <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save tables</button>
         </div>
       </form>
     </main>

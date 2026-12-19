@@ -33,7 +33,7 @@
             <tbody><tr th:each="r : ${card}" th:with="s=${r.move()}">
               <td class="text-nowrap" th:text="${#temporals.format(s.movedOn, 'MMM d, yyyy')}"></td>
               <td class="mono text-nowrap" th:text="${s.refNo}"></td>
-              <td><span th:text="${s.kind == 'RECEIPT' ? 'Delivery' : (s.kind == 'ISSUE' ? 'Issued' : (s.kind == 'VOID' ? 'Voided entry' : 'Adjustment'))}"></span><div class="cell-sub" th:text="${r.job() != null ? r.job().label + (s.note != null ? ' · ' + s.note : '') : s.note}"></div></td>
+              <td><span th:text="${s.kind == 'RECEIPT' ? 'Delivery' : (s.kind == 'ISSUE' ? 'Issued' : (s.kind == 'VOID' ? 'Voided entry' : (s.kind == 'TRANSFER' ? 'Store transfer' : 'Adjustment')))}"></span><div class="cell-sub" th:text="${r.job() != null ? r.job().label + (s.note != null ? ' · ' + s.note : '') : s.note}"></div></td>
               <td class="num text-success" th:text="${s.qty.signum() > 0 ? s.qty.stripTrailingZeros().toPlainString() : ''}"></td>
               <td class="num text-danger" th:text="${s.qty.signum() < 0 ? s.qty.negate().stripTrailingZeros().toPlainString() : ''}"></td>
               <td class="num fw-semibold" th:text="${s.balanceAfter.stripTrailingZeros().toPlainString()}"></td>

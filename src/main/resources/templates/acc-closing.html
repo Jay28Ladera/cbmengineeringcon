@@ -24,7 +24,21 @@
                 <div><label class="form-label small mb-0" for="lt">Close through</label><input id="lt" type="date" name="through" class="form-control" th:value="${lastMonthEnd}" required /></div>
                 <button class="btn btn-primary" type="submit"><i class="bi bi-lock"></i>Close</button>
               </form>
-              <form th:if="${lock != null and lock.lockedThrough != null}" th:action="@{/Accounting/Closing/lock}" method="post" class="mt-2" data-confirm="Reopen every period? Back-dated postings will be allowed again." data-confirm-tone="danger" data-confirm-ok="Reopen all">
+              <div th:if="${lock != null and lock.overridden}" class="alert alert-warning mt-3 mb-0">
+                <div th:text="${'Override by ' + lock.openBy + ': dates from ' + #temporals.format(lock.openFrom, 'MMM d, yyyy') + ' accept postings until ' + #temporals.format(lock.openUntil, 'MMM d, h:mm a') + '. Reason: ' + lock.openReason}"></div>
+                <form th:action="@{/Accounting/Closing/override/end}" method="post" class="mt-2"><button class="btn btn-sm btn-outline" type="submit">End the override now</button></form></div>
+              <form th:if="${mayOverride and lock != null and lock.lockedThrough != null and !lock.overridden}" th:action="@{/Accounting/Closing/override}" method="post" class="border-top mt-3 pt-3">
+                <div class="fw-semibold mb-2">Override a closed period</div>
+                <div class="row g-2">
+                  <div class="col-sm-5"><label class="form-label small mb-0" for="ov1">Open dates from</label><input id="ov1" type="date" name="from" class="form-control" th:value="${lock.lockedThrough.withDayOfMonth(1)}" th:max="${lock.lockedThrough}" required /></div>
+                  <div class="col-sm-4"><label class="form-label small mb-0" for="ov2">For</label><select id="ov2" name="hours" class="form-select"><option value="1">1 hour</option><option value="4" selected>4 hours</option><option value="24">1 day</option><option value="72">3 days</option></select></div>
+                  <div class="col-12"><label class="form-label small mb-0" for="ov3">Reason</label><input id="ov3" name="reason" class="form-control" maxlength="300" required /></div>
+                </div>
+                <button class="btn btn-outline mt-2" type="submit"><i class="bi bi-unlock"></i>Allow postings</button>
+                <div class="form-text">Accounting can post into those dates until the time is up; then they close again by themselves. The override and its reason are kept in the audit trail.</div>
+              </form>
+              <p class="small text-muted mt-3 mb-0" th:if="${!mayOverride}" th:text="${'Reopening or overriding a closed period: ' + overrideNames + '.'}"></p>
+              <form th:if="${mayOverride and lock != null and lock.lockedThrough != null}" th:action="@{/Accounting/Closing/lock}" method="post" class="mt-2" data-confirm="Reopen every period? Back-dated postings will be allowed again." data-confirm-tone="danger" data-confirm-ok="Reopen all">
                 <button class="btn btn-sm btn-ghost text-danger" type="submit"><i class="bi bi-unlock"></i>Reopen all periods</button></form>
               <p class="small text-muted mt-3 mb-0">Before closing a month: post the payroll, record the month's bills and petty cash, check the trial balance, and reconcile the bank balances.</p>
             </div>
@@ -45,7 +59,7 @@
                 <td><a th:href="@{/Accounting/IncomeStatement(from=${c.year + '-01-01'},to=${c.year + '-12-31'})}" th:text="${c.year}"></a> <span th:if="${c.status != 'CLOSED'}" class="status status-draft">Reopened</span></td>
                 <td class="money" th:text="${#numbers.formatDecimal(c.netIncome, 1, 'COMMA', 2, 'POINT')}"></td>
                 <td class="small" th:text="${c.closedBy + ' · ' + #temporals.format(c.closedAt, 'MMM d, yyyy')}"></td>
-                <td class="actions"><form th:if="${c.status == 'CLOSED'}" th:action="@{/Accounting/Closing/year/{id}/reopen(id=${c.id})}" method="post" data-confirm="Reopen this year?" data-confirm-tone="danger" data-confirm-ok="Reopen"><button class="btn btn-sm btn-ghost" type="submit">Reopen</button></form></td></tr></tbody>
+                <td class="actions"><form th:if="${mayOverride and c.status == 'CLOSED'}" th:action="@{/Accounting/Closing/year/{id}/reopen(id=${c.id})}" method="post" data-confirm="Reopen this year?" data-confirm-tone="danger" data-confirm-ok="Reopen"><button class="btn btn-sm btn-ghost" type="submit">Reopen</button></form></td></tr></tbody>
             </table></div>
           </section>
         </div>

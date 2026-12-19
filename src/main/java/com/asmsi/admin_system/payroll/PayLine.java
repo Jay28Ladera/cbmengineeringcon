@@ -60,6 +60,10 @@ public class PayLine {
     public BigDecimal otherEarnings = BigDecimal.ZERO;
     public BigDecimal grossPay = BigDecimal.ZERO;
 
+    /** Late days this cut-off, and how many of them were forgiven (Pay rules: lates allowed per month). */
+    public int lateDays;
+    public int lateDaysFree;
+    /** Minutes deducted (after the grace period and the forgiven days). */
     public int lateMinutes;
     public BigDecimal lateAmount = BigDecimal.ZERO;
     public BigDecimal absentDays = BigDecimal.ZERO;

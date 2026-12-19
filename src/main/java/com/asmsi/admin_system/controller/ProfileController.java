@@ -50,6 +50,12 @@ public class ProfileController {
             model.addAttribute("activePage", "profile");
             model.addAttribute("signatureUrl", signatures.findById(user.getId()).map(com.asmsi.admin_system.entity.UserSignature::dataUrl).orElse(null));
             model.addAttribute("canApproveQuotes", quoteApprovers.existsById(user.getId()));
+            var step = loginSteps.of(user.getId());
+            model.addAttribute("loginStep", step);
+            if (step.pendingSecret != null && "APP".equals(model.getAttribute("stepSetup"))) {
+                model.addAttribute("stepKey", step.pendingSecret);
+                model.addAttribute("stepQr", loginSteps.qr(user.getUsername(), step.pendingSecret));
+            }
             // you don't have phone in User, but HTML expects it
             model.addAttribute("phone", ""); // or store in a separate table later
         }
@@ -75,6 +81,9 @@ public class ProfileController {
     private com.asmsi.admin_system.repository.UserSignatureRepository signatures;
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.repository.QuoteApproverRepository quoteApprovers;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.LoginStepService loginSteps;
 
     /** Saves the signature drawn on the pad (a PNG data URL) or an uploaded image of it. */
     @PostMapping("/profile/signature")

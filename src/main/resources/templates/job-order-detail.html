@@ -25,9 +25,10 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
       <ol class="stepper" aria-label="Job order status">
-        <li th:classappend="${st == 'PLANNED'} ? 'current' : 'done'"><span class="dot">1</span>Planned</li>
+        <li th:classappend="${st == 'PLANNED' and !jobOrder.cleared} ? 'current' : 'done'"><span class="dot">1</span>Planned</li>
+        <li th:unless="${#lists.isEmpty(prerequisites)}" th:classappend="${jobOrder.cleared} ? (${st == 'PLANNED'} ? 'current' : 'done') : ''"><span class="dot"><i class="bi bi-check2"></i></span>Cleared to proceed</li>
         <li th:classappend="${st == 'IN_PROGRESS'} ? 'current' : (${st == 'COMPLETED'} ? 'done' : (${st == 'ON_HOLD'} ? 'stopped' : ''))">
-          <span class="dot" th:text="${st == 'ON_HOLD'} ? '‖' : '2'">2</span><span th:text="${st == 'ON_HOLD'} ? 'On hold' : 'In progress'">In progress</span></li>
+          <span class="dot" th:text="${st == 'ON_HOLD'} ? '‖' : '2'">2</span><span th:text="${st == 'ON_HOLD'} ? 'On hold' : 'Project implementation'">Project implementation</span></li>
         <li th:classappend="${st == 'COMPLETED'} ? 'done' : ''"><span class="dot">3</span>Completed</li>
       </ol>
 
@@ -40,15 +41,58 @@
                          data-confirm-ok=${next == 'COMPLETED'} ? 'Mark completed' : null,
                          data-confirm-tone=${next == 'COMPLETED'} ? 'success' : null">
             <input type="hidden" name="status" th:value="${next}" />
-            <button type="submit" class="btn"
+            <button type="submit" class="btn" th:disabled="${next == 'IN_PROGRESS' and mustClear}" th:title="${next == 'IN_PROGRESS' and mustClear ? 'Complete the prerequisites and clear the job order first' : ''}"
                     th:classappend="${next == 'COMPLETED'} ? 'btn-success' : (${next == 'IN_PROGRESS'} ? 'btn-dark' : 'btn-outline')">
               <i class="bi" th:classappend="${next == 'COMPLETED'} ? 'bi-check2-circle' : (${next == 'IN_PROGRESS'} ? 'bi-play-fill' : (${next == 'ON_HOLD'} ? 'bi-pause-fill' : 'bi-arrow-counterclockwise'))"></i>
-              <span th:text="${next == 'IN_PROGRESS'} ? 'Start / resume work' : (${next == 'ON_HOLD'} ? 'Put on hold' : (${next == 'PLANNED'} ? 'Back to planned' : 'Mark completed'))"></span>
+              <span th:text="${next == 'IN_PROGRESS'} ? 'Start / resume implementation' : (${next == 'ON_HOLD'} ? 'Put on hold' : (${next == 'PLANNED'} ? 'Back to planned' : 'Mark completed'))"></span>
             </button>
           </form>
         </div>
       </div>
       <div class="alert alert-success mb-3" th:if="${st == 'COMPLETED'}">This job order is completed.</div>
+
+      <section class="panel mb-4 no-print" id="prerequisites">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-shield-check"></i>Prerequisites <span class="count-badge" th:unless="${#lists.isEmpty(prerequisites)}" th:text="${(#lists.size(prerequisites) - openPrerequisites) + ' / ' + #lists.size(prerequisites)}"></span></h2>
+          <div class="table-toolbar">
+            <span class="badge-ok" th:if="${jobOrder.cleared}"><i class="bi bi-check2-circle"></i><span th:text="${'Cleared to proceed · ' + jobOrder.clearedBy + ', ' + #temporals.format(jobOrder.clearedAt, 'MMM d')}"></span></span>
+            <form th:if="${!jobOrder.cleared and canClear and st != 'COMPLETED'}" th:action="@{/JobOrders/{id}/clear(id=${jobOrder.id})}" method="post"
+                  data-confirm="Signal that all prerequisites are complete and the work can proceed?" data-confirm-title="Clear to proceed" data-confirm-ok="Clear to proceed" data-confirm-tone="success">
+              <button class="btn btn-sm btn-success" type="submit" th:disabled="${openPrerequisites > 0 or #lists.isEmpty(prerequisites)}"><i class="bi bi-signpost-2"></i>Clear to proceed</button>
+            </form>
+          </div>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(prerequisites)}">
+          <table class="data-table">
+            <tbody>
+              <tr th:each="p : ${prerequisites}">
+                <td><i class="bi" th:classappend="${p.done} ? 'bi-check-circle-fill text-success' : 'bi-circle text-muted'"></i> <span th:text="${p.name}"></span>
+                  <div class="cell-sub" th:if="${p.done}" th:text="${'Complete · ' + p.doneBy + ', ' + #temporals.format(p.doneAt, 'MMM d, h:mm a')}"></div></td>
+                <td class="actions text-nowrap">
+                  <form class="d-inline" th:action="@{/JobOrders/{id}/prerequisites/{pid}/{a}(id=${jobOrder.id},pid=${p.id},a=${p.done ? 'undo' : 'done'})}" method="post">
+                    <button class="btn btn-sm btn-outline" type="submit" th:text="${p.done ? 'Not complete' : 'Mark complete'}"></button></form>
+                  <form class="d-inline" th:action="@{/JobOrders/{id}/prerequisites/{pid}/remove(id=${jobOrder.id},pid=${p.id})}" method="post" th:attr="data-confirm=${'Remove &quot;' + p.name + '&quot; from the list?'}" data-confirm-ok="Remove" data-confirm-tone="danger">
+                    <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-x-lg"></i></button></form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-body">
+          <p class="small text-muted" th:if="${#lists.isEmpty(prerequisites)}">Nothing listed. Add what must be complete before work starts, such as the job hazard analysis (JHA). Work can't start until the list is complete and the job order is cleared. Attach the documents under Files.</p>
+          <div class="d-flex flex-wrap gap-2">
+            <form class="d-flex gap-2 flex-grow-1" th:action="@{/JobOrders/{id}/prerequisites(id=${jobOrder.id})}" method="post">
+              <input name="name" class="form-control form-control-sm" maxlength="200" placeholder="Add a prerequisite" aria-label="Prerequisite" required />
+              <button class="btn btn-sm btn-outline" type="submit"><i class="bi bi-plus-lg"></i>Add</button>
+            </form>
+            <form th:if="${#lists.isEmpty(prerequisites)}" th:action="@{/JobOrders/{id}/prerequisites(id=${jobOrder.id})}" method="post">
+              <button class="btn btn-sm btn-outline" type="submit">Add the usual list (JHA, permits…)</button></form>
+          </div>
+          <p class="small text-muted mb-0 mt-2" th:unless="${canClear}" th:text="${'Cleared by ' + clearers + '.'}"></p>
+        </div>
+      </section>
+
+      <section th:replace="~{fragments/files :: panel('JOB', ${jobOrder.id})}"></section>
 
       <article class="doc">
         <header class="doc-head">
@@ -140,6 +184,7 @@
           <h2 class="panel-title"><i class="bi bi-boxes"></i>Purchases &amp; materials</h2>
           <div class="table-toolbar">
             <a class="btn btn-sm btn-outline" th:if="${access.contains('PURCHASING')}" th:href="@{/Purchasing/Procurements/new(jobOrder=${jobOrder.id})}"><i class="bi bi-bag-plus"></i>New purchase order</a>
+            <a class="btn btn-sm btn-outline" th:href="@{/MaterialRequests/new(jobOrder=${jobOrder.id})}"><i class="bi bi-clipboard-plus"></i>Material request (MRF)</a>
             <a class="btn btn-sm btn-outline" th:if="${access.contains('INVENTORY')}" th:href="@{/Inventory/StockIssuance/new(jobOrder=${jobOrder.id})}"><i class="bi bi-box-arrow-up-right"></i>Issue materials</a>
           </div>
         </div>

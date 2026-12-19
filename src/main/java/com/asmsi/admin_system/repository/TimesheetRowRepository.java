@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface TimesheetRowRepository extends JpaRepository<TimesheetRow, Long> {
     List<TimesheetRow> findByPeriodId(Long periodId);
+    java.util.Optional<TimesheetRow> findByPeriodIdAndEmployeeId(Long periodId, Long employeeId);
     @Modifying @Query("delete from TimesheetRow t where t.periodId = ?1")
     void deleteByPeriod(Long periodId);
 }

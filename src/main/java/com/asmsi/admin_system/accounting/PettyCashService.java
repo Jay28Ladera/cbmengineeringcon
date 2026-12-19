@@ -60,7 +60,7 @@ public class PettyCashService {
         v.number = numbers.nextNumber("acc_pcv", "PCV"); v.createdBy = by;
         vouchers.save(v);
         JournalEntry e = ledger.post(v.voucherDate, "Petty cash " + v.number + " · " + v.payee + " · " + v.description, "PETTY", v.id, v.number,
-                List.of(JournalLine.dr(v.accountId, v.amount, v.description).job(v.jobOrderId), JournalLine.cr(f.accountId, v.amount, f.name)), by);
+                List.of(JournalLine.dr(v.accountId, v.amount, v.description).job(v.jobOrderId).office(v.officeId), JournalLine.cr(f.accountId, v.amount, f.name)), by);
         v.journalId = e.id;
         return vouchers.save(v);
     }
@@ -130,16 +130,21 @@ public class PettyCashService {
 
     public record Receipt(String description, Long accountId, Long jobOrderId, BigDecimal amount, String receiptNo) {}
 
-    /** Receipts and cash returned settle the advance; whatever is left is deducted from the employee's pay. */
+    /**
+     * Receipts and cash returned settle the advance; whatever is left is deducted from the employee's pay, or
+     * (balanceInCash) the employee pays it in cash right now.
+     */
     @Transactional
-    public CashAdvance liquidate(CashAdvance a, List<Receipt> receipts, BigDecimal returned, BigDecimal perCutoff, String by) {
+    public CashAdvance liquidate(CashAdvance a, List<Receipt> receipts, BigDecimal returned, BigDecimal perCutoff, boolean balanceInCash, String by) {
         if (!a.isOpen()) throw new IllegalStateException(a.number + " is already " + a.status.toLowerCase() + ".");
         List<Receipt> use = receipts.stream().filter(r -> r.amount() != null && r.amount().signum() > 0).toList();
         if (use.stream().anyMatch(r -> r.accountId() == null)) throw new IllegalArgumentException("Choose an account for every receipt.");
         BigDecimal spent = use.stream().map(r -> r2(r.amount())).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal ret = returned == null ? BigDecimal.ZERO : r2(returned);
         if (spent.add(ret).compareTo(a.amount) > 0) throw new IllegalArgumentException("Receipts and cash returned (₱" + peso(spent.add(ret)) + ") are more than the advance (₱" + peso(a.amount) + "). Pay the excess as a petty cash voucher.");
+        if (ret.signum() < 0) throw new IllegalArgumentException("Cash returned can't be negative.");
         BigDecimal left = a.amount.subtract(spent).subtract(ret);
+        if (balanceInCash && left.signum() > 0) { a.balanceInCash = left; ret = ret.add(left); left = BigDecimal.ZERO; }
         Long adv = ledger.id(Acct.ADVANCES_EMPLOYEES);
         List<JournalLine> j = new ArrayList<>();
         for (Receipt r : use) {

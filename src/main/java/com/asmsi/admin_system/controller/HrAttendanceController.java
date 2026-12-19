@@ -196,7 +196,7 @@ public class HrAttendanceController {
                 String g = blank(e.getPayGroup()) ? "No group" : e.getPayGroup().trim();
                 if (group != null && !group.isBlank() && !group.equals(g)) continue;
                 List<LocalDateTime> p = punches.getOrDefault(e.getId(), Map.of()).getOrDefault(d, List.of());
-                AttendanceService.Day day = AttendanceService.compute(d, p, settings);
+                AttendanceService.Day day = AttendanceService.compute(d, p, settings, e.isDriver());
                 switch (day.status()) {
                     case "PRESENT" -> present++;
                     case "LATE" -> { present++; late++; }

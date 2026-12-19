@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Material Requests')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Purchasing" data-title="Material Requests">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Purchasing</div>
+          <h1 class="page-title">Material requests (MRF)</h1>
+          <p class="page-sub">The site engineer files the request, the Project Manager approves it, and the QS starts the canvass from it.</p>
+        </div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/MaterialRequests/new}"><i class="bi bi-plus-lg"></i>New request</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-plus"></i>Requests <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+          <div class="seg seg-sm">
+            <a th:each="s : ${ {'open','pending','all'} }" th:href="@{/MaterialRequests(show=${s})}" class="btn btn-sm" th:classappend="${show == s} ? 'btn-outline' : 'btn-ghost'" th:text="${s == 'open' ? 'Open' : (s == 'pending' ? 'Waiting for PM' : 'All')}"></a>
+          </div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
+          <table class="data-table">
+            <thead><tr><th>MRF #</th><th>Job order</th><th>Requested by</th><th>Needed by</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr th:each="r : ${rows}" class="row-link" th:attr="data-href=@{/MaterialRequests/{id}(id=${r.id})}">
+                <td><a class="mono" th:href="@{/MaterialRequests/{id}(id=${r.id})}" th:text="${r.number}"></a></td>
+                <td th:text="${r.jobOrderId != null and jobMap[r.jobOrderId] != null ? jobMap[r.jobOrderId].label : 'Warehouse stock'}"></td>
+                <td><div th:text="${r.requestedBy}"></div><div class="cell-sub" th:text="${#temporals.format(r.requestedAt, 'MMM d, yyyy')}"></div></td>
+                <td th:text="${r.neededBy != null ? #temporals.format(r.neededBy, 'MMM d, yyyy') : '—'}"></td>
+                <td><span class="status" th:classappend="${r.statusClass}" th:text="${r.statusLabel}"></span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-plus"></i></div><h3>No requests here</h3><p>File a request when the site needs materials.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

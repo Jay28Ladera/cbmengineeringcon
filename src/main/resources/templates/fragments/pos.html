@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Supervisor approval at the till. Supervisors approve by being signed in; everyone else needs a supervisor's PIN. id: unique on the page -->
+<div th:fragment="approval(id)" class="pos-approval" th:unless="${supervisor}">
+  <div class="pos-approval-title"><i class="bi bi-shield-lock"></i>Supervisor approval</div>
+  <div class="row g-2" th:unless="${#lists.isEmpty(approvers)}">
+    <div class="col-7"><select name="approverId" class="form-select" th:id="${'ap_' + id}" aria-label="Supervisor"><option th:each="a : ${approvers}" th:value="${a.id()}" th:text="${a.name()}"></option></select></div>
+    <div class="col-5"><input name="pin" type="password" inputmode="numeric" maxlength="6" class="form-control" placeholder="PIN" autocomplete="off" th:id="${'pin_' + id}" aria-label="PIN" /></div>
+  </div>
+  <div class="small" th:if="${#lists.isEmpty(approvers)}">No supervisor has set a PIN yet. They can do it in Store POS › Settings.</div>
+</div>
+
+<table><tbody>
+<tr th:fragment="transferLine"><td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Item"><option value="">Choose item…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-onhand=${@posFmt.q(m.onHand)}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+  <td class="num onhand">—</td><td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" aria-label="Quantity" /></td>
+  <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td></tr>
+</tbody></table>
+
+<!-- Style of the 80 mm slips (receipt, return, X and Z reading) -->
+<style th:fragment="slipStyle">
+  * { box-sizing: border-box; }
+  @page { size: 80mm auto; margin: 3mm; }
+  body { margin: 0; background: #e9ecf1; color: #000; font: 12px/1.4 "Segoe UI", Arial, sans-serif; }
+  .bar { display: flex; gap: 8px; justify-content: center; padding: 10px; background: #0b1524; }
+  .bar button { padding: 7px 18px; border: 0; border-radius: 6px; background: #c8151d; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+  .slip { width: 74mm; margin: 14px auto; padding: 4mm 3mm; background: #fff; }
+  .c { text-align: center; } .b { font-weight: 700; } .s { font-size: 10.5px; }
+  h1 { font-size: 14px; margin: 0; } hr { border: 0; border-top: 1px dashed #000; margin: 6px 0; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; font-variant-numeric: tabular-nums; } .kv span:last-child { white-space: nowrap; }
+  .big { font-size: 15px; font-weight: 700; } .line { margin-top: 35px; border-top: 1px solid #000; padding-top: 2px; text-align: center; font-size: 10.5px; }
+  @media print { body { background: #fff; } .bar { display: none; } .slip { width: auto; margin: 0; padding: 0; } }
+</style>
+</body>
+</html>

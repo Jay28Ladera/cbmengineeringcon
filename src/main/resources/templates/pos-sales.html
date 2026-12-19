@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Store sales')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Store sales">
+      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Store sales</h1><p class="page-sub">Find a receipt to reprint, return or void.</p></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i><span th:text="${q != null ? 'Results for “' + q + '”' : #temporals.format(date, 'MMMM d, yyyy')}"></span></h2>
+        <div class="table-toolbar"><form method="get" th:action="@{/POS/Sales}" class="d-flex gap-2"><input type="date" name="date" class="form-control" th:value="${date}" aria-label="Date" /><button class="btn btn-outline" type="submit">Show</button></form>
+          <form method="get" th:action="@{/POS/Sales}"><div class="search-input"><i class="bi bi-search"></i><input type="search" name="q" class="form-control" th:value="${q}" placeholder="Receipt, invoice or customer" aria-label="Search" /></div></form></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table"><thead><tr><th>Receipt</th><th>When</th><th>Store</th><th>Customer</th><th>Cashier</th><th></th><th class="money">Total</th></tr></thead>
+          <tbody><tr th:each="s : ${rows}" class="row-link" th:attr="data-href=@{/POS/Sales/{id}(id=${s.id})}" th:classappend="${s.voided} ? ' row-void'"><td class="mono"><a th:href="@{/POS/Sales/{id}(id=${s.id})}" th:text="${s.number}"></a></td><td th:text="${#temporals.format(s.soldAt, 'MMM d, h:mm a')}"></td><td th:text="${storeMap[s.storeId]?.name}"></td>
+            <td th:text="${s.customerName ?: 'Walk-in'}"></td><td th:text="${s.cashierName}"></td>
+            <td><span class="status status-rejected" th:if="${s.voided}">Void</span><span class="status status-sent" th:if="${!s.voided and s.returned.signum() > 0}">Returned</span><span class="status status-draft" th:if="${!s.voided and s.onAccount.signum() > 0}">On account</span></td><td class="money" th:text="${@posFmt.m(s.total)}"></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-receipt"></i></div><h3>No sales found</h3></div></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

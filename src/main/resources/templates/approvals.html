@@ -22,6 +22,11 @@
         You have no saved signature yet, so you can't approve. <a th:href="@{/profile#signature}" data-full-load>Add your signature on My profile</a> (it takes a few seconds), then come back here.
       </div>
 
+      <div class="d-flex flex-wrap gap-2 mb-4" th:unless="${#lists.isEmpty(elsewhere)}">
+        <a th:each="e : ${elsewhere}" class="btn" th:classappend="${e.count() > 0} ? 'btn-primary' : 'btn-outline'" th:href="@{${e.path()}}">
+          <i class="bi" th:classappend="${e.icon()}"></i><span th:text="${e.label() + ' waiting: ' + e.count()}"></span></a>
+      </div>
+
       <div class="panel" th:if="${#lists.isEmpty(pending) and #lists.isEmpty(canvassPending) and #lists.isEmpty(voucherPending) and #lists.isEmpty(billingPending)}">
         <div class="empty-state">
           <div class="empty-icon"><i class="bi bi-patch-check"></i></div>
@@ -53,7 +58,7 @@
           <footer class="appr-actions">
             <a class="btn btn-ghost" th:href="@{/Approvals/billing/{id}/print(id=${b.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-printer"></i>View billing</a>
             <button type="button" class="btn btn-outline" data-fill="returnDialog" data-f-from="approvals"
-                    th:attr="data-action=@{/Approvals/billing/{id}/return(id=${b.id})},data-title=${'Return ' + b.number + ' to Finance'}"><i class="bi bi-arrow-counterclockwise"></i>Return for changes</button>
+                    th:attr="data-action=@{/Approvals/billing/{id}/return(id=${b.id})},data-title=${'Return ' + b.number + ' to Finance'}"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
             <form th:action="@{/Approvals/billing/{id}/approve(id=${b.id})}" method="post"
                   th:attr="data-confirm=${'Approve and issue ' + b.title + ' for ₱' + #numbers.formatDecimal(b.amountDue, 1, 'COMMA', 2, 'POINT') + '? Your signature goes on it.'}"
                   data-confirm-title="Approve billing" data-confirm-ok="Approve" data-confirm-tone="success">
@@ -86,7 +91,7 @@
           <footer class="appr-actions">
             <a class="btn btn-ghost" th:href="@{/Approvals/voucher/{id}/print(id=${v.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-printer"></i>View voucher</a>
             <button type="button" class="btn btn-outline" data-fill="returnDialog" data-f-from="approvals"
-                    th:attr="data-action=@{/Approvals/voucher/{id}/return(id=${v.id})},data-title=${'Return voucher ' + v.number + ' to Finance'}"><i class="bi bi-arrow-counterclockwise"></i>Return for changes</button>
+                    th:attr="data-action=@{/Approvals/voucher/{id}/return(id=${v.id})},data-title=${'Return voucher ' + v.number + ' to Finance'}"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
             <form th:action="@{/Approvals/voucher/{id}/approve(id=${v.id})}" method="post"
                   th:attr="data-confirm=${'Approve payment of ₱' + #numbers.formatDecimal(v.net, 1, 'COMMA', 2, 'POINT') + ' to ' + p.supplier() + '? Your signature goes on the voucher.'}"
                   data-confirm-title="Approve payment" data-confirm-ok="Approve" data-confirm-tone="success">
@@ -140,7 +145,7 @@
           <footer class="appr-actions">
             <a class="btn btn-ghost" th:href="@{/Approvals/canvass/{id}/print(id=${c.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-printer"></i>View canvass sheet</a>
             <button type="button" class="btn btn-outline" th:if="${p.step() != 'PROCESS'}" data-fill="returnDialog" data-f-from="approvals"
-                    th:attr="data-action=@{/Approvals/canvass/{id}/return(id=${c.id})},data-title=${'Return canvass ' + c.number + ' for changes'}"><i class="bi bi-arrow-counterclockwise"></i>Return for changes</button>
+                    th:attr="data-action=@{/Approvals/canvass/{id}/return(id=${c.id})},data-title=${'Return canvass ' + c.number + ' for changes'}"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
             <form th:action="@{/Approvals/canvass/{id}/sign(id=${c.id})}" method="post"
                   th:attr="data-confirm=${'Sign &quot;' + p.stepLabel() + '&quot; on canvass ' + c.number + '? Your saved signature will be printed on the sheet.'}"
                   data-confirm-title="Sign canvass" data-confirm-ok="Sign" data-confirm-tone="success">
@@ -165,6 +170,7 @@
             <div class="appr-sub text-end">
               <div class="small text-muted" th:if="${so.submittedAt != null}" th:text="${'Submitted by ' + so.submittedBy}"></div>
               <div class="small text-muted" th:if="${so.submittedAt != null}" th:text="${#temporals.format(so.submittedAt, 'MMM d, h:mm a')}"></div>
+              <div class="small" th:if="${so.checked}" th:text="${'Checked by ' + so.checkerName}"></div>
             </div>
           </header>
 
@@ -205,14 +211,20 @@
           <footer class="appr-actions">
             <a class="btn btn-ghost" th:href="@{/Quotations/{id}(id=${q.id})}">Open the full quotation</a>
             <button type="button" class="btn btn-outline" data-fill="returnDialog" data-f-from="approvals"
-                    th:attr="data-action=@{/Quotations/{id}/return(id=${q.id})},data-title=${'Return ' + q.quotationNumber + ' for changes'}"><i class="bi bi-arrow-counterclockwise"></i>Return for changes</button>
-            <form th:action="@{/Quotations/{id}/approve(id=${q.id})}" method="post"
+                    th:attr="data-action=@{/Quotations/{id}/return(id=${q.id})},data-title=${'Return ' + q.quotationNumber + ' for changes'}"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
+            <form th:if="${p.checkOnly()}" th:action="@{/Quotations/{id}/check(id=${q.id})}" method="post"
+                  th:attr="data-confirm=${'Mark ' + q.quotationNumber + ' as checked and approved? Your signature goes on it, then it goes to the General Manager.'}"
+                  data-confirm-title="Check quotation" data-confirm-ok="Checked and approved" data-confirm-tone="success">
+              <input type="hidden" name="from" value="approvals" />
+              <button class="btn btn-success" type="submit" th:disabled="${!hasSignature}"><i class="bi bi-check2-circle"></i>Checked &amp; approved</button>
+            </form>
+            <form th:unless="${p.checkOnly()}" th:action="@{/Quotations/{id}/approve(id=${q.id})}" method="post"
                   th:attr="data-confirm=${'Approve ' + q.quotationNumber + ' for ₱' + #numbers.formatDecimal(q.grandTotal, 1, 'COMMA', 2, 'POINT') + '? Your signature will be printed on it.'}"
                   data-confirm-title="Approve quotation" data-confirm-ok="Approve" data-confirm-tone="success">
               <input type="hidden" name="from" value="approvals" />
               <button class="btn btn-outline" type="submit" th:disabled="${!hasSignature}" title="Approve; the preparer sends it to the client"><i class="bi bi-patch-check"></i>Approve</button>
             </form>
-            <button type="button" class="btn btn-success" th:disabled="${!hasSignature}" data-fill="approveSendDialog" data-f-from="approvals" data-f-valid-days="30"
+            <button type="button" class="btn btn-success" th:unless="${p.checkOnly()}" th:disabled="${!hasSignature}" data-fill="approveSendDialog" data-f-from="approvals" data-f-valid-days="30"
                     th:attr="data-action=@{/Quotations/{id}/approve-send(id=${q.id})},data-title=${'Approve ' + q.quotationNumber + ' and send to the client'},data-f-to=${inq.email},data-f-cc=${p.submitterEmail()},data-f-message=${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'}"><i class="bi bi-send-check"></i>Approve &amp; send to client</button>
           </footer>
         </article>
@@ -228,7 +240,7 @@
                 <td class="mono" th:text="${q.quotationNumber}"></td>
                 <td th:text="${q.inquiry.projectName}"></td>
                 <td class="money" th:text="${'₱' + #numbers.formatDecimal(q.grandTotal, 1, 'COMMA', 2, 'POINT')}"></td>
-                <td th:text="${so.approvedAt != null ? 'Approved ' + #temporals.format(so.approvedAt, 'MMM d') : 'Returned ' + #temporals.format(so.returnedAt, 'MMM d')}"></td>
+                <td th:text="${so.approvedAt != null and so.approverId == userId ? 'Approved ' + #temporals.format(so.approvedAt, 'MMM d') : (so.checkedAt != null ? 'Checked ' + #temporals.format(so.checkedAt, 'MMM d') : (so.returnedAt != null ? 'Returned ' + #temporals.format(so.returnedAt, 'MMM d') : ''))}"></td>
                 <td><span class="status" th:classappend="${'status-' + #strings.toLowerCase(q.status)}" th:text="${#strings.replace(q.status, '_', ' ')}"></span></td>
               </tr>
             </tbody>
@@ -241,7 +253,7 @@
       <dialog class="app-dialog" id="returnDialog" aria-labelledby="returnTitle">
         <form th:action="@{/Approvals}" method="post">
           <input type="hidden" name="from" />
-          <header class="dialog-header"><div><h2 id="returnTitle" data-dialog-title>Return for changes</h2>
+          <header class="dialog-header"><div><h2 id="returnTitle" data-dialog-title>Return (Revision)</h2>
             <p>It goes back to the preparer as a draft, with your note on top. It must be approved again before sending.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="returnDialog"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body">

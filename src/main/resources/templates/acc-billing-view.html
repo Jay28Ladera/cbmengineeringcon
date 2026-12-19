@@ -108,6 +108,7 @@
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="sbVoid">Keep</button><button type="submit" class="btn btn-danger">Void</button></footer>
         </form>
       </dialog>
+      <section th:replace="~{fragments/files :: panel('BILLING', ${b.id})}"></section>
     </main>
   </div>
 </div>

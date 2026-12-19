@@ -10,6 +10,8 @@ public class QuoteApprover {
     @Id
     @Column(name = "user_id")
     public Long userId;
+    /** Given by their position on the org chart (PositionStepService); empty = ticked by hand in Users. */
+    @Column(name = "from_position") public Boolean fromPosition;
 
     @Column(name = "added_at")
     public LocalDateTime addedAt;

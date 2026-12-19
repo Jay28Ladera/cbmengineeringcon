@@ -61,7 +61,7 @@
             <button th:if="${po == null}" class="btn btn-sm btn-outline" type="button" data-add-row="billLines"><i class="bi bi-plus-lg"></i>Add line</button></div>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Description</th><th class="num" style="width:110px">Qty</th><th class="money" style="width:140px">Unit price</th><th class="money" style="width:130px">Amount</th><th style="width:250px">Account</th><th th:if="${po == null}" style="width:40px"></th></tr></thead>
+              <thead><tr><th>Description</th><th class="num" style="width:110px">Qty</th><th class="money" style="width:140px">Unit price</th><th class="money" style="width:130px">Amount</th><th style="width:250px">Account</th><th th:if="${po == null}" style="width:160px">Office or store</th><th th:if="${po == null}" style="width:40px"></th></tr></thead>
               <tbody id="billLines">
                 <tr th:each="l : ${lines}" data-bill-line>
                   <td><input name="l_desc" class="form-control" th:value="${l.description()}" readonly /><input type="hidden" name="l_poline" th:value="${l.poLineId()}" /><input type="hidden" name="l_job" th:value="${l.jobOrderId()}" /></td>
@@ -77,6 +77,7 @@
                   <td class="money" data-amt>0.00</td>
                   <td><select name="l_account" class="form-select">
                     <option th:each="a : ${expenseAccounts}" th:value="${a.id}" th:text="${a.label}" th:selected="${a.code == '6190'}"></option></select></td>
+                  <td><select name="l_office" class="form-select" aria-label="Office or store"><option value="">Not set</option><option th:each="o : ${offices}" th:value="${o.id}" th:text="${o.name}"></option></select></td>
                   <td><button class="btn btn-sm btn-ghost btn-icon" type="button" data-remove-row aria-label="Remove line"><i class="bi bi-x-lg"></i></button></td>
                 </tr>
               </tbody>

@@ -21,6 +21,9 @@ import static org.springframework.web.util.HtmlUtils.htmlEscape;
  *     ▲                    │                        │                                    └──client declines──▶ REJECTED
  *     └──── return to draft (with a note) ──────────┘
  *
+ * While FOR_APPROVAL the quotation is first checked by the Operations Manager ("Checks quotations" in Users), then
+ * approved by the approver (General Manager). When nobody is set to check, it goes straight to the approver.
+ *
  * Approvers are the users ticked "Can approve quotations" in Users. If nobody is ticked yet, administrators approve.
  * The approver's saved signature is copied onto the quotation when they approve, so changing it later does not
  * alter quotations already approved.
@@ -42,6 +45,8 @@ public class QuoteWorkflowService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.admin.SettingsService settings;
+    @org.springframework.beans.factory.annotation.Autowired
+    private FlowService flows;
 
     public QuoteWorkflowService(QuotationRepository quotations, QuotationSignoffRepository signoffs, QuoteApproverRepository approvers,
                                 UserRepository users, UserSignatureRepository signatures, OrganizationNodeRepository orgNodes, EmailService email) {
@@ -63,6 +68,21 @@ public class QuoteWorkflowService {
     }
 
     public boolean noApproversChosen() { return approvers.count() == 0; }
+
+    /** People who check a quotation before the approver (Operations Manager); empty = this step is not used. */
+    public List<User> checkers() { return flows.people(FlowService.Step.QUOTE_CHECK); }
+    public boolean canCheck(User u) { return flows.can(u, FlowService.Step.QUOTE_CHECK); }
+
+    /** Still waiting for the Operations Manager's check. */
+    public boolean needsCheck(QuotationSignoff so) { return so.checkedAt == null && !checkers().isEmpty(); }
+
+    /** The Operations Manager or the General Manager can record that the client accepted or rejected. */
+    public boolean canDecide(User u) { return canCheck(u) || canApprove(u); }
+    public String deciderNames() {
+        java.util.Set<String> n = new java.util.LinkedHashSet<>();
+        checkers().forEach(u -> n.add(u.getName())); approvers().forEach(u -> n.add(u.getName()));
+        return String.join(", ", n);
+    }
 
     public boolean canApprove(User u) {
         return u != null && approvers().stream().anyMatch(a -> a.getId().equals(u.getId()));
@@ -94,18 +114,61 @@ public class QuoteWorkflowService {
         QuotationSignoff so = signoff(q.getId());
         so.submittedBy = by.getName(); so.submittedById = by.getId(); so.submittedAt = LocalDateTime.now();
         so.returnNote = null; so.returnedBy = null; so.returnedAt = null;
+        clearCheck(so);
         signoffs.save(so);
         q.setStatus("FOR_APPROVAL");
         quotations.save(q);
+        List<User> checkers = checkers();
+        if (checkers.isEmpty()) askApproval(q, by, approvers(), "For approval", by.getName(), "submitted a quotation for your approval.");
+        else askApproval(q, by, checkers, "For checking", by.getName(), "submitted a quotation for you to check. After you, it goes to the General Manager.");
+    }
 
+    private void askApproval(Quotation q, User by, List<User> to, String tag, String who, String what) {
         String link = email.link("/Approvals");
-        for (User a : approvers()) {
+        for (User a : to) {
             if (a.getId().equals(by.getId())) continue;
-            String subject = "For approval: " + q.getQuotationNumber() + " · " + nz(q.getInquiry().getProjectName());
-            String body = "<p>Hi " + esc(first(a.getName())) + ",</p><p><b>" + esc(by.getName()) + "</b> submitted a quotation for your approval.</p>"
+            String subject = tag + ": " + q.getQuotationNumber() + " · " + nz(q.getInquiry().getProjectName());
+            String body = "<p>Hi " + esc(first(a.getName())) + ",</p><p><b>" + esc(who) + "</b> " + esc(what) + "</p>"
                     + summaryTable(q) + button(link, "Open Approvals") + "<p style='color:#6b7785;font-size:13px'>Prices are locked while it waits for approval. You can approve it, or return it with a note.</p>";
             email.sendHtml(a.getEmail(), null, by.getEmail(), subject, wrap(body), subject + "\n\nReview it here: " + link);
         }
+    }
+
+    private static void clearCheck(QuotationSignoff so) {
+        so.checkerId = null; so.checkerName = null; so.checkerTitle = null; so.checkedAt = null; so.checkerSig = null; so.checkerSigType = null;
+    }
+
+    private void signCheck(QuotationSignoff so, User by, UserSignature sig) {
+        so.checkerId = by.getId(); so.checkerName = by.getName(); so.checkerTitle = titleOf(by);
+        so.checkedAt = LocalDateTime.now(); so.checkerSig = sig.image; so.checkerSigType = sig.contentType;
+    }
+
+    /** "Checked and approved by" the Operations Manager; the approver (General Manager) is next. */
+    @Transactional
+    public void check(Quotation q, User by) {
+        if (!"FOR_APPROVAL".equals(q.getStatus())) throw new IllegalStateException("This quotation is not waiting for approval.");
+        if (!canCheck(by)) throw new IllegalStateException("You are not set up to check quotations. An administrator can tick \"Checks quotations\" for you in Users.");
+        QuotationSignoff so = signoff(q.getId());
+        if (so.checkedAt != null) throw new IllegalStateException("This quotation was already checked by " + so.checkerName + ".");
+        UserSignature sig = signatures.findById(by.getId())
+                .orElseThrow(() -> new IllegalStateException("Save your signature on My profile first. It is printed on the quotations you check."));
+        signCheck(so, by, sig);
+        signoffs.save(so);
+        askApproval(q, by, approvers(), "For approval", by.getName(), "checked and approved this quotation. It is waiting for your approval.");
+    }
+
+    /** Records the client's answer when it came by phone or on paper. */
+    @Transactional
+    public void recordDecision(Quotation q, User by, String decision) {
+        String d = decision == null ? "" : decision.toUpperCase();
+        if (!canDecide(by)) throw new IllegalStateException("Only the Operations Manager or the General Manager can record the client's answer (" + deciderNames() + ").");
+        if (!"SENT".equals(q.getStatus()) || !(d.equals("ACCEPTED") || d.equals("REJECTED")))
+            throw new IllegalStateException("Only a sent quotation can be accepted or rejected.");
+        QuotationSignoff so = signoff(q.getId());
+        so.decisionBy = by.getName();
+        signoffs.save(so);
+        q.setStatus(d); q.setDecidedAt(LocalDateTime.now());
+        quotations.save(q);
     }
 
     @Transactional
@@ -119,6 +182,10 @@ public class QuoteWorkflowService {
         UserSignature sig = signatures.findById(by.getId())
                 .orElseThrow(() -> new IllegalStateException("Save your signature on My profile first. It is printed on the quotations you approve."));
         QuotationSignoff so = signoff(q.getId());
+        if (needsCheck(so)) {
+            if (!canCheck(by)) throw new IllegalStateException("This quotation still has to be checked by " + flows.names(FlowService.Step.QUOTE_CHECK) + " first.");
+            signCheck(so, by, sig); // the same person does both
+        }
         so.approverId = by.getId(); so.approverName = by.getName(); so.approverTitle = titleOf(by);
         so.approvedAt = LocalDateTime.now(); so.approverSig = sig.image; so.approverSigType = sig.contentType;
         so.returnNote = null;
@@ -136,7 +203,8 @@ public class QuoteWorkflowService {
         if (!"FOR_APPROVAL".equals(q.getStatus()) && !"APPROVED".equals(q.getStatus()))
             throw new IllegalStateException("Only a quotation waiting for approval or approved but not yet sent can go back to draft.");
         QuotationSignoff so = signoff(q.getId());
-        boolean asApprover = canApprove(by) && (so.submittedById == null || !so.submittedById.equals(by.getId()));
+        boolean asApprover = canDecide(by) && (so.submittedById == null || !so.submittedById.equals(by.getId()));
+        clearCheck(so);
         so.approverId = null; so.approverName = null; so.approverTitle = null; so.approvedAt = null; so.approverSig = null; so.approverSigType = null;
         so.returnNote = note == null || note.isBlank() ? null : note.trim();
         so.returnedBy = by.getName(); so.returnedAt = LocalDateTime.now();
@@ -144,8 +212,8 @@ public class QuoteWorkflowService {
         q.setStatus("DRAFT");
         quotations.save(q);
         if (asApprover)
-            notifySubmitter(q, so, by, "Returned for changes: " + q.getQuotationNumber(),
-                    "<p><b>" + esc(by.getName()) + "</b> returned quotation " + esc(q.getQuotationNumber()) + " for changes.</p>"
+            notifySubmitter(q, so, by, "Returned for revision: " + q.getQuotationNumber(),
+                    "<p><b>" + esc(by.getName()) + "</b> returned quotation " + esc(q.getQuotationNumber()) + " for revision.</p>"
                             + (so.returnNote == null ? "" : "<blockquote style='margin:12px 0;padding:10px 14px;border-left:3px solid #c8102e;background:#f7f8fa'>" + esc(so.returnNote).replace("\n", "<br>") + "</blockquote>"),
                     "Open the quotation");
     }

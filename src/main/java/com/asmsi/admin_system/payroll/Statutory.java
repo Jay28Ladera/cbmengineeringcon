@@ -2,6 +2,7 @@ package com.asmsi.admin_system.payroll;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 
 /**
  * Philippine statutory rates used by payroll (rates in force from January 2025).
@@ -13,7 +14,8 @@ import java.math.RoundingMode;
  *   <li><b>Withholding tax on compensation</b> (TRAIN, 2023 onward): the annual table below, applied per
  *       pay period by annualising the period's taxable pay.</li>
  * </ul>
- * When the rates change, update this class: everything else reads from here.
+ * The figures above are the starting values; an administrator can change them in Pay rules
+ * (see {@link StatutoryService}). Everything else reads the current ones from here.
  */
 public final class Statutory {
     private Statutory() {}
@@ -21,13 +23,30 @@ public final class Statutory {
     static final BigDecimal ZERO = BigDecimal.ZERO;
     static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
 
-    public static final BigDecimal SSS_EE = new BigDecimal("0.05"), SSS_ER = new BigDecimal("0.10");
-    public static final BigDecimal SSS_MSC_MIN = BigDecimal.valueOf(5000), SSS_MSC_MAX = BigDecimal.valueOf(35000);
-    public static final BigDecimal EC_LOW = BigDecimal.TEN, EC_HIGH = BigDecimal.valueOf(30), EC_THRESHOLD = BigDecimal.valueOf(15000);
-    public static final BigDecimal PH_RATE = new BigDecimal("0.05"), PH_FLOOR = BigDecimal.valueOf(10000), PH_CEILING = BigDecimal.valueOf(100000);
-    public static final BigDecimal PI_RATE = new BigDecimal("0.02"), PI_LOW_RATE = new BigDecimal("0.01"), PI_CAP = BigDecimal.valueOf(10000), PI_LOW = BigDecimal.valueOf(1500);
+    /** One line of the annual tax table: on income over {@code over}, {@code base} plus {@code rate} of the excess. */
+    public record Bracket(BigDecimal over, BigDecimal base, BigDecimal rate) {}
+
+    public record Rates(BigDecimal sssEe, BigDecimal sssEr, BigDecimal sssMin, BigDecimal sssMax, BigDecimal ecLow, BigDecimal ecHigh,
+                        BigDecimal ecThreshold, BigDecimal phRate, BigDecimal phFloor, BigDecimal phCeiling, BigDecimal piRate,
+                        BigDecimal piLowRate, BigDecimal piCap, BigDecimal piLow, BigDecimal benefitsCeiling, List<Bracket> tax) {
+        /** 0.05 → 5, for the Pay rules form. */
+        public String percent(BigDecimal v) { return v.movePointRight(2).stripTrailingZeros().toPlainString(); }
+        public String plain(BigDecimal v) { return v.stripTrailingZeros().toPlainString(); }
+    }
+
+    public static final Rates DEFAULTS = new Rates(new BigDecimal("0.05"), new BigDecimal("0.10"), n(5000), n(35000), n(10), n(30), n(15000),
+            new BigDecimal("0.05"), n(10000), n(100000), new BigDecimal("0.02"), new BigDecimal("0.01"), n(10000), n(1500), n(90000),
+            List.of(new Bracket(n(0), n(0), ZERO), new Bracket(n(250_000), n(0), new BigDecimal("0.15")),
+                    new Bracket(n(400_000), n(22_500), new BigDecimal("0.20")), new Bracket(n(800_000), n(102_500), new BigDecimal("0.25")),
+                    new Bracket(n(2_000_000), n(402_500), new BigDecimal("0.30")), new Bracket(n(8_000_000), n(2_202_500), new BigDecimal("0.35"))));
+
+    private static volatile Rates current = DEFAULTS;
+    public static Rates rates() { return current; }
+    static void use(Rates r) { current = r; }
+    private static BigDecimal n(long v) { return BigDecimal.valueOf(v); }
+
     /** Yearly ceiling of non-taxable 13th month pay and other benefits. */
-    public static final BigDecimal BENEFITS_CEILING = BigDecimal.valueOf(90000);
+    public static BigDecimal benefitsCeiling() { return current.benefitsCeiling(); }
 
     /** Employee and employer share of one contribution (employer share includes EC for SSS). */
     public record Share(BigDecimal ee, BigDecimal er, BigDecimal ec) {
@@ -40,27 +59,27 @@ public final class Statutory {
     public static BigDecimal sssMsc(BigDecimal monthly) {
         if (monthly == null || monthly.signum() <= 0) return ZERO;
         BigDecimal msc = monthly.divide(BigDecimal.valueOf(500), 0, RoundingMode.HALF_UP).multiply(BigDecimal.valueOf(500));
-        return msc.max(SSS_MSC_MIN).min(SSS_MSC_MAX);
+        return msc.max(current.sssMin()).min(current.sssMax());
     }
 
     public static Share sss(BigDecimal monthly) {
         BigDecimal msc = sssMsc(monthly);
         if (msc.signum() == 0) return new Share(ZERO, ZERO, ZERO);
-        return new Share(m(msc.multiply(SSS_EE)), m(msc.multiply(SSS_ER)), msc.compareTo(EC_THRESHOLD) < 0 ? EC_LOW : EC_HIGH);
+        return new Share(m(msc.multiply(current.sssEe())), m(msc.multiply(current.sssEr())), msc.compareTo(current.ecThreshold()) < 0 ? current.ecLow() : current.ecHigh());
     }
 
     public static Share philhealth(BigDecimal monthly) {
         if (monthly == null || monthly.signum() <= 0) return new Share(ZERO, ZERO, ZERO);
-        BigDecimal base = monthly.max(PH_FLOOR).min(PH_CEILING);
-        BigDecimal half = m(base.multiply(PH_RATE).divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP));
+        BigDecimal base = monthly.max(current.phFloor()).min(current.phCeiling());
+        BigDecimal half = m(base.multiply(current.phRate()).divide(BigDecimal.valueOf(2), 6, RoundingMode.HALF_UP));
         return new Share(half, half, ZERO);
     }
 
     public static Share pagibig(BigDecimal monthly) {
         if (monthly == null || monthly.signum() <= 0) return new Share(ZERO, ZERO, ZERO);
-        BigDecimal base = monthly.min(PI_CAP);
-        BigDecimal ee = m(base.multiply(monthly.compareTo(PI_LOW) <= 0 ? PI_LOW_RATE : PI_RATE));
-        return new Share(ee, m(base.multiply(PI_RATE)), ZERO);
+        BigDecimal base = monthly.min(current.piCap());
+        BigDecimal ee = m(base.multiply(monthly.compareTo(current.piLow()) <= 0 ? current.piLowRate() : current.piRate()));
+        return new Share(ee, m(base.multiply(current.piRate())), ZERO);
     }
 
     /**
@@ -73,16 +92,16 @@ public final class Statutory {
         if (fraction == null || fraction.signum() <= 0) fraction = BigDecimal.ONE;
         switch (kind) {
             case "SSS": {
-                BigDecimal mscPart = ee.divide(SSS_EE, 6, RoundingMode.HALF_UP);
+                BigDecimal mscPart = ee.divide(current.sssEe(), 6, RoundingMode.HALF_UP);
                 BigDecimal fullMsc = mscPart.divide(fraction, 6, RoundingMode.HALF_UP);
-                BigDecimal ec = (fullMsc.compareTo(EC_THRESHOLD) < 0 ? EC_LOW : EC_HIGH).multiply(fraction);
-                return new Share(ee, m(mscPart.multiply(SSS_ER)), m(ec));
+                BigDecimal ec = (fullMsc.compareTo(current.ecThreshold()) < 0 ? current.ecLow() : current.ecHigh()).multiply(fraction);
+                return new Share(ee, m(mscPart.multiply(current.sssEr())), m(ec));
             }
             case "PHILHEALTH": return new Share(ee, ee, ZERO);
             case "PAGIBIG": {
                 // 1% employee rate only applies at ₱1,500 a month or less (₱15); the employer always pays 2%.
                 BigDecimal fullEe = ee.divide(fraction, 6, RoundingMode.HALF_UP);
-                return new Share(ee, fullEe.compareTo(new BigDecimal("15")) <= 0 ? m(ee.multiply(BigDecimal.valueOf(2))) : ee, ZERO);
+                return new Share(ee, fullEe.compareTo(current.piLow().multiply(current.piLowRate())) <= 0 ? m(ee.multiply(current.piRate()).divide(current.piLowRate(), 6, RoundingMode.HALF_UP)) : ee, ZERO);
             }
             default: return new Share(ee, ZERO, ZERO);
         }
@@ -90,18 +109,15 @@ public final class Statutory {
 
     // ---------------------------------------------------------------- withholding tax on compensation
 
-    /** Annual income tax on compensation (TRAIN table, 2023 onward). */
+    /** Annual income tax on compensation (the annual table in Pay rules). */
     public static BigDecimal annualTax(BigDecimal taxable) {
         if (taxable == null || taxable.signum() <= 0) return ZERO;
-        double t = taxable.doubleValue();
-        double tax;
-        if (t <= 250_000) tax = 0;
-        else if (t <= 400_000) tax = (t - 250_000) * 0.15;
-        else if (t <= 800_000) tax = 22_500 + (t - 400_000) * 0.20;
-        else if (t <= 2_000_000) tax = 102_500 + (t - 800_000) * 0.25;
-        else if (t <= 8_000_000) tax = 402_500 + (t - 2_000_000) * 0.30;
-        else tax = 2_202_500 + (t - 8_000_000) * 0.35;
-        return m(BigDecimal.valueOf(tax));
+        BigDecimal tax = ZERO;
+        for (Bracket b : current.tax()) {
+            if (taxable.compareTo(b.over()) <= 0) break; // lines go from the lowest income up
+            tax = b.base().add(taxable.subtract(b.over()).multiply(b.rate()));
+        }
+        return m(tax);
     }
 
     /** Tax to withhold on one pay period's taxable pay, with {@code periodsPerYear} periods (24 = semi-monthly). */

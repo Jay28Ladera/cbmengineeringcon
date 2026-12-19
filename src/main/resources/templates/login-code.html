@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sign-in code')}"></head>
+<body>
+<main class="auth" th:fragment="page">
+  <section th:replace="~{fragments/auth :: brand}"></section>
+  <section class="auth-panel">
+    <div class="auth-card">
+      <h2>Enter your code</h2>
+      <p class="lead-text" th:text="${byEmail} ? 'We sent a 6-digit code to ' + ${to} + '.' : 'Open your authenticator app and type the 6-digit code for CBM Portal.'"></p>
+      <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+      <div th:if="${success}" class="alert alert-success" role="status" th:text="${success}"></div>
+      <form th:action="@{/login/code}" method="post">
+        <div class="field">
+          <label class="form-label" for="code">Code</label>
+          <input type="text" id="code" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required autofocus />
+        </div>
+        <button type="submit" class="btn btn-primary btn-block">Continue</button>
+      </form>
+      <form th:if="${byEmail}" th:action="@{/login/code/resend}" method="post" class="mt-2"><button type="submit" class="btn btn-ghost btn-block">Send a new code</button></form>
+      <form th:action="@{/logout}" method="post" class="mt-2"><button type="submit" class="btn btn-ghost btn-block">Use another account</button></form>
+      <p class="auth-note">Lost your phone? An administrator can turn off the second step for your account.</p>
+    </div>
+  </section>
+</main>
+</body>
+</html>

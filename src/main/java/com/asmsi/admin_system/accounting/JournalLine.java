@@ -18,6 +18,8 @@ public class JournalLine {
     @Column(length = 300) public String memo;
     @Column(name = "job_order_id") public Long jobOrderId;
     @Column(name = "supplier_id") public Long supplierId;
+    /** Office or store an operating expense belongs to (null = not set). */
+    @Column(name = "office_id") public Long officeId;
     @Column(name = "sort_order") public int sortOrder;
     /** Bank reconciliation in which this bank/cash line was matched to the statement (null = not yet cleared). */
     @Column(name = "recon_id") public Long reconId;
@@ -26,5 +28,6 @@ public class JournalLine {
     public static JournalLine dr(Long accountId, BigDecimal amount, String memo) { JournalLine l = new JournalLine(); l.accountId = accountId; l.debit = amount; l.memo = memo; return l; }
     public static JournalLine cr(Long accountId, BigDecimal amount, String memo) { JournalLine l = new JournalLine(); l.accountId = accountId; l.credit = amount; l.memo = memo; return l; }
     public JournalLine job(Long jobOrderId) { this.jobOrderId = jobOrderId; return this; }
+    public JournalLine office(Long officeId) { this.officeId = officeId; return this; }
     public JournalLine supplier(Long supplierId) { this.supplierId = supplierId; return this; }
 }

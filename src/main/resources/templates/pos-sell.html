@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sell')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Sell">
+      <th:block th:if="${shift == null}">
+        <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Open your shift</h1><p class="page-sub">Count the cash in the drawer before the first sale. At the end of the day, you count it again.</p></div></div>
+        <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+        <section class="panel pos-open" th:unless="${#lists.isEmpty(stores)}"><div class="panel-body">
+          <form th:action="@{/POS/open}" method="post">
+            <div class="mb-3"><label class="form-label" for="po1">Store</label><select id="po1" name="storeId" class="form-select" required><option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option></select></div>
+            <div class="mb-3"><label class="form-label" for="po2">Cash in the drawer (₱) <span class="req">*</span></label><input id="po2" name="cash" class="form-control" inputmode="decimal" required placeholder="e.g. 2000" /></div>
+            <button class="btn btn-primary w-100" type="submit"><i class="bi bi-unlock"></i>Open shift</button>
+          </form>
+        </div></section>
+        <section class="panel" th:if="${#lists.isEmpty(stores)}"><div class="empty-state"><div class="empty-icon"><i class="bi bi-shop"></i></div><h3>No store yet</h3>
+          <p>An administrator adds the store in <a th:href="@{/POS/Settings}">Store POS › Settings</a>. Then set the prices and transfer stock to the store.</p></div></section>
+      </th:block>
+      <th:block th:if="${shift != null}">
+        <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+        <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+        <div class="alert alert-warning mb-3" th:if="${oldShift}"><span>This shift was opened on <b th:text="${#temporals.format(shift.openedAt, 'MMM d')}"></b>. <a th:href="@{/POS/Shifts/{id}(id=${shift.id})}">Close it</a>, then open a new one for today.</span></div>
+        <div class="pos" id="pos" th:attr="data-shift=${shift.id},data-store=${store.name},data-max=${store.maxDiscount},data-supervisor=${supervisor}">
+          <h1 class="visually-hidden">Sell</h1>
+          <section class="pos-left">
+            <div class="pos-bar">
+              <div class="search-input"><i class="bi bi-upc-scan"></i><input type="search" id="posSearch" class="form-control" placeholder="Scan a barcode or search an item (F2)" autocomplete="off" aria-label="Scan or search" /></div>
+              <button type="button" class="btn btn-outline" id="posHolds"><i class="bi bi-pause-circle"></i>On hold <span class="count-badge" id="posHeld">0</span></button>
+              <a class="btn btn-outline" th:href="@{/POS/Shifts/{id}(id=${shift.id})}"><i class="bi bi-cash-stack"></i>My shift</a>
+            </div>
+            <div class="pos-chips" id="posChips"></div>
+            <div class="pos-items" id="posItems" aria-live="polite"><p class="text-muted">Loading items…</p></div>
+          </section>
+          <aside class="pos-cart panel" aria-label="Cart">
+            <button type="button" class="pos-customer" id="posCustomer"><i class="bi bi-person"></i><span><b id="posCustomerName">Walk-in customer</b><small id="posCustomerInfo">Regular price</small></span><i class="bi bi-chevron-right"></i></button>
+            <div class="pos-lines" id="posLines"></div>
+            <div class="pos-totals">
+              <div><span>Subtotal</span><span id="posSubtotal">0.00</span></div>
+              <div><button type="button" class="pos-link" id="posDiscount">Discount</button><span id="posDiscounts">0.00</span></div>
+              <div class="pos-total"><span>Total</span><span id="posTotal">₱0.00</span></div>
+            </div>
+            <div class="pos-actions">
+              <button type="button" class="btn btn-ghost" id="posClear">Clear</button>
+              <button type="button" class="btn btn-outline" id="posHold" title="F8">Hold</button>
+              <button type="button" class="btn btn-primary" id="posPay" title="F9">Pay</button>
+            </div>
+          </aside>
+          <div class="pos-toast" id="posToast" role="alert" hidden></div>
+
+          <dialog class="app-dialog app-dialog-sm" id="posCustomerDialog" aria-labelledby="pcT">
+            <header class="dialog-header"><div><h2 id="pcT">Customer</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="posCustomerDialog"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body">
+              <input type="search" class="form-control mb-2" id="pcSearch" placeholder="Search name or phone" aria-label="Search customer" autocomplete="off" />
+              <div class="pos-picks" id="pcList"></div>
+              <details class="mt-3"><summary>New customer</summary>
+                <form id="pcNew" data-ajax class="mt-2">
+                  <div class="row g-2"><div class="col-12"><input class="form-control" name="name" maxlength="160" required placeholder="Name or company" aria-label="Name" /></div>
+                    <div class="col-6"><input class="form-control" name="phone" maxlength="60" placeholder="Phone" aria-label="Phone" /></div><div class="col-6"><input class="form-control" name="tin" maxlength="40" placeholder="TIN" aria-label="TIN" /></div>
+                    <div class="col-12"><input class="form-control" name="address" maxlength="300" placeholder="Address" aria-label="Address" /></div></div>
+                  <button class="btn btn-sm btn-dark mt-2" type="submit">Add customer</button>
+                </form></details>
+            </div>
+          </dialog>
+
+          <dialog class="app-dialog app-dialog-sm" id="posDiscountDialog" aria-labelledby="pdT">
+            <form id="pdForm" data-ajax>
+              <header class="dialog-header"><div><h2 id="pdT">Discount on the whole sale</h2><p>Above <span th:text="${@posFmt.q(store.maxDiscount)}"></span>% in total needs a supervisor.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="posDiscountDialog"><i class="bi bi-x-lg"></i></button></header>
+              <div class="dialog-body"><div class="row g-3">
+                <div class="col-6"><label class="form-label" for="pd1">Discount</label><input id="pd1" class="form-control" inputmode="decimal" /></div>
+                <div class="col-6"><span class="form-label d-block">In</span><div class="seg"><label><input type="radio" name="pdKind" value="peso" checked /><span>₱</span></label><label><input type="radio" name="pdKind" value="pct" /><span>%</span></label></div></div>
+                <div class="col-6"><label class="form-label" for="pd2">Reason</label><select id="pd2" class="form-select"><option>Regular customer</option><option>Promo</option><option>Bulk order</option><option>Senior citizen</option><option>PWD</option><option>Other</option></select></div>
+                <div class="col-6"><label class="form-label" for="pd3">ID no. or note</label><input id="pd3" class="form-control" maxlength="80" /></div>
+              </div></div>
+              <footer class="dialog-footer"><button type="button" class="btn btn-ghost" id="pdRemove">Remove discount</button><button type="submit" class="btn btn-primary">Apply</button></footer>
+            </form>
+          </dialog>
+
+          <dialog class="app-dialog app-dialog-sm" id="posPayDialog" aria-labelledby="ppT">
+            <form id="ppForm" data-ajax>
+              <header class="dialog-header"><div><h2 id="ppT">Payment</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="posPayDialog"><i class="bi bi-x-lg"></i></button></header>
+              <div class="dialog-body">
+                <div class="pos-due"><span>Total to pay</span><b id="ppDue"></b></div>
+                <div id="ppRows"></div>
+                <template id="ppRow"><div class="pos-pay-row"><select class="form-select" aria-label="Method"><option th:each="m : ${methods}" th:value="${m.key}" th:text="${m.value}"></option></select><input class="form-control num" inputmode="decimal" placeholder="Amount" aria-label="Amount" /><input class="form-control" maxlength="80" placeholder="Reference no." aria-label="Reference number" hidden /><button type="button" class="btn btn-ghost btn-icon" aria-label="Remove payment"><i class="bi bi-x-lg"></i></button></div></template>
+                <div class="pos-quick" id="ppQuick"></div>
+                <button type="button" class="btn btn-sm btn-ghost" id="ppAdd"><i class="bi bi-plus-lg"></i>Add another payment</button>
+                <div class="pos-change" id="ppChange"></div>
+                <details class="mt-2"><summary>Invoice number and note</summary><div class="row g-2 mt-1"><div class="col-6"><input id="ppInvoice" class="form-control" maxlength="40" placeholder="BIR invoice no." aria-label="BIR invoice number" /></div><div class="col-6"><input id="ppNote" class="form-control" maxlength="300" placeholder="Note" aria-label="Note" /></div></div></details>
+                <div id="ppApproval" hidden><th:block th:replace="~{fragments/pos :: approval('pay')}"></th:block></div>
+                <div class="alert alert-danger mt-3" id="ppError" role="alert" hidden></div>
+              </div>
+              <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="posPayDialog">Back</button><button type="submit" class="btn btn-primary" id="ppSubmit">Complete sale</button></footer>
+            </form>
+          </dialog>
+
+          <dialog class="app-dialog app-dialog-sm" id="posDoneDialog" aria-labelledby="pnT">
+            <div class="dialog-body text-center"><h2 id="pnT">Sale saved</h2><p class="mono" id="pnNo"></p><div class="pos-done"><span>Change</span><b id="pnChange"></b></div></div>
+            <footer class="dialog-footer"><a class="btn btn-outline" id="pnPrint" target="_blank" rel="noopener"><i class="bi bi-printer"></i>Print receipt</a><button type="button" class="btn btn-primary" id="pnNew">New sale</button></footer>
+          </dialog>
+
+          <dialog class="app-dialog app-dialog-sm" id="posHoldDialog" aria-labelledby="phT">
+            <header class="dialog-header"><div><h2 id="phT">Sales on hold</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="posHoldDialog"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="pos-picks" id="phList"></div></div>
+          </dialog>
+        </div>
+      </th:block>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

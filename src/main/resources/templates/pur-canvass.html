@@ -14,7 +14,7 @@
           <p class="page-sub">
             <span class="status" th:classappend="${'status-cv-' + #strings.toLowerCase(c.status)}" th:text="${#strings.replace(c.status, '_', ' ')}"></span>
             <span th:text="${job != null ? 'For ' + job.label : 'For warehouse stock'}"></span>
-            <span th:if="${c.mrNo}" th:text="${' · MR # ' + c.mrNo}"></span>
+            <span th:if="${c.mrNo}" th:text="${' · MRF # ' + c.mrNo}"></span>
             <span th:if="${c.neededBy}" th:text="${' · needed by ' + #temporals.format(c.neededBy, 'MMM d, yyyy')}"></span>
 
           </p>
@@ -40,7 +40,7 @@
         <li th:classappend="${!#lists.isEmpty(g.items())} ? ' done'"><b>1</b>Items</li>
         <li th:classappend="${!#lists.isEmpty(g.suppliers())} ? ' done'"><b>2</b>Suppliers and prices</li>
         <li th:classappend="${so.approvedAt != null} ? ' done'"><b>3</b>Approved (QS)</li>
-        <li th:classappend="${so.notedAt != null} ? ' done'"><b>4</b>Noted (Manager)</li>
+        <li th:classappend="${so.notedAt != null} ? ' done'"><b>4</b>Noted &amp; approved</li>
         <li th:classappend="${c.status == 'ORDERED'} ? ' done'"><b>5</b>Purchase orders</li>
       </ol>
 
@@ -59,19 +59,19 @@
             <span class="cv-sign-step">Approved by</span>
             <div class="cv-sign-img"><img th:if="${so.approvedSigUrl != null}" th:src="${so.approvedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.approvedBy != null ? so.approvedBy : (pendingStep == 'APPROVE' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.approvedAt != null ? so.approvedTitle + ' · ' + #temporals.format(so.approvedAt, 'MMM d, h:mm a') : 'Office Engineer/QS'}"></small>
+            <small th:text="${so.approvedAt != null ? so.approvedTitle + ' · ' + #temporals.format(so.approvedAt, 'MMM d, h:mm a') : 'QS / QA / Project Engineer · brands and details'}"></small>
           </div>
           <div class="cv-sign" th:classappend="${so.notedAt != null} ? ' signed' : (${pendingStep == 'NOTE'} ? ' waiting')">
-            <span class="cv-sign-step">Noted by</span>
+            <span class="cv-sign-step">Noted &amp; approved by</span>
             <div class="cv-sign-img"><img th:if="${so.notedSigUrl != null}" th:src="${so.notedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.notedBy != null ? so.notedBy : (pendingStep == 'NOTE' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'Project / Operations Manager'}"></small>
+            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'Project / Operations Manager or GM · budget per brand'}"></small>
           </div>
           <div class="cv-sign" th:classappend="${so.processedAt != null} ? ' signed' : (${pendingStep == 'PROCESS'} ? ' waiting')">
             <span class="cv-sign-step">Processed by</span>
             <div class="cv-sign-img"><img th:if="${so.processedSigUrl != null}" th:src="${so.processedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.processedBy != null ? so.processedBy : (pendingStep == 'PROCESS' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.processedAt != null ? so.processedTitle + ' · ' + #temporals.format(so.processedAt, 'MMM d, h:mm a') : 'Finance, when paying'}"></small>
+            <small th:text="${so.processedAt != null ? so.processedTitle + ' · ' + #temporals.format(so.processedAt, 'MMM d, h:mm a') : 'Finance / Purchasing'}"></small>
           </div>
         </div>
         <div class="cv-sign-actions" th:if="${canSignNow or c.status == 'FOR_APPROVAL'}">
@@ -98,7 +98,7 @@
       <!-- Details (draft) -->
       <section class="panel mb-4" th:if="${draft}">
         <form th:action="@{/Purchasing/Canvasses/{id}/header(id=${c.id})}" method="post" class="cv-details">
-          <div><label class="form-label" for="cvMr">MR #</label><input id="cvMr" name="mrNo" class="form-control form-control-sm" maxlength="40" th:value="${c.mrNo}" placeholder="e.g. 00004" /></div>
+          <div><label class="form-label" for="cvMr">MRF #</label><input id="cvMr" name="mrNo" class="form-control form-control-sm" maxlength="40" th:value="${c.mrNo}" placeholder="e.g. 00004" /></div>
           <div class="grow"><label class="form-label" for="cvTitle">For</label><input id="cvTitle" name="title" class="form-control form-control-sm" maxlength="200" th:value="${c.title}" /></div>
           <div class="grow"><label class="form-label" for="cvJob">Project / job order</label>
             <select id="cvJob" name="jobOrderId" class="form-select form-select-sm"><option value="">Warehouse stock (no job order)</option>
@@ -314,6 +314,7 @@
           </tr>
         </tbody></table></div>
       </section>
+      <section th:replace="~{fragments/files :: panel('CANVASS', ${c.id})}"></section>
     </main>
   </div>
 </div>

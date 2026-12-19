@@ -24,9 +24,12 @@ public class SecurityConfig {
     private final BCryptPasswordEncoder passwordEncoder;
     private final UserRepository userRepository;
     private final AccessService accessService;
+    private final com.asmsi.admin_system.service.LoginStepService loginSteps;
 
     public SecurityConfig(UserService userService, BCryptPasswordEncoder passwordEncoder,
-                          UserRepository userRepository, AccessService accessService) {
+                          UserRepository userRepository, AccessService accessService,
+                          com.asmsi.admin_system.service.LoginStepService loginSteps) {
+        this.loginSteps = loginSteps;
         this.userService = userService;
         this.passwordEncoder = passwordEncoder;
         this.userRepository = userRepository;
@@ -38,6 +41,8 @@ public class SecurityConfig {
         http
                 // Reload a signed-in person's account after an admin changes it (see PrincipalRefreshFilter).
                 .addFilterBefore(new PrincipalRefreshFilter(userRepository, accessService), AnonymousAuthenticationFilter.class)
+                // Optional second step: only the code page opens until the code is entered.
+                .addFilterBefore(new LoginStepFilter(), AnonymousAuthenticationFilter.class)
                 .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/iclock/**"))
                 .authorizeHttpRequests(auth -> auth
                         // Public website, sign-in pages and static files
@@ -57,7 +62,16 @@ public class SecurityConfig {
                         .anyRequest().authenticated())
                 .formLogin(form -> form
                         .loginPage("/login")
-                        .defaultSuccessUrl("/home", true)
+                        .successHandler((request, response, auth) -> {
+                            String next = "/home";
+                            if (auth.getPrincipal() instanceof com.asmsi.admin_system.entity.User u && loginSteps.isOn(u.getId())) {
+                                var session = request.getSession();
+                                session.setAttribute(com.asmsi.admin_system.service.LoginStepService.PENDING, Boolean.TRUE);
+                                if (loginSteps.of(u.getId()).isEmail()) loginSteps.sendCode(u, session);
+                                next = "/login/code";
+                            }
+                            response.sendRedirect(request.getContextPath() + next);
+                        })
                         .permitAll())
                 .logout(logout -> logout
                         .logoutUrl("/logout")

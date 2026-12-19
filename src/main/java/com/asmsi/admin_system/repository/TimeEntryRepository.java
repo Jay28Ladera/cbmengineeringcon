@@ -8,6 +8,7 @@ import java.util.List;
 
 public interface TimeEntryRepository extends JpaRepository<TimeEntry, Long> {
     List<TimeEntry> findByPeriodId(Long periodId);
+    List<TimeEntry> findByWorkDateBetween(java.time.LocalDate from, java.time.LocalDate to);
     long countByPeriodId(Long periodId);
     @Query("select t.periodId, count(t) from TimeEntry t group by t.periodId")
     List<Object[]> countPerPeriod();

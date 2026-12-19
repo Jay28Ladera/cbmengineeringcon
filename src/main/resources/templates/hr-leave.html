@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Leave')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Leave">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Human Resources</div>
+          <h1 class="page-title">Leave</h1>
+          <p class="page-sub">HR encodes the employee's leave form, or the employee files it under My HR. Only approved leave counts on the pay sheet: paid leave pays daily-paid staff one day's rate per leave day, and monthly staff are not marked absent.</p>
+          <p class="page-sub" th:text="${'Approves leave: ' + (#strings.isEmpty(approverNames) ? 'administrators' : approverNames) + '.'}"></p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-ghost btn-icon" th:href="@{/HR/Leave(year=${year - 1},show=${show})}" aria-label="Previous year"><i class="bi bi-chevron-left"></i></a>
+          <span class="year-label" th:text="${year}">2026</span>
+          <a class="btn btn-ghost btn-icon" th:href="@{/HR/Leave(year=${year + 1},show=${show})}" aria-label="Next year"><i class="bi bi-chevron-right"></i></a>
+        </div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <section class="panel h-100">
+            <div class="panel-header">
+              <h2 class="panel-title"><i class="bi bi-calendar2-check"></i><span th:text="${'Leave in ' + year}"></span> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+              <div class="seg seg-sm">
+                <a th:href="@{/HR/Leave(year=${year},show='all')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-ghost' : ' btn-outline'">All</a>
+                <a th:href="@{/HR/Leave(year=${year},show='pending')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-outline' : ' btn-ghost'" th:text="${'Pending (' + pendingCount + ')'}">Pending</a>
+              </div>
+            </div>
+            <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
+              <table class="data-table">
+                <thead><tr><th>Employee</th><th>Leave</th><th>Dates</th><th class="money">Days</th><th>Status</th><th class="actions"></th></tr></thead>
+                <tbody>
+                  <tr th:each="r : ${rows}" th:with="l=${r.leave}">
+                    <td>
+                      <div class="cell-main" th:text="${r.employee != null ? r.employee.fullName : '(removed)'}"></div>
+                      <div class="cell-sub" th:text="${'Filed by ' + (l.filedBy ?: '—') + (l.filedAt != null ? ' · ' + #temporals.format(l.filedAt, 'MMM d') : '')}"></div>
+                    </td>
+                    <td>
+                      <div th:text="${r.kindLabel}"></div>
+                      <div class="cell-sub"><span th:text="${l.paid ? 'Paid' : 'Without pay'}"></span><span th:if="${l.reason}" th:text="${' · ' + l.reason}"></span></div>
+                    </td>
+                    <td class="text-nowrap">
+                      <span th:text="${#temporals.format(l.startDate, 'MMM d')}"></span><span th:if="${l.endDate != l.startDate}" th:text="${' – ' + #temporals.format(l.endDate, 'MMM d')}"></span>
+                      <div class="cell-sub" th:if="${l.halfDay}">Half day</div>
+                    </td>
+                    <td class="money" th:text="${l.days.stripTrailingZeros().toPlainString()}"></td>
+                    <td>
+                      <span class="status" th:classappend="${l.status == 'APPROVED'} ? ' status-accepted' : (${l.status == 'PENDING'} ? ' status-new' : ' status-rejected')"
+                            th:text="${l.status == 'APPROVED' ? 'Approved' : (l.status == 'PENDING' ? 'Pending' : (l.status == 'REJECTED' ? 'Rejected' : 'Cancelled'))}"></span>
+                      <div class="cell-sub" th:if="${l.decidedBy != null and l.status != 'PENDING'}" th:text="${l.decidedBy + (l.decisionNote != null ? ' · ' + l.decisionNote : '')}"></div>
+                    </td>
+                    <td class="actions text-nowrap">
+                      <th:block th:if="${canApprove and l.pending}">
+                        <form class="d-inline" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post">
+                          <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2"></i>Approve</button>
+                        </form>
+                        <form class="d-inline" th:action="@{/HR/Leave/{id}/reject(id=${l.id})}" method="post" data-confirm="Reject this leave?" data-confirm-ok="Reject" data-confirm-tone="danger">
+                          <button class="btn btn-sm btn-outline" type="submit">Reject</button>
+                        </form>
+                      </th:block>
+                      <form class="d-inline" th:if="${(l.pending and (canApprove or access.contains('HR'))) or (canApprove and l.approved)}" th:action="@{/HR/Leave/{id}/cancel(id=${l.id})}" method="post" data-confirm="Cancel this leave?" data-confirm-ok="Cancel leave" data-confirm-tone="danger">
+                        <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Cancel leave"><i class="bi bi-x-lg"></i></button>
+                      </form>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="empty-state" th:if="${#lists.isEmpty(rows)}">
+              <div class="empty-icon"><i class="bi bi-calendar2"></i></div>
+              <h3 th:text="${show == 'pending' ? 'Nothing waiting for approval' : 'No leave filed for ' + year}">No leave</h3>
+              <p>File a leave with the form on the right.</p>
+            </div>
+          </section>
+        </div>
+        <div class="col-lg-4" th:if="${access.contains('HR')}">
+          <section class="panel">
+            <div class="panel-header"><h2 class="panel-title"><i class="bi bi-plus-circle"></i>File leave</h2></div>
+            <form class="panel-body" th:action="@{/HR/Leave}" method="post">
+              <div class="mb-3"><label class="form-label" for="lvEmp">Employee</label>
+                <select id="lvEmp" name="employeeId" class="form-select" required>
+                  <option value="">Choose…</option>
+                  <option th:each="e : ${employees}" th:value="${e.id}" th:text="${e.fullName}"></option>
+                </select></div>
+              <div class="mb-3"><label class="form-label" for="lvKind">Kind</label>
+                <select id="lvKind" name="kind" class="form-select">
+                  <option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}"></option>
+                </select></div>
+              <div class="row g-2 mb-3">
+                <div class="col-6"><label class="form-label" for="lvStart">From</label><input id="lvStart" name="startDate" type="date" class="form-control" th:value="${today}" required /></div>
+                <div class="col-6"><label class="form-label" for="lvEnd">To</label><input id="lvEnd" name="endDate" type="date" class="form-control" /></div>
+              </div>
+              <div class="mb-3"><label class="oc-switch"><input type="checkbox" name="halfDay" value="true" /><span></span>Half day (one day only)</label></div>
+              <div class="mb-3"><label class="form-label" for="lvReason">Reason</label><input id="lvReason" name="reason" class="form-control" maxlength="600" /></div>
+              <p class="form-hint">Sundays, rest days and holidays inside the dates are not counted. "Leave without pay" only records the absence.</p>
+              <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send"></i>File for approval</button>
+            </form>
+          </section>
+        </div>
+      </div>
+
+      <section class="panel mt-3" id="credits" th:if="${isAdmin}">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-piggy-bank"></i><span th:text="${'Leave credits ' + year}"></span></h2>
+          <form class="d-flex align-items-center gap-2" th:action="@{/HR/Leave/credits/give-all}" method="post"
+                data-confirm="Give these days to every active employee who has no credits of this type for the year?" data-confirm-ok="Give credits">
+            <input type="hidden" name="year" th:value="${year}" />
+            <select name="kind" class="form-select form-select-sm" aria-label="Leave type"><option th:each="k : ${creditKinds}" th:value="${k}" th:text="${kindLabels[k]}"></option></select>
+            <input name="days" type="number" step="0.5" min="0.5" max="366" value="5" class="form-control form-control-sm" style="width:80px" aria-label="Days" />
+            <button class="btn btn-sm btn-outline" type="submit">Give to everyone without</button>
+          </form>
+        </div>
+        <p class="form-hint px-3">Paid leave of these kinds can't be approved past the credits once credits are set for the employee. Each cell: credits (used / left). Credits are for one year: unused days aren't carried over or paid in cash.</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Employee</th><th th:each="k : ${creditKinds}" th:text="${kindLabels[k]}"></th><th class="actions"></th></tr></thead>
+            <tbody>
+              <tr th:each="c : ${creditRows}">
+                <td><div class="cell-main" th:text="${c.employee.fullName}"></div><div class="cell-sub" th:text="${c.employee.position ?: ''}"></div></td>
+                <td th:each="k : ${creditKinds}">
+                  <input th:name="${'c_' + k}" type="number" step="0.5" min="0" max="366" class="form-control form-control-sm" style="width:80px"
+                         th:value="${c.credit(k).signum() == 0 ? '' : c.credit(k).stripTrailingZeros().toPlainString()}" th:attr="form=${'cr' + c.employee.id},aria-label=${kindLabels[k]}" />
+                  <div class="cell-sub" th:if="${c.credit(k).signum() > 0 or c.usedOf(k).signum() > 0}"
+                       th:text="${c.usedOf(k).stripTrailingZeros().toPlainString() + ' used / ' + c.left(k).stripTrailingZeros().toPlainString() + ' left'}"></div>
+                </td>
+                <td class="actions">
+                  <form th:id="${'cr' + c.employee.id}" th:action="@{/HR/Leave/credits}" method="post">
+                    <input type="hidden" name="employeeId" th:value="${c.employee.id}" /><input type="hidden" name="year" th:value="${year}" />
+                    <button class="btn btn-sm btn-outline" type="submit">Save</button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel mt-3" id="kinds" th:if="${isAdmin}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Leave types</h2>
+          <button type="button" class="btn btn-sm btn-outline" data-fill="kindDialog" data-title="Add leave type" data-f-paid="true" data-f-active="true"><i class="bi bi-plus-lg"></i>Add type</button></div>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Leave</th><th>Pay</th><th>Credits</th><th class="num">Days per year</th><th class="actions"></th></tr></thead>
+          <tbody><tr th:each="k : ${kindRows}" th:classappend="${!k.active} ? ' row-void'">
+            <td th:text="${k.label + (k.active ? '' : ' (hidden)')}"></td><td th:text="${k.paid ? 'Paid' : 'Without pay'}"></td><td th:text="${k.usesCredits ? 'Uses yearly credits' : 'No limit'}"></td>
+            <td class="num" th:text="${k.daysPerYear != null ? k.daysPerYear.stripTrailingZeros().toPlainString() : '—'}"></td>
+            <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-fill="kindDialog" th:attr="data-title=${'Edit ' + k.label},data-f-code=${k.code},data-f-label=${k.label},data-f-paid=${k.paid},data-f-uses-credits=${k.usesCredits},data-f-days-per-year=${k.daysPerYear},data-f-active=${k.active}">Edit</button></td>
+          </tr></tbody>
+        </table></div>
+      </section>
+      <dialog class="app-dialog app-dialog-sm" id="kindDialog" aria-labelledby="kindTitle" th:if="${isAdmin}">
+        <form th:action="@{/HR/Leave/kinds}" method="post">
+          <input type="hidden" name="code" />
+          <header class="dialog-header"><div><h2 id="kindTitle" data-dialog-title>Leave type</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="kindDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-12"><label class="form-label" for="k1">Name</label><input id="k1" name="label" class="form-control" maxlength="80" required /></div>
+            <div class="col-12"><label class="form-label" for="k2">Days per year</label><input id="k2" name="daysPerYear" type="number" step="0.5" min="0" max="366" class="form-control" /></div>
+            <div class="col-12"><label class="oc-switch"><input type="checkbox" name="paid" value="true" /><span></span>Paid leave</label></div>
+            <div class="col-12"><label class="oc-switch"><input type="checkbox" name="usesCredits" value="true" /><span></span>Uses yearly credits</label></div>
+            <div class="col-12"><label class="oc-switch"><input type="checkbox" name="active" value="true" /><span></span>Can be filed</label></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="kindDialog">Cancel</button><button type="submit" class="btn btn-primary">Save</button></footer>
+        </form>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

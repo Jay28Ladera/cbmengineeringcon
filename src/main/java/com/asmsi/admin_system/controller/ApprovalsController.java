@@ -73,17 +73,32 @@ public class ApprovalsController {
                                  String step, String stepLabel, String stepRole, com.asmsi.admin_system.inventory.PurchasingService.Grid grid,
                                  String jobLabel) {}
 
-    public record Pending(Quotation quotation, QuotationSignoff signoff, String submitterEmail) {}
+    /** checkOnly: this person checks it (Operations Manager); the General Manager approves it after. */
+    public record Pending(Quotation quotation, QuotationSignoff signoff, String submitterEmail, boolean checkOnly) {}
     public record Recent(Quotation quotation, QuotationSignoff signoff) {}
+
+    /** Material requests, overtime and leave: counted here, decided on their own pages. */
+    public record Elsewhere(String label, String icon, long count, String path) {}
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.FlowAssignmentRepository flowCounts;
 
     @GetMapping("/Approvals")
     @Transactional(readOnly = true)
     public String approvals(Model model, RedirectAttributes redirect) {
         var me = auth.getCurrentUser();
         boolean quotes = workflow.canApprove(me);
+        boolean checks = workflow.canCheck(me);
+        var mySteps = flows.stepsOf(me);
+        boolean clientBills = billingService.canApprove(me);
+        List<Elsewhere> elsewhere = new ArrayList<>();
+        Object[] wc = flowCounts.waitingCounts().get(0);
+        if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.MRF_APPROVE)) elsewhere.add(new Elsewhere("Material requests", "bi-clipboard-plus", ((Number) wc[1]).longValue(), "/MaterialRequests?show=pending"));
+        if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE)) elsewhere.add(new Elsewhere("Overtime", "bi-clock-history", ((Number) wc[2]).longValue(), "/HR/OtApprovals"));
+        if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.LEAVE_APPROVE)) elsewhere.add(new Elsewhere("Leave", "bi-calendar2-check", ((Number) wc[3]).longValue(), "/HR/Leave?show=pending"));
+        model.addAttribute("elsewhere", elsewhere);
         Set<String> steps = canvassApprovals.stepsFor(me);
         boolean pays = voucherService.canApprove(me);
-        if (!quotes && steps.isEmpty() && !pays) {
+        if (!quotes && !checks && steps.isEmpty() && !pays && !clientBills && elsewhere.isEmpty()) {
             redirect.addFlashAttribute("error", "Approvals is for the people who approve quotations, sign canvass sheets or approve payments. An administrator can set this for you in Users.");
             return "redirect:/home";
         }
@@ -115,7 +130,7 @@ public class ApprovalsController {
         }
         model.addAttribute("voucherPending", vp);
         List<BillingPending> bp = new ArrayList<>();
-        if (pays) for (var b : clientBillings.findByStatusOrderByIdAsc("FOR_APPROVAL"))
+        if (clientBills) for (var b : clientBillings.findByStatusOrderByIdAsc("FOR_APPROVAL"))
             bp.add(new BillingPending(b, billingService.jobLabel(b.jobOrderId), billingService.contract(b.jobOrderId), billingService.summary(b.jobOrderId)));
         model.addAttribute("billingPending", bp);
         model.addAttribute("isPaymentApprover", pays);
@@ -125,11 +140,14 @@ public class ApprovalsController {
         signoffs.findAll().forEach(s -> so.put(s.quotationId, s));
 
         List<Pending> pending = new ArrayList<>();
-        if (quotes) for (Quotation q : quotations.findWithDetailsByStatus("FOR_APPROVAL"))
+        boolean checkStep = !workflow.checkers().isEmpty();
+        if (quotes || checks) for (Quotation q : quotations.findWithDetailsByStatus("FOR_APPROVAL"))
         {
             QuotationSignoff s = so.getOrDefault(q.getId(), new QuotationSignoff(q.getId()));
+            boolean toCheck = checkStep && s.checkedAt == null;
+            if (toCheck ? !checks : !quotes) continue; // not this person's turn yet
             String sub = workflow.submitterEmail(s);
-            pending.add(new Pending(q, s, sub != null && me.getEmail() != null && sub.equalsIgnoreCase(me.getEmail()) ? null : sub));
+            pending.add(new Pending(q, s, sub != null && me.getEmail() != null && sub.equalsIgnoreCase(me.getEmail()) ? null : sub, toCheck && !quotes));
         }
         pending.sort(Comparator.comparing(p -> p.signoff().submittedAt == null ? java.time.LocalDateTime.MIN : p.signoff().submittedAt));
 
@@ -138,14 +156,16 @@ public class ApprovalsController {
         Map<Long, Quotation> byId = new HashMap<>();
         for (QuotationSignoff s : so.values()) {
             boolean mine = (s.approverId != null && s.approverId.equals(me.getId())) || (s.returnedBy != null && s.returnedBy.equals(me.getName()) && s.approvedAt == null);
-            if (mine && quotes) byId.put(s.quotationId, null);
+            if (s.checkerId != null && s.checkerId.equals(me.getId())) mine = true;
+            if (mine && (quotes || checks)) byId.put(s.quotationId, null);
         }
         if (!byId.isEmpty()) for (Quotation q : quotations.findAllById(byId.keySet())) recent.add(new Recent(q, so.get(q.getId())));
         recent.sort(Comparator.comparing((Recent r) -> {
-            var s = r.signoff(); return s.approvedAt != null ? s.approvedAt : (s.returnedAt != null ? s.returnedAt : java.time.LocalDateTime.MIN);
+            var s = r.signoff(); return s.approvedAt != null ? s.approvedAt : (s.checkedAt != null ? s.checkedAt : (s.returnedAt != null ? s.returnedAt : java.time.LocalDateTime.MIN));
         }).reversed());
         if (recent.size() > 12) recent = recent.subList(0, 12);
 
+        model.addAttribute("userId", me.getId());
         model.addAttribute("pending", pending);
         model.addAttribute("recent", recent);
         model.addAttribute("hasSignature", userSignatures.existsById(me.getId()));

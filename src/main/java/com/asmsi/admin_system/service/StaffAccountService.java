@@ -51,6 +51,8 @@ public class StaffAccountService {
         this.accessService = accessService;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private PositionStepService positionSteps;
+
     /** Message the admin can read. */
     public static class InviteException extends Exception {
         public InviteException(String message) { super(message); }
@@ -107,6 +109,7 @@ public class StaffAccountService {
                 node.setAccountUserId(existing.getId());
                 nodes.save(node);
                 accessService.changed();
+                positionSteps.sync();
                 if (existing.isApproved()) {
                     return new InviteResult(existing.getName(), mail, existing.getUsername(), null, false, false, true);
                 }
@@ -176,6 +179,7 @@ public class StaffAccountService {
         userAccess.findById(user.getId()).ifPresent(ua -> { ua.setInvitePending(false); userAccess.save(ua); });
         activations.deleteByUserId(user.getId());
         accessService.changed();
+        positionSteps.sync(); // they now do the steps of their position
         return user;
     }
 

@@ -65,6 +65,9 @@ public class CashController {
         this.payroll = payroll; this.remit = remit; this.remittances = remittances; this.ledger = ledger; this.lookups = lookups; this.auth = auth;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
+    @org.springframework.beans.factory.annotation.Autowired private JournalLineRepository journalLines;
+
     private String me() { var u = auth.getCurrentUser(); return u == null ? "system" : u.getName(); }
     private Map<Long, Account> accountMap() { Map<Long, Account> m = new HashMap<>(); accounts.findAll().forEach(a -> m.put(a.id, a)); return m; }
     private Map<Long, BankAccount> bankMap() { Map<Long, BankAccount> m = new HashMap<>(); banks.findAll().forEach(b -> m.put(b.id, b)); return m; }
@@ -77,6 +80,7 @@ public class CashController {
     @GetMapping("/PettyCash")
     @Transactional(readOnly = true)
     public String pettyCash(Model model) {
+        model.addAttribute("offices", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
         List<FundRow> funds = new ArrayList<>();
         for (BankAccount b : banks.findByActiveTrueOrderByKindAscNameAsc()) {
             if (!b.isPetty()) continue;
@@ -103,8 +107,9 @@ public class CashController {
     public String pcv(@RequestParam(required = false) String fundId, @RequestParam(required = false) String voucherDate, @RequestParam(required = false) String payee,
                       @RequestParam(required = false) String description, @RequestParam(required = false) String accountId, @RequestParam(required = false) String jobOrderId,
                       @RequestParam(required = false) String amount, @RequestParam(required = false) String receiptNo, @RequestParam(required = false) String receivedBy,
-                      RedirectAttributes ra) {
+                      @RequestParam(required = false) String officeId, RedirectAttributes ra) {
         PettyCashVoucher v = new PettyCashVoucher();
+        v.officeId = id(officeId);
         v.fundId = id(fundId); v.voucherDate = date(voucherDate); v.payee = cut(payee, 160); v.description = cut(description, 300);
         v.accountId = id(accountId); v.jobOrderId = id(jobOrderId); v.amount = num(amount); v.receiptNo = cut(receiptNo, 60); v.receivedBy = cut(receivedBy, 160);
         try { petty.pay(v, me()); ra.addFlashAttribute("success", v.number + " recorded: ₱" + String.format("%,.2f", v.amount) + " · " + v.description + "."); }
@@ -180,14 +185,14 @@ public class CashController {
     public String liquidate(@PathVariable Long id, @RequestParam(name = "r_desc", required = false) List<String> desc, @RequestParam(name = "r_account", required = false) List<String> acc,
                             @RequestParam(name = "r_job", required = false) List<String> job, @RequestParam(name = "r_amount", required = false) List<String> amt,
                             @RequestParam(name = "r_or", required = false) List<String> or, @RequestParam(required = false) String returned,
-                            @RequestParam(required = false) String perCutoff, RedirectAttributes ra) {
+                            @RequestParam(required = false) String perCutoff, @RequestParam(defaultValue = "PAYROLL") String balance, RedirectAttributes ra) {
         CashAdvance a = advances.findById(id).orElse(null);
         if (a == null) return "redirect:/Accounting/PettyCash";
         List<PettyCashService.Receipt> rs = new ArrayList<>();
         for (int i = 0; i < size(desc, acc, amt); i++) rs.add(new PettyCashService.Receipt(at(desc, i), id(at(acc, i)), id(at(job, i)), num(at(amt, i)), at(or, i)));
         try {
-            petty.liquidate(a, rs, num(returned), num(perCutoff), me());
-            ra.addFlashAttribute("success", a.number + " liquidated." + (a.toPayroll.signum() > 0 ? " ₱" + String.format("%,.2f", a.toPayroll) + " will be deducted from " + a.employeeName + "'s pay (HR › loans and deductions)." : ""));
+            petty.liquidate(a, rs, num(returned), num(perCutoff), "CASH".equals(balance), me());
+            ra.addFlashAttribute("success", a.number + " liquidated." + (a.balanceInCash != null ? " Balance of ₱" + String.format("%,.2f", a.balanceInCash) + " received in cash." : "") + (a.toPayroll.signum() > 0 ? " ₱" + String.format("%,.2f", a.toPayroll) + " will be deducted from " + a.employeeName + "'s pay (HR › loans and deductions)." : ""));
         } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/Accounting/PettyCash/advance/" + id;
     }
@@ -204,6 +209,7 @@ public class CashController {
     // ================================================================== admin expenses
 
     public record AccTotal(Account account, BigDecimal amount) {}
+    public record OfficeTotal(String name, BigDecimal amount) {}
 
     @GetMapping("/AdminExpenses")
     @Transactional(readOnly = true)
@@ -220,7 +226,20 @@ public class CashController {
         }
         totals.sort(Comparator.comparing((AccTotal t) -> t.amount()).reversed());
         final YearMonth mm = m;
-        List<Bill> monthBills = bills.findTop50ByStatusInOrderByIdDesc(List.of("OPEN", "PARTIAL", "PAID")).stream()
+        // the month's operating expenses per office or store
+        Set<Long> opex = new HashSet<>(); for (AccTotal t : totals) opex.add(t.account().id);
+        Map<Long, BigDecimal> per = new HashMap<>();
+        if (!opex.isEmpty()) for (Object[] r : journalLines.onAccounts(opex, m.atDay(1), m.atEndOfMonth())) {
+            JournalLine l = (JournalLine) r[0]; per.merge(l.officeId == null ? -1L : l.officeId, l.debit.subtract(l.credit), BigDecimal::add);
+        }
+        List<OfficeTotal> byOffice = new ArrayList<>();
+        List<ExpenseOffice> allOffices = offices.findAllByOrderBySortOrderAscIdAsc();
+        for (ExpenseOffice o : allOffices) { BigDecimal v = per.getOrDefault(o.id, BigDecimal.ZERO); if (o.active || v.signum() != 0) byOffice.add(new OfficeTotal(o.name, v)); }
+        if (per.getOrDefault(-1L, BigDecimal.ZERO).signum() != 0) byOffice.add(new OfficeTotal("No office set", per.get(-1L)));
+        model.addAttribute("byOffice", byOffice);
+        model.addAttribute("offices", allOffices);
+        model.addAttribute("officeMap", offices.byId());
+        List<Bill> monthBills = bills.findByStatusInOrderByDueDateAscIdAsc(List.of("OPEN", "PARTIAL", "PAID")).stream()
                 .filter(b -> "EXPENSE".equals(b.kind) && YearMonth.from(b.billDate).equals(mm)).toList();
         model.addAttribute("month", m);
         model.addAttribute("prev", m.minusMonths(1)); model.addAttribute("next", m.plusMonths(1));
@@ -242,8 +261,10 @@ public class CashController {
     public String saveRecurring(@RequestParam(required = false) Long id, @RequestParam(required = false) String supplierId, @RequestParam(required = false) String description,
                                 @RequestParam(required = false) String accountId, @RequestParam(required = false) String jobOrderId, @RequestParam(required = false) String amount,
                                 @RequestParam(required = false) String vatMode, @RequestParam(required = false) String ewtRate, @RequestParam(required = false) String dayOfMonth,
-                                @RequestParam(required = false) String dueDays, @RequestParam(defaultValue = "false") boolean active, RedirectAttributes ra) {
+                                @RequestParam(required = false) String dueDays, @RequestParam(defaultValue = "false") boolean active,
+                                @RequestParam(required = false) String officeId, RedirectAttributes ra) {
         RecurringExpense r = id == null ? new RecurringExpense() : recurring.findById(id).orElse(new RecurringExpense());
+        r.officeId = id(officeId);
         r.supplierId = id(supplierId); r.description = cut(description, 300); r.accountId = id(accountId); r.jobOrderId = id(jobOrderId);
         r.amount = Optional.ofNullable(num(amount)).orElse(BigDecimal.ZERO);
         r.vatMode = vatMode != null && List.of("INCLUSIVE", "EXCLUSIVE", "NONE").contains(vatMode) ? vatMode : "INCLUSIVE";
@@ -259,6 +280,41 @@ public class CashController {
         recurring.save(r);
         ra.addFlashAttribute("success", "Monthly expense \"" + r.description + "\" saved.");
         return "redirect:/Accounting/AdminExpenses";
+    }
+
+    /** Saves the list of offices and stores; a blank new name is ignored. Offices are switched off, never deleted. */
+    @PostMapping("/AdminExpenses/offices")
+    @Transactional
+    public String saveOffices(@RequestParam(name = "o_id", required = false) List<String> ids, @RequestParam(name = "o_name", required = false) List<String> names,
+                              @RequestParam(name = "o_active", required = false) List<String> on, @RequestParam(required = false) String newName, RedirectAttributes ra) {
+        int n = 0;
+        for (int i = 0; i < size(ids); i++) {
+            ExpenseOffice o = offices.findById(Optional.ofNullable(id(at(ids, i))).orElse(-1L)).orElse(null);
+            if (o == null) continue;
+            if (!blank(at(names, i))) o.name = cut(at(names, i), 80);
+            o.active = on != null && on.contains(String.valueOf(o.id)); o.sortOrder = ++n;
+            offices.save(o);
+        }
+        if (!blank(newName)) offices.save(new ExpenseOffice(cut(newName, 80), ++n));
+        ra.addFlashAttribute("success", "Offices and stores saved.");
+        return "redirect:/Accounting/AdminExpenses";
+    }
+
+    /** Puts one posted expense under an office (amounts and accounts don't change). */
+    @PostMapping("/AdminExpenses/line/{lineId}/office")
+    @Transactional
+    public String lineOffice(@PathVariable Long lineId, @RequestParam(required = false) String officeId, @RequestParam(required = false) String from,
+                             @RequestParam(required = false) String to, @RequestParam(required = false) String office, RedirectAttributes ra) {
+        journalLines.findById(lineId).ifPresent(l -> {
+            Long o = id(officeId);
+            l.officeId = o != null && offices.existsById(o) ? o : null;
+            journalLines.save(l);
+            ra.addFlashAttribute("success", "Office updated.");
+        });
+        if (date(from) != null) ra.addAttribute("from", from);
+        if (date(to) != null) ra.addAttribute("to", to);
+        if (!blank(office)) ra.addAttribute("office", office);
+        return "redirect:/Reports/AdminExpenseListing";
     }
 
     @PostMapping("/AdminExpenses/recurring/{id}/bill")

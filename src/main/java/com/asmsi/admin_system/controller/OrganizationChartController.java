@@ -48,6 +48,8 @@ public class OrganizationChartController {
     private final ObjectMapper json;
     private final StaffAccountService staffAccounts;
     private final AccessService accessService;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.PositionStepService positionSteps;
 
     @Value("${app.base-url:}")
     private String baseUrl;
@@ -110,6 +112,10 @@ public class OrganizationChartController {
                 accountOptions.add(m);
             });
             model.addAttribute("accountsJson", safeJson(accountOptions));
+            model.addAttribute("duties", com.asmsi.admin_system.service.PositionStepService.duties());
+            var standard = positionSteps.standard();
+            model.addAttribute("standard", standard);
+            model.addAttribute("usualJson", safeJson(com.asmsi.admin_system.service.PositionStepService.usual(standard)));
             model.addAttribute("resigned", all.stream().filter(OrganizationNode::isResigned).toList());
         } else {
             model.addAttribute("accountsJson", "[]");
@@ -146,6 +152,9 @@ public class OrganizationChartController {
         m.put("dx", n.getLayoutOffsetX() == null ? 0 : n.getLayoutOffsetX());
         m.put("dy", n.getLayoutOffsetY() == null ? 0 : n.getLayoutOffsetY());
         if (admin) {
+            List<String> steps = com.asmsi.admin_system.service.PositionStepService.parse(n.getApprovalSteps());
+            m.put("steps", steps);
+            m.put("stepLabels", com.asmsi.admin_system.service.PositionStepService.labels(steps));
             m.put("employeeId", n.getEmployeeId());
             m.put("accountUserId", account == null ? null : n.getAccountUserId());
             m.put("accountLabel", account == null ? null : account.getName());
@@ -189,6 +198,8 @@ public class OrganizationChartController {
                        @RequestParam(defaultValue = "false") boolean published,
                        @RequestParam(defaultValue = "false") boolean resigned,
                        @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateResigned,
+                       @RequestParam(defaultValue = "false") boolean keepOpen,
+                       @RequestParam(required = false, name = "approvalSteps") List<String> approvalSteps,
                        @RequestParam(defaultValue = "false") boolean removePhoto,
                        @RequestParam(required = false) MultipartFile photo,
                        RedirectAttributes flash) {
@@ -197,6 +208,12 @@ public class OrganizationChartController {
 
         OrganizationNode node = id == null ? new OrganizationNode()
                 : nodes.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        // The employee record (rate, payslips) and the login follow the box, so a box can't be handed to someone else.
+        if (id != null && !resigned && otherPerson(node.getPersonName(), personName))
+            return fail(flash, "This box holds " + node.getPersonName() + "'s employee record and login. To replace them, mark them as resigned and keep the position open, then enter "
+                    + personName.trim() + " in the new vacant box.");
+        boolean leaving = resigned && id != null && !node.isResigned();
 
         // Supervisor checks: must exist and must not create a loop.
         if (parentId != null) {
@@ -245,6 +262,7 @@ public class OrganizationChartController {
         node.setLicenseNumber(clean(licenseNumber));
         node.setLicenseExpiry(licenseExpiry);
         node.setAccountUserId(accountUserId);
+        node.setApprovalSteps(com.asmsi.admin_system.service.PositionStepService.join(approvalSteps == null ? List.of() : approvalSteps));
         // Moving to a new supervisor resets the manual position so the box lands in its new branch.
         if (!Objects.equals(node.getParentId(), parentId)) {
             node.setLayoutOffsetX(null);
@@ -274,11 +292,56 @@ public class OrganizationChartController {
 
         reporting.deleteByMemberId(node.getId());
         for (Long sup : extra) reporting.save(new OrganizationReporting(sup, node.getId()));
+        boolean opened = leaving && keepOpen;
+        if (opened) openVacancy(node, extra);
+        positionSteps.sync();
 
         String who = node.getPersonName() == null ? node.getTitle() : node.getPersonName();
         flash.addFlashAttribute("success", resigned
                 ? who + " was marked as resigned and removed from the chart." + (disabledLogin ? " Their login account was disabled." : "")
+                    + (opened ? " The position is open: enter the new person in the vacant box." : "")
                 : (id == null ? "Added " : "Saved ") + who + (published ? "." : " as a draft (only admins can see it)."));
+        return BACK;
+    }
+
+    /** A name with no word in common with the old one is another person; a corrected or married name is not. */
+    private static boolean otherPerson(String before, String after) {
+        Set<String> a = words(before), b = words(after);
+        if (a.isEmpty() || b.isEmpty()) return false;
+        a.retainAll(b);
+        return a.isEmpty();
+    }
+    private static Set<String> words(String name) {
+        Set<String> out = new HashSet<>();
+        if (name != null) for (String w : name.toLowerCase(Locale.ROOT).split("[^\\p{L}]+"))
+            if (w.length() > 1 && !Set.of("engr", "arch", "atty", "mr", "ms", "mrs", "dr", "jr", "sr").contains(w)) out.add(w);
+        return out;
+    }
+
+    /** The same position, vacant: same steps, place on the chart and people reporting to it. */
+    private void openVacancy(OrganizationNode left, Set<Long> alsoReportsTo) {
+        OrganizationNode v = new OrganizationNode();
+        v.setTitle(left.getTitle()); v.setDepartment(left.getDepartment()); v.setSiteAssignment(left.getSiteAssignment());
+        v.setParentId(left.getParentId()); v.setSortOrder(left.getSortOrder()); v.setPublished(left.isPublished());
+        v.setApprovalSteps(left.getApprovalSteps()); v.setLayoutOffsetX(left.getLayoutOffsetX()); v.setLayoutOffsetY(left.getLayoutOffsetY());
+        v = nodes.save(v);
+        for (OrganizationNode c : nodes.findAll()) if (left.getId().equals(c.getParentId())) { c.setParentId(v.getId()); nodes.save(c); }
+        for (OrganizationReporting r : reporting.findAll()) if (left.getId().equals(r.getSupervisorId())) {
+            Long member = r.getMemberId();
+            reporting.delete(r); reporting.save(new OrganizationReporting(v.getId(), member));
+        }
+        for (Long sup : alsoReportsTo) reporting.save(new OrganizationReporting(sup, v.getId()));
+    }
+
+    /** Adds CBM's usual positions (vacant, as drafts) with their approval steps. Boxes already there change only when ticked. */
+    @PostMapping("/standard")
+    public String standard(@RequestParam(required = false) List<String> add, @RequestParam(required = false) List<Long> setSteps, RedirectAttributes flash) {
+        requireAdmin();
+        if ((add == null || add.isEmpty()) && (setSteps == null || setSteps.isEmpty())) return fail(flash, "Tick at least one position.");
+        var r = positionSteps.addStandard(add == null ? List.of() : add, setSteps == null ? List.of() : setSteps);
+        accessService.changed();
+        flash.addFlashAttribute("success", r.boxes() + " vacant position(s) added as drafts" + (r.updated() > 0 ? " and the approval steps set on " + r.updated() + " box(es) already on the chart" : "")
+                + ". Enter each person's name and email, then create their login account.");
         return BACK;
     }
 
@@ -293,6 +356,7 @@ public class OrganizationChartController {
         reporting.deleteByMemberId(id);
         nodes.delete(node);
         accessService.changed();
+        positionSteps.sync();
         flash.addFlashAttribute("success", "Deleted " + node.getTitle() + ".");
         return BACK;
     }
@@ -308,6 +372,7 @@ public class OrganizationChartController {
             node.setParentId(null); // former supervisor is gone or resigned
         }
         nodes.save(node);
+        positionSteps.sync();
         flash.addFlashAttribute("success", "Restored " + (node.getPersonName() == null ? node.getTitle() : node.getPersonName()) + " to the chart.");
         return BACK;
     }

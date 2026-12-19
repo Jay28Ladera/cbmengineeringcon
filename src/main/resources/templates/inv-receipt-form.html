@@ -23,7 +23,7 @@
             <div class="col-md-2"><label class="form-label" for="r1">Received on</label><input id="r1" type="date" name="receivedOn" class="form-control" th:value="${today}" /></div>
             <div class="col-md-2"><label class="form-label" for="r2">DR no.</label><input id="r2" name="drNumber" class="form-control" maxlength="60" placeholder="Delivery receipt" /></div>
             <div class="col-md-2"><label class="form-label" for="r3">Invoice no.</label><input id="r3" name="invoiceNumber" class="form-control" maxlength="60" /></div>
-            <div class="col-md-3"><label class="form-label" for="r4">Received by</label><input id="r4" name="receivedBy" class="form-control" maxlength="120" th:value="${username}" /></div>
+            <div class="col-md-3"><label class="form-label" for="r4">Warehouseman (received by) <span class="req">*</span></label><input id="r4" name="receivedBy" class="form-control" maxlength="120" required th:value="${username}" /></div>
           </div>
         </div>
         <div class="table-wrap">
@@ -66,13 +66,16 @@
         </div>
         <div class="panel-body">
           <div class="row g-3 align-items-end">
-            <div class="col-md-8"><label class="form-label" for="r5">Notes</label><input id="r5" name="notes" class="form-control" maxlength="600" placeholder="e.g. 2 pcs dented, supplier to replace" /></div>
-            <div class="col-md-4" th:if="${job}"><label class="oc-switch"><input type="checkbox" name="issueToJob" value="true" /><span></span>Delivered to site: issue straight to the job order</label></div>
+            <div class="col-md-5"><label class="form-label" for="r6">Released to</label>
+              <select id="r6" name="deliveredTo" class="form-select"><option value="WAREHOUSE">Warehouse: keep in stock</option><option value="SITE" th:if="${job}" th:text="${'Project site: ' + job.label}"></option></select>
+              <div class="form-hint" th:if="${job}">For the site, the warehouseman records it here and it's issued straight to the job order.</div></div>
+            <div class="col-md-7"><label class="form-label" for="r5">Notes</label><input id="r5" name="notes" class="form-control" maxlength="600" placeholder="e.g. 2 pcs dented, supplier to replace" /></div>
+
           </div>
         </div>
         <div class="panel-footer d-flex justify-content-between">
           <a class="btn btn-ghost" th:href="@{/Inventory/StockReceiving}">Cancel</a>
-          <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i>Receive into stock</button>
+          <button type="submit" class="btn btn-primary"><i class="bi bi-box-arrow-in-down"></i>Record delivery</button>
         </div>
       </form>
     </main>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Shifts')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Shifts">
+      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Shifts</h1><p class="page-sub">Each shift is one cashier's day at the counter. Closing it posts the sales to Accounting.</p></div><div class="page-actions"><a class="btn btn-primary" th:href="@{/POS}"><i class="bi bi-cart-plus"></i>Sell</a></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Shift</th><th>Store</th><th>Cashier</th><th>Opened</th><th>Closed</th><th>Status</th><th class="money">Over / short</th></tr></thead>
+          <tbody><tr th:each="s : ${rows}" class="row-link" th:attr="data-href=@{/POS/Shifts/{id}(id=${s.id})}">
+            <td class="mono"><a th:href="@{/POS/Shifts/{id}(id=${s.id})}" th:text="${s.number}"></a></td><td th:text="${storeMap[s.storeId]?.name}"></td><td th:text="${s.cashierName}"></td>
+            <td th:text="${#temporals.format(s.openedAt, 'MMM d, h:mm a')}"></td><td th:text="${s.closedAt == null ? '' : #temporals.format(s.closedAt, 'MMM d, h:mm a')}"></td>
+            <td><span class="status" th:classappend="${s.open} ? ' status-sent' : ' status-accepted'" th:text="${s.open ? 'Open' : 'Closed'}"></span></td>
+            <td class="money" th:classappend="${s.difference.signum() < 0} ? ' text-danger'" th:text="${s.open ? '' : @posFmt.p(s.difference)}"></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-cash-stack"></i></div><h3>No shifts yet</h3><p>Open one from Sell.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

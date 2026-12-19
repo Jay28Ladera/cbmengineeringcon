@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Store customers')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Store customers">
+      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Store customers</h1><p class="page-sub">Contractors get the contractor price. Customers with a credit limit can buy on account.</p></div><div class="page-actions"><button class="btn btn-primary" type="button" data-fill="custDialog" data-title="Add customer"><i class="bi bi-plus-lg"></i>Add customer</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-people"></i>Customers</h2><div class="table-toolbar"><span class="small text-muted" th:text="${'Total owed: ' + @posFmt.p(owed)}"></span><div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="custTable" aria-label="Search" /></div></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table" id="custTable"><thead><tr><th>Name</th><th>Phone</th><th>Price</th><th class="money">Credit limit</th><th class="money">Owes</th><th class="actions"></th></tr></thead>
+          <tbody><tr th:each="c : ${rows}" class="row-link" th:attr="data-href=@{/POS/Customers/{id}(id=${c.id})}" th:classappend="${!c.active} ? ' row-void'"><td><a class="cell-main" th:href="@{/POS/Customers/{id}(id=${c.id})}" th:text="${c.name}"></a><div class="cell-sub" th:if="${c.tin}" th:text="${'TIN ' + c.tin}"></div></td><td th:text="${c.phone}"></td><td th:text="${c.contractor ? 'Contractor' : 'Regular'}"></td>
+            <td class="money" th:text="${c.creditLimit.signum() == 0 ? '—' : @posFmt.m(c.creditLimit)}"></td><td class="money fw-semibold" th:text="${@posFmt.m(c.balance)}"></td>
+            <td class="actions"><button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Edit" data-fill="custDialog" data-title="Edit customer" th:attr="data-f-id=${c.id},data-f-name=${c.name},data-f-phone=${c.phone},data-f-tin=${c.tin},data-f-address=${c.address},data-f-contractor=${c.contractor},data-f-credit-limit=${@posFmt.q(c.creditLimit)},data-f-active=${c.active}"><i class="bi bi-pencil"></i></button></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-people"></i></div><h3>No customers yet</h3><p>Walk-in buyers don't need a record.</p></div></section>
+      <dialog class="app-dialog app-dialog-sm" id="custDialog" aria-labelledby="cuT"><form th:action="@{/POS/Customers}" method="post"><input type="hidden" name="id" /><header class="dialog-header"><div><h2 id="cuT" data-dialog-title>Customer</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="custDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><div class="row g-3"><div class="col-12"><label class="form-label" for="cu1">Name or company <span class="req">*</span></label><input id="cu1" name="name" class="form-control" maxlength="160" required /></div><div class="col-6"><label class="form-label" for="cu2">Phone</label><input id="cu2" name="phone" class="form-control" maxlength="60" /></div><div class="col-6"><label class="form-label" for="cu3">TIN</label><input id="cu3" name="tin" class="form-control" maxlength="40" /></div>
+          <div class="col-12"><label class="form-label" for="cu4">Address</label><input id="cu4" name="address" class="form-control" maxlength="300" /></div>
+          <th:block th:if="${supervisor}"><div class="col-6"><label class="form-label" for="cu5">Credit limit (₱)</label><input id="cu5" name="creditLimit" class="form-control" inputmode="decimal" placeholder="0 = no credit" /></div><div class="col-6 d-flex align-items-end"><label class="oc-check"><input type="checkbox" name="contractor" value="true" />Contractor price</label></div><div class="col-12" data-edit-only><label class="oc-check"><input type="checkbox" name="active" value="true" />Active</label></div></th:block>
+          <div class="col-12 form-hint" th:unless="${supervisor}">A supervisor sets the contractor price and credit limit.</div></div></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="custDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

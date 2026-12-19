@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My HR')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="My HR" data-title="My HR">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow" th:text="${employee != null ? employee.fullName : 'My HR'}"></div>
+          <h1 class="page-title">My payslips, leave and overtime</h1>
+        </div>
+        <div class="page-actions" th:if="${employee}">
+          <button type="button" class="btn btn-outline" data-open-dialog="myOt"><i class="bi bi-clock-history"></i>File overtime</button>
+          <button type="button" class="btn btn-primary" data-open-dialog="myLeave"><i class="bi bi-calendar2-plus"></i>File leave</button>
+        </div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel" th:unless="${employee}"><div class="empty-state"><div class="empty-icon"><i class="bi bi-person-badge"></i></div><h3>Your account isn't linked to an employee record</h3><p>Ask an administrator to link your account to your box on the organizational chart.</p></div></section>
+
+      <th:block th:if="${employee}">
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <section class="panel h-100">
+              <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Payslips</h2></div>
+              <div class="table-wrap" th:unless="${#lists.isEmpty(slips)}"><table class="data-table">
+                <thead><tr><th>Cut-off</th><th class="money">Gross</th><th class="money">Deductions</th><th class="money">Net pay</th><th class="actions"></th></tr></thead>
+                <tbody><tr th:each="s : ${slips}">
+                  <td th:text="${s.period().label}"></td>
+                  <td class="money" th:text="${#numbers.formatDecimal(s.gross(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="money" th:text="${#numbers.formatDecimal(s.deductions(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(s.net(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="actions"><a class="btn btn-sm btn-outline" target="_blank" rel="noopener" th:href="@{/MyHR/payslip/{id}(id=${s.period().id})}">View</a></td>
+                </tr></tbody>
+              </table></div>
+              <div class="empty-state" th:if="${#lists.isEmpty(slips)}"><h3>No payslips yet</h3><p>A payslip shows here once the payroll for the cut-off is final.</p></div>
+            </section>
+          </div>
+          <div class="col-lg-6">
+            <section class="panel h-100">
+              <div class="panel-header"><h2 class="panel-title"><i class="bi bi-calendar2-check"></i>Leave</h2></div>
+              <div class="panel-body small" th:unless="${#lists.isEmpty(balances)}"><span class="me-3" th:each="b : ${balances}" th:text="${b.label() + ': ' + b.left.stripTrailingZeros().toPlainString() + ' of ' + b.credits().stripTrailingZeros().toPlainString() + ' days left in ' + year}"></span></div>
+              <div class="table-wrap" th:unless="${#lists.isEmpty(leaves)}"><table class="data-table">
+                <thead><tr><th>Leave</th><th>Dates</th><th class="num">Days</th><th>Status</th><th class="actions"></th></tr></thead>
+                <tbody><tr th:each="r : ${leaves}" th:with="l=${r.leave()}">
+                  <td th:text="${r.kindLabel()}"></td>
+                  <td th:text="${#temporals.format(l.startDate, 'MMM d, yyyy') + (l.endDate != l.startDate ? ' – ' + #temporals.format(l.endDate, 'MMM d') : '')}"></td>
+                  <td class="num" th:text="${l.days.stripTrailingZeros().toPlainString()}"></td>
+                  <td><span class="status" th:classappend="${l.approved ? 'status-accepted' : (l.pending ? 'status-new' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(l.status))}"></span><div class="cell-sub" th:if="${l.decisionNote}" th:text="${l.decisionNote}"></div></td>
+                  <td class="actions"><form th:if="${l.pending}" th:action="@{/MyHR/leave/{id}/cancel(id=${l.id})}" method="post" data-confirm="Cancel this leave?" data-confirm-ok="Cancel leave" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost" type="submit">Cancel</button></form></td>
+                </tr></tbody>
+              </table></div>
+              <div class="empty-state" th:if="${#lists.isEmpty(leaves)}"><h3>No leave filed</h3></div>
+            </section>
+          </div>
+        </div>
+        <section class="panel mt-3">
+          <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clock-history"></i>Overtime</h2></div>
+          <div class="table-wrap" th:unless="${#lists.isEmpty(ot)}"><table class="data-table">
+            <thead><tr><th>Date</th><th>Reason</th><th class="num">Hours</th><th>Status</th></tr></thead>
+            <tbody><tr th:each="o : ${ot}">
+              <td th:text="${#temporals.format(o.workDate, 'EEE, MMM d, yyyy')}"></td><td th:text="${o.reason ?: o.sourceLabel}"></td>
+              <td class="num" th:text="${o.hours.stripTrailingZeros().toPlainString()}"></td>
+              <td><span class="status" th:classappend="${o.status == 'APPROVED' ? 'status-accepted' : (o.pending ? 'status-new' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(o.status))}"></span></td>
+            </tr></tbody>
+          </table></div>
+          <div class="empty-state" th:if="${#lists.isEmpty(ot)}"><h3>No overtime</h3></div>
+        </section>
+
+        <dialog class="app-dialog app-dialog-sm" id="myLeave" aria-labelledby="myLeaveTitle">
+          <form th:action="@{/MyHR/leave}" method="post">
+            <header class="dialog-header"><div><h2 id="myLeaveTitle">File leave</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myLeave"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="row g-3">
+              <div class="col-12"><label class="form-label" for="ml1">Leave</label><select id="ml1" name="kind" class="form-select" required><option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}"></option></select></div>
+              <div class="col-6"><label class="form-label" for="ml2">From</label><input id="ml2" type="date" name="startDate" class="form-control" th:value="${today}" required /></div>
+              <div class="col-6"><label class="form-label" for="ml3">To</label><input id="ml3" type="date" name="endDate" class="form-control" /></div>
+              <div class="col-12"><label class="oc-switch"><input type="checkbox" name="halfDay" value="true" /><span></span>Half day (one day only)</label></div>
+              <div class="col-12"><label class="form-label" for="ml4">Reason</label><input id="ml4" name="reason" class="form-control" maxlength="600" /></div>
+            </div></div>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="myLeave">Cancel</button><button type="submit" class="btn btn-primary">File leave</button></footer>
+          </form>
+        </dialog>
+        <dialog class="app-dialog app-dialog-sm" id="myOt" aria-labelledby="myOtTitle">
+          <form th:action="@{/MyHR/overtime}" method="post">
+            <header class="dialog-header"><div><h2 id="myOtTitle">File overtime</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myOt"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="row g-3">
+              <div class="col-6"><label class="form-label" for="mo1">Date</label><input id="mo1" type="date" name="workDate" class="form-control" th:value="${today}" required /></div>
+              <div class="col-6"><label class="form-label" for="mo2">OT hours</label><input id="mo2" type="number" name="hours" step="0.25" min="0.25" max="24" class="form-control" required /></div>
+              <div class="col-6"><label class="form-label" for="mo3">From</label><input id="mo3" type="time" name="timeIn" class="form-control" /></div>
+              <div class="col-6"><label class="form-label" for="mo4">To</label><input id="mo4" type="time" name="timeOut" class="form-control" /></div>
+              <div class="col-12"><label class="form-label" for="mo5">Reason or project</label><input id="mo5" name="reason" class="form-control" maxlength="400" required /></div>
+            </div></div>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="myOt">Cancel</button><button type="submit" class="btn btn-primary">File overtime</button></footer>
+          </form>
+        </dialog>
+      </th:block>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

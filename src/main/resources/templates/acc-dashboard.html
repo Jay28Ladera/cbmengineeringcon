@@ -40,7 +40,7 @@
             <div class="panel-body">
               <div class="acc-totals" style="margin-left:0;max-width:none">
                 <div><span>Revenue</span><span th:text="${#numbers.formatDecimal(month.revenue().total(), 1, 'COMMA', 2, 'POINT')}"></span></div>
-                <div><span>Cost of contracts</span><span th:text="${'(' + #numbers.formatDecimal(month.direct().total(), 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
+                <div><span>Cost of contracts and store sales</span><span th:text="${'(' + #numbers.formatDecimal(month.direct().total(), 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
                 <div class="fw-semibold"><span th:text="${'Gross profit' + (month.grossMargin != null ? ' · ' + month.grossMargin + '%' : '')}"></span><span th:text="${#numbers.formatDecimal(month.grossProfit(), 1, 'COMMA', 2, 'POINT')}"></span></div>
                 <div><span>Operating expenses</span><span th:text="${'(' + #numbers.formatDecimal(month.opex().total(), 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
                 <div th:if="${month.other().total().signum() != 0}"><span>Other income</span><span th:text="${#numbers.formatDecimal(month.other().total(), 1, 'COMMA', 2, 'POINT')}"></span></div>

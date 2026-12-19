@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Quotation listing')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Reports" data-title="Quotation listing">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Quotation listing</h1><p class="page-sub">Quotations by date created, with the client, amount and status.</p></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, ${extra}, true)}"></form>
+      </div>
+      <div class="kpi-grid" th:unless="${#lists.isEmpty(counts)}">
+        <div class="kpi" th:each="c : ${counts}"><div class="kpi-label" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(c.status(), '_', ' ')))}"></div><div class="kpi-value" th:text="${c.count()}"></div>
+          <div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(c.amount(), 1, 'COMMA', 2, 'POINT')}"></div></div>
+      </div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-file-earmark-text"></i>Quotations <span class="count-badge" th:text="${#lists.size(rows)}"></span></h2>
+          <form method="get" class="d-flex gap-2 no-print"><input type="hidden" name="from" th:value="${from}" /><input type="hidden" name="to" th:value="${to}" />
+            <select name="status" class="form-select form-select-sm" aria-label="Status" onchange="this.form.requestSubmit()"><option value="">All statuses</option><option th:each="s : ${statuses}" th:value="${s}" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(s, '_', ' ')))}" th:selected="${s == status}"></option></select></form></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Date</th><th>Quotation</th><th>Client</th><th>Project</th><th class="money">Amount</th><th>Status</th><th>Sent</th><th>Decided</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}">
+            <td class="text-nowrap" th:text="${#temporals.format(r.quote().createdAt, 'MMM d, yyyy')}"></td>
+            <td><a th:if="${access.contains('INQUIRY')}" class="mono" th:href="@{/Quotations/{id}(id=${r.quote().id})}" th:text="${r.quote().quotationNumber}"></a><span th:unless="${access.contains('INQUIRY')}" class="mono" th:text="${r.quote().quotationNumber}"></span></td>
+            <td th:text="${r.client()}"></td><td class="cell-wrap" th:text="${r.project()}"></td>
+            <td class="money" th:text="${#numbers.formatDecimal(r.quote().grandTotal, 1, 'COMMA', 2, 'POINT')}"></td>
+            <td th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(r.quote().status, '_', ' ')))}"></td>
+            <td class="text-nowrap" th:text="${r.quote().sentAt != null ? #temporals.format(r.quote().sentAt, 'MMM d, yyyy') : ''}"></td>
+            <td class="text-nowrap" th:text="${r.quote().decidedAt != null ? #temporals.format(r.quote().decidedAt, 'MMM d, yyyy') : ''}"></td></tr></tbody>
+          <tfoot><tr class="tb-total"><td colspan="4">Total</td><td class="money" th:text="${#numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}"></td><td colspan="3"></td></tr></tfoot>
+        </table></div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(rows)}">No quotations match these dates.</div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

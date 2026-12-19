@@ -37,11 +37,11 @@
       <!-- Next action -->
       <th:block th:with="approverNames=${#strings.listJoin(approvers.![name], ', ')}">
       <div class="alert alert-warning" th:if="${st == 'DRAFT' and signoff.returnNote != null}">
-        <b th:text="${'Returned for changes by ' + signoff.returnedBy + ':'}"></b> <span class="pre-line" th:text="${signoff.returnNote}"></span>
+        <b th:text="${'Revision: returned by ' + signoff.returnedBy + ':'}"></b> <span class="pre-line" th:text="${signoff.returnNote}"></span>
       </div>
       <div class="next-step" th:if="${st == 'DRAFT'}">
         <div><div class="label">Next step</div>
-          <div class="text">Price the items and save. Then submit it for approval<span th:unless="${#lists.isEmpty(approvers)}" th:text="${' to ' + approverNames}"></span>; it can be sent to the client once approved.</div>
+          <div class="text">Add or change the items below and save. Then submit it: <span th:unless="${#strings.isEmpty(checkerNames)}" th:text="${checkerNames + ' (Operations Manager) checks it first, then '}"></span><span th:text="${#lists.isEmpty(approvers) ? 'the approver' : approverNames}"></span> approves it. It can be sent to the client once approved.</div>
           <div class="small text-muted mt-1" th:if="${noApproversChosen}">No approver has been chosen yet, so administrators approve. An administrator can tick <b>Can approve quotations</b> for the CEO in Users › Edit.</div></div>
         <form th:action="@{/Quotations/{id}/submit(id=${quotation.id})}" method="post"
               data-confirm="Submit this quotation for approval? The prices are locked while it waits." data-confirm-title="Submit for approval" data-confirm-ok="Submit">
@@ -51,18 +51,25 @@
       </div>
 
       <div class="next-step" th:if="${st == 'FOR_APPROVAL'}">
-        <div><div class="label">Waiting for approval</div>
-          <div class="text"><span th:text="${'Submitted by ' + signoff.submittedBy + ' on ' + #temporals.format(signoff.submittedAt, 'MMM d, h:mm a')}"></span><span th:unless="${canApprove}" th:text="${'. Waiting for ' + approverNames + '.'}"></span></div>
-          <div class="small text-danger mt-1" th:if="${canApprove and !hasSignature}">You have no saved signature yet. <a th:href="@{/profile#signature}" data-full-load>Add it on My profile</a>, then approve.</div></div>
-        <div class="doc-actions">
-          <button type="button" class="btn btn-outline" data-open-dialog="returnDialog"><i class="bi bi-arrow-counterclockwise"></i><span th:text="${canApprove} ? 'Return for changes' : 'Withdraw to draft'"></span></button>
+        <div><div class="label" th:text="${needsCheck ? 'Waiting for the Operations Manager' : 'Waiting for the General Manager'}">Waiting for approval</div>
+          <div class="text"><span th:text="${'Submitted by ' + signoff.submittedBy + ' on ' + #temporals.format(signoff.submittedAt, 'MMM d, h:mm a') + '.'}"></span>
+            <span th:if="${signoff.checked}" th:text="${'Checked and approved by ' + signoff.checkerName + ' on ' + #temporals.format(signoff.checkedAt, 'MMM d, h:mm a') + '.'}"></span>
+            <span th:if="${needsCheck and !canCheck}" th:text="${'Waiting for ' + checkerNames + ' to check it.'}"></span>
+            <span th:if="${!needsCheck and !canApprove}" th:text="${'Waiting for ' + approverNames + '.'}"></span></div>
+          <div class="small text-danger mt-1" th:if="${(needsCheck ? canCheck : canApprove) and !hasSignature}">You have no saved signature yet. <a th:href="@{/profile#signature}" data-full-load>Add it on My profile</a>, then approve.</div></div>
+        <div class="doc-actions" th:with="canApprove=${canApprove and (!needsCheck or canCheck)}">
+          <button type="button" class="btn btn-outline" data-open-dialog="returnDialog"><i class="bi bi-arrow-counterclockwise"></i><span th:text="${canApprove or canCheck} ? 'Return (Revision)' : 'Withdraw to draft'"></span></button>
+          <form th:if="${needsCheck and canCheck and !canApprove}" th:action="@{/Quotations/{id}/check(id=${quotation.id})}" method="post"
+                data-confirm="Mark this quotation as checked and approved? Your saved signature will be printed on it, and it goes to the General Manager." data-confirm-title="Check quotation" data-confirm-ok="Checked and approved" data-confirm-tone="success">
+            <button class="btn btn-success" type="submit" th:disabled="${!hasSignature}"><i class="bi bi-check2-circle"></i>Checked &amp; approved</button>
+          </form>
           <form th:if="${canApprove}" th:action="@{/Quotations/{id}/approve(id=${quotation.id})}" method="post"
                 data-confirm="Approve this quotation? Your saved signature will be printed on it." data-confirm-title="Approve quotation" data-confirm-ok="Approve" data-confirm-tone="success">
             <button class="btn btn-outline" type="submit" th:disabled="${!hasSignature}" title="Approve; the preparer sends it to the client"><i class="bi bi-patch-check"></i>Approve</button>
           </form>
           <button th:if="${canApprove}" type="button" class="btn btn-success" th:disabled="${!hasSignature}" data-open-dialog="approveSendDialog"><i class="bi bi-send-check"></i>Approve &amp; send to client</button>
         </div>
-        <th:block th:if="${canApprove}">
+        <th:block th:if="${canApprove and (!needsCheck or canCheck)}">
           <div th:replace="~{fragments/quote-doc :: approveSendDialog(@{/Quotations/{id}/approve-send(id=${quotation.id})}, ${inq.email}, ${submitterEmail}, ${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'})}"></div>
         </th:block>
       </div>
@@ -84,8 +91,8 @@
             <span th:text="${signoff.firstViewedAt != null ? ' Opened ' + signoff.viewCount + ' time(s), last ' + #temporals.format(signoff.lastViewedAt, 'MMM d, h:mm a') + '.' : ' Not opened yet.'}"></span>
             <span class="text-danger" th:if="${signoff.expired}" th:text="${' The link expired on ' + #temporals.format(signoff.expiresAt, 'MMM d') + '.'}"></span>
           </div>
-          <div class="small text-muted mt-1">If the client answers by phone or on paper instead, record it here.</div></div>
-        <div class="doc-actions">
+          <div class="small text-muted mt-1" th:text="${canDecide ? 'If the client answers by phone or on paper instead, record it here.' : 'If the client answers by phone or on paper instead, ' + deciderNames + ' can record it here.'}"></div></div>
+        <div class="doc-actions" th:if="${canDecide}">
           <form th:action="@{/Quotations/{id}/decision(id=${quotation.id})}" method="post"
                 data-confirm="Record that the client rejected this quotation?" data-confirm-title="Client rejected" data-confirm-ok="Mark rejected" data-confirm-tone="danger">
             <input type="hidden" name="decision" value="REJECTED" />
@@ -114,7 +121,8 @@
         <div><div class="label">Accepted</div>
           <div class="text"><span th:if="${signoff.clientRespondedAt != null}" th:text="${'Accepted by ' + signoff.clientName + ' on ' + #temporals.format(signoff.clientRespondedAt, 'MMM d, h:mm a') + '. '}"></span>Create the job order to start project delivery.</div>
           <div class="small mt-1" th:if="${signoff.hasClientFile()}"><a th:href="@{/Quotations/{id}/signed-copy(id=${quotation.id})}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-check"></i> <span th:text="${'Signed copy: ' + signoff.clientFileName}"></span></a></div></div>
-        <form th:action="@{/Quotations/{id}/job-order(id=${quotation.id})}" method="post">
+        <div class="small text-muted" th:unless="${canCreateJo}" th:text="${'The job order is created by the QS or QA: ' + joCreators + '.'}"></div>
+        <form th:if="${canCreateJo}" th:action="@{/Quotations/{id}/job-order(id=${quotation.id})}" method="post">
           <button class="btn btn-primary" type="submit"><i class="bi bi-clipboard-plus"></i>Create job order</button>
         </form>
       </div>
@@ -127,8 +135,8 @@
       <!-- Return / withdraw -->
       <dialog class="app-dialog" id="returnDialog" aria-labelledby="returnTitle" th:if="${st == 'FOR_APPROVAL' or st == 'APPROVED'}">
         <form th:action="@{/Quotations/{id}/return(id=${quotation.id})}" method="post">
-          <header class="dialog-header"><div><h2 id="returnTitle" th:text="${canApprove} ? 'Return for changes' : 'Withdraw to draft'">Return for changes</h2>
-            <p>The quotation goes back to draft so the prices can be changed. It must be approved again before sending.</p></div>
+          <header class="dialog-header"><div><h2 id="returnTitle" th:text="${canApprove or canCheck} ? 'Return (Revision)' : 'Withdraw to draft'">Return (Revision)</h2>
+            <p>The quotation goes back to draft so items, quantities and prices can be changed. It must be approved again before sending.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="returnDialog"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body">
             <label class="form-label" for="returnNote">Note for the preparer</label>
@@ -351,6 +359,7 @@
           </section>
         </th:block>
       </article>
+      <section th:replace="~{fragments/files :: panel('QUOTATION', ${quotation.id})}"></section>
     </main>
   </div>
 </div>

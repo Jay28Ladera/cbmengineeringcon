@@ -215,11 +215,60 @@ public class HrPayrollController {
         PayrollPeriod p = periods.findById(id).orElse(null);
         if (p == null) return ResponseEntity.status(404).body(Map.of("ok", false, "message", "Period not found."));
         try {
+            // Overtime typed by someone who can't approve it goes to the approver first
+            int held = 0;
+            var a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            boolean approver = a != null && a.getPrincipal() instanceof com.asmsi.admin_system.entity.User u
+                    && flows.canOrAdmin(u, com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE);
+            if (!approver) { var h = attendance.holdTypedOt(p, body, currentUser()); body = h.save(); held = h.count(); }
             int n = payroll.saveTimesheet(p, body);
-            return ResponseEntity.ok(Map.of("ok", true, "changed", n));
+            return ResponseEntity.ok(held == 0 ? Map.of("ok", true, "changed", n) : Map.of("ok", true, "changed", n, "held", held, "message",
+                    "Saved. " + held + " overtime entr" + (held == 1 ? "y was" : "ies were") + " sent for approval and will show on the sheet once approved."));
         } catch (IllegalStateException ex) {
             return ResponseEntity.status(409).body(Map.of("ok", false, "message", ex.getMessage()));
         }
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.payroll.AttendanceService attendance;
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.payroll.StatutoryService statutory;
+
+    /** Contribution and tax tables (Pay rules). Administrators only, like the rest of Pay rules. */
+    @PostMapping("/PayrollSettings/tables")
+    public String saveTables(@RequestParam Map<String, String> f, @RequestParam(required = false) List<String> taxOver,
+                             @RequestParam(required = false) List<String> taxBase, @RequestParam(required = false) List<String> taxRate,
+                             RedirectAttributes redirect) {
+        if ("true".equals(f.get("reset"))) {
+            statutory.reset();
+            redirect.addFlashAttribute("success", "The contribution and tax tables are back to the starting figures.");
+            return "redirect:/HR/PayrollSettings#tables";
+        }
+        try {
+            StatutoryRates r = new StatutoryRates();
+            r.sssEe = dec(f.get("sssEe")); r.sssEr = dec(f.get("sssEr")); r.sssMin = dec(f.get("sssMin")); r.sssMax = dec(f.get("sssMax"));
+            r.ecLow = dec(f.get("ecLow")); r.ecHigh = dec(f.get("ecHigh")); r.ecThreshold = dec(f.get("ecThreshold"));
+            r.phRate = dec(f.get("phRate")); r.phFloor = dec(f.get("phFloor")); r.phCeiling = dec(f.get("phCeiling"));
+            r.piRate = dec(f.get("piRate")); r.piLowRate = dec(f.get("piLowRate")); r.piCap = dec(f.get("piCap")); r.piLow = dec(f.get("piLow"));
+            r.benefitsCeiling = dec(f.get("benefitsCeiling"));
+            List<BigDecimal[]> tax = new ArrayList<>();
+            for (int i = 0; taxOver != null && i < taxOver.size(); i++) {
+                if (blank(taxOver.get(i))) continue;
+                BigDecimal b = taxBase != null && i < taxBase.size() ? dec(taxBase.get(i)) : null, p = taxRate != null && i < taxRate.size() ? dec(taxRate.get(i)) : null;
+                tax.add(new BigDecimal[]{dec(taxOver.get(i)), b == null ? BigDecimal.ZERO : b, p == null ? BigDecimal.ZERO : p});
+            }
+            statutory.save(r, tax, currentUser());
+            redirect.addFlashAttribute("success", "Contribution and tax tables saved. Open pay sheets use them right away.");
+        } catch (IllegalArgumentException ex) { redirect.addFlashAttribute("error", ex.getMessage()); }
+        return "redirect:/HR/PayrollSettings#tables";
+    }
+
+    private static BigDecimal dec(String v) {
+        if (blank(v)) return null;
+        try { return new BigDecimal(v.replace(",", "").replace("₱", "").replace("%", "").trim()); }
+        catch (NumberFormatException e) { throw new IllegalArgumentException("\"" + v.trim() + "\" isn't a number."); }
     }
 
     private static String groupName(Employee e) { return blank(e.getPayGroup()) ? "No group" : e.getPayGroup().trim(); }
@@ -254,13 +303,15 @@ public class HrPayrollController {
         for (PayLine l : lines) data.put(String.valueOf(l.employeeId), l);
         List<Map<String, Object>> kinds = new ArrayList<>();
         for (PayItem k : PayItem.values()) kinds.add(Map.of("key", k.name(), "label", k.getLabel(), "earning", k.isEarning()));
+        List<PayItem> manualItems = new ArrayList<>();
+        for (PayItem k : PayItem.values()) if (!k.isAuto()) manualItems.add(k);
 
         model.addAttribute("period", p);
         model.addAttribute("blocks", blocks);
         model.addAttribute("grand", totals(lines));
         model.addAttribute("linesJson", json.writeValueAsString(data).replace("</", "<\\/"));
         model.addAttribute("kindsJson", json.writeValueAsString(kinds));
-        model.addAttribute("payItems", PayItem.values());
+        model.addAttribute("payItems", manualItems);
         model.addAttribute("openId", open);
         model.addAttribute("warnCount", lines.stream().filter(l -> !l.warnings.isEmpty()).count());
         model.addAttribute("settings", payroll.settings());
@@ -366,6 +417,8 @@ public class HrPayrollController {
     @GetMapping("/PayrollSettings")
     public String settings(Model model) {
         model.addAttribute("settings", payroll.settings());
+        model.addAttribute("rates", com.asmsi.admin_system.payroll.Statutory.rates());
+        model.addAttribute("ratesSaved", statutory.saved().orElse(null));
         model.addAttribute("activePage", "paysheets");
         return "hr-settings";
     }
@@ -383,7 +436,14 @@ public class HrPayrollController {
                                @RequestParam(required = false) Integer otBlockMinutes,
                                @RequestParam(defaultValue = "false") boolean otFromLogs,
                                @RequestParam(defaultValue = "false") boolean withholdTax,
-                               @RequestParam(defaultValue = "false") boolean autoContributions, RedirectAttributes redirect) {
+                               @RequestParam(defaultValue = "false") boolean autoContributions,
+                               @RequestParam(required = false) Integer workDaysPerYear5,
+                               @RequestParam(required = false) BigDecimal driverOtMultiplier,
+                               @RequestParam(defaultValue = "false") boolean payUnworkedRegularHoliday,
+                               @RequestParam(defaultValue = "false") boolean otApproval,
+                               @RequestParam(defaultValue = "false") boolean holidayNeedsAttendance,
+                               @RequestParam(defaultValue = "false") boolean ndFromLogs,
+                               @RequestParam(defaultValue = "0") Integer latesAllowedMonth, RedirectAttributes redirect) {
         PayrollSettings s = payroll.settings();
         s.setOtMultiplier(nonNeg(otMultiplier)); s.setSundayMultiplier(nonNeg(sundayMultiplier));
         s.setSundayOtMultiplier(nonNeg(sundayOtMultiplier));
@@ -402,6 +462,13 @@ public class HrPayrollController {
         s.setOtFromLogs(otFromLogs);
         s.setWithholdTax(withholdTax);
         s.setAutoContributions(autoContributions);
+        if (workDaysPerYear5 != null) s.setWorkDaysPerYear5(Math.max(200, Math.min(366, workDaysPerYear5)));
+        if (driverOtMultiplier != null) s.setDriverOtMultiplier(nonNeg(driverOtMultiplier));
+        s.setPayUnworkedRegularHoliday(payUnworkedRegularHoliday);
+        s.setOtApproval(otApproval);
+        s.setHolidayNeedsAttendance(holidayNeedsAttendance);
+        s.setNdFromLogs(ndFromLogs);
+        s.setLatesAllowedMonth(Math.max(0, Math.min(31, latesAllowedMonth)));
         settingsRepo.save(s);
         redirect.addFlashAttribute("success", "Pay rules saved. Open pay sheets use them right away; locked ones keep their figures.");
         return "redirect:/HR/PayrollSettings";

@@ -42,7 +42,7 @@ public class Employee {
     @Column(name = "pay_group", length = 80)
     private String payGroup;
 
-    /** Short code used on the pay sheet: R, PR, PB, PT, SC. */
+    /** Short code used on the pay sheet: R, PR, PB, PT, SC, OJT. */
     @Column(name = "status_code", length = 8)
     private String statusCode;
 
@@ -83,6 +83,18 @@ public class Employee {
     @Column(length = 300) private String address;
     /** REGULAR = withholding tax applies; MWE = minimum wage earner (exempt); NONE = no withholding. */
     @Column(name = "tax_status", length = 10) private String taxStatus;
+
+    /** Days worked a week: 6 (Mon–Sat, daily rate = monthly × 12 ÷ 313) or 5 (Mon–Fri, ÷ 261). */
+    @Column(name = "work_days_per_week") private Integer workDaysPerWeek = 6;
+
+    /** Drivers: no OT premium, and hours are counted around the clock (not within the office shift). */
+    @Column(name = "driver") private Boolean driver = Boolean.FALSE;
+
+    /** Monthly-paid staff: percent of the monthly rate paid on the 26–10 cut-off (the rest on 11–25). Null = half each. */
+    @Column(name = "first_cutoff_percent", precision = 5, scale = 2) private BigDecimal firstCutoffPercent;
+
+    /** Anything else HR wants on the record: other IDs, licence, emergency contact. */
+    @Column(name = "other_info", length = 600) private String otherInfo;
 
     @Column(nullable = false)
     private boolean active = true;
@@ -164,5 +176,21 @@ public class Employee {
     public void setAddress(String v) { address = v; }
     public String getTaxStatus() { return taxStatus == null || taxStatus.isBlank() ? "REGULAR" : taxStatus; }
     public void setTaxStatus(String v) { taxStatus = v; }
+    public int getWorkDaysPerWeek() { return workDaysPerWeek != null && workDaysPerWeek == 5 ? 5 : 6; }
+    public void setWorkDaysPerWeek(Integer v) { workDaysPerWeek = v != null && v == 5 ? 5 : 6; }
+    public boolean isFiveDayWeek() { return getWorkDaysPerWeek() == 5; }
+    public boolean isDriver() { return driver != null && driver; }
+    public void setDriver(Boolean v) { driver = v != null && v; }
+
+    public BigDecimal getFirstCutoffPercent() { return firstCutoffPercent; }
+    public void setFirstCutoffPercent(BigDecimal v) { firstCutoffPercent = v; }
+    /** Percent of the monthly rate paid on this cut-off. */
+    public BigDecimal cutoffPercent(boolean first) {
+        BigDecimal f = firstCutoffPercent == null ? BigDecimal.valueOf(50) : firstCutoffPercent;
+        return first ? f : BigDecimal.valueOf(100).subtract(f);
+    }
+    public String getOtherInfo() { return otherInfo; }
+    public void setOtherInfo(String v) { otherInfo = v; }
+
     public boolean isMinimumWage() { return "MWE".equals(getTaxStatus()); }
 }

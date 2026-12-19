@@ -14,6 +14,7 @@
       </div>
       <div class="alert mb-3" th:classappend="${value.compareTo(ledgerValue) == 0} ? 'alert-success' : 'alert-warning'"
            th:text="${value.compareTo(ledgerValue) == 0 ? 'Stock value matches account 1200 Inventory in the ledger: ₱' + #numbers.formatDecimal(value, 1, 'COMMA', 2, 'POINT') + '.' : 'Stock value ₱' + #numbers.formatDecimal(value, 1, 'COMMA', 2, 'POINT') + ' differs from the ledger (₱' + #numbers.formatDecimal(ledgerValue, 1, 'COMMA', 2, 'POINT') + '). Use Accounting › Opening Balances to bring them in line.'}"></div>
+      <p class="small text-muted" th:if="${storeValue.signum() != 0}" th:text="${'Warehouse only. Stock in the stores is worth ₱' + #numbers.formatDecimal(storeValue, 1, 'COMMA', 2, 'POINT') + ' more; see Store POS › Store Stock.'}"></p>
       <section class="panel">
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Code</th><th>Material</th><th>Category</th><th class="num">On hand</th><th>Unit</th><th class="money">Avg cost</th><th class="money">Value</th><th>Stock</th></tr></thead>

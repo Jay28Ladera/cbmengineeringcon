@@ -52,7 +52,7 @@
               <h2 class="panel-title ms-2"><span th:text="${#temporals.format(date, 'EEEE, MMM d, yyyy')}"></span>
                 <span class="status status-new" th:if="${isToday}">Today</span>
                 <span class="status status-rejected" th:if="${isSunday}">Sunday</span>
-                <span class="status status-sent" th:if="${holiday}" th:text="${holiday.name}"></span>
+                <span class="status status-sent" th:if="${holiday}" th:text="${holiday.name + (holiday.regular ? ' · regular holiday' : ' · special holiday')}"></span>
               </h2>
             </div>
             <div class="table-toolbar">
@@ -64,10 +64,10 @@
           </div>
           <div class="table-wrap">
             <table class="data-table tl-table">
-              <thead><tr><th>Employee</th><th>In</th><th>Out</th><th>Punches</th><th class="num">REG</th><th class="num">OT</th><th class="num">Late</th><th>Status</th><th class="actions"></th></tr></thead>
+              <thead><tr><th>Employee</th><th>In</th><th>Out</th><th>Punches</th><th class="num">REG</th><th class="num">OT</th><th class="num" title="Night differential hours, 10 PM to 6 AM">ND</th><th class="num">Late</th><th>Status</th><th class="actions"></th></tr></thead>
               <tbody>
                 <th:block th:each="r : ${daily}" th:with="d=${r.day()},e=${r.employee()}">
-                  <tr class="tl-group" th:if="${r.group()}"><td colspan="9" th:text="${r.groupName()}"></td></tr>
+                  <tr class="tl-group" th:if="${r.group()}"><td colspan="10" th:text="${r.groupName()}"></td></tr>
                   <tr th:classappend="${d.status() == 'NONE'} ? ' tl-none'">
                     <td>
                       <div class="cell-main" th:text="${e.fullName}"></div>
@@ -78,10 +78,11 @@
                       </div>
                     </td>
                     <td class="tl-time" th:text="${d.in() != null ? #temporals.format(d.in(), 'h:mm a') : '—'}"></td>
-                    <td class="tl-time" th:text="${d.out() != null ? #temporals.format(d.out(), 'h:mm a') : '—'}"></td>
+                    <td class="tl-time" th:text="${d.out() != null ? #temporals.format(d.out(), 'h:mm a') + (d.nextDay() ? ' +1' : '') : '—'}" th:title="${d.nextDay() ? 'Timed out the next day' : null}"></td>
                     <td><span class="punch-chip" th:each="p : ${d.punches()}" th:text="${#temporals.format(p, 'h:mm')}"></span></td>
                     <td class="num" th:text="${d.regText()}"></td>
                     <td class="num" th:text="${d.otText()}"></td>
+                    <td class="num" th:text="${d.ndText()}"></td>
                     <td class="num" th:classappend="${d.late() > 0} ? ' text-danger fw-semibold'" th:text="${d.late() > 0 ? d.late() + 'm' : ''}"></td>
                     <td>
                       <span th:switch="${d.status()}">
@@ -249,7 +250,7 @@
       <dialog class="app-dialog app-dialog-sm" id="applyDialog" aria-labelledby="applyTitle">
         <form th:action="@{/HR/TimeLogs/apply}" method="post">
           <header class="dialog-header">
-            <div><h2 id="applyTitle">Send to time sheet</h2><p>Writes REG, OT and late minutes per day from the punches.</p></div>
+            <div><h2 id="applyTitle">Send to time sheet</h2><p>Writes REG, OT and late minutes per day from the punches, and the night differential hours of the period. Work on a holiday gets its holiday pay on the pay sheet.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="applyDialog"><i class="bi bi-x-lg"></i></button>
           </header>
           <div class="dialog-body">

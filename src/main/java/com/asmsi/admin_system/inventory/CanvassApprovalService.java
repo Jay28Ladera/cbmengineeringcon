@@ -33,10 +33,10 @@ public class CanvassApprovalService {
     public static final List<String> STEPS = List.of(APPROVE, NOTE, PROCESS);
 
     public static String label(String step) {
-        return switch (step) { case APPROVE -> "Approved by"; case NOTE -> "Noted by"; case PROCESS -> "Processed by"; default -> step; };
+        return switch (step) { case APPROVE -> "Approved by"; case NOTE -> "Noted & approved by"; case PROCESS -> "Processed by"; default -> step; };
     }
     public static String roleHint(String step) {
-        return switch (step) { case APPROVE -> "Office Engineer/QS"; case NOTE -> "Project Manager / Operations Manager"; case PROCESS -> "Finance"; default -> ""; };
+        return switch (step) { case APPROVE -> "QS / QA / Project Engineer"; case NOTE -> "Project / Operations Manager or GM"; case PROCESS -> "Finance / Purchasing"; default -> ""; };
     }
 
     private final CanvassRepository canvasses;
@@ -168,7 +168,7 @@ public class CanvassApprovalService {
         String link = email.link("/Approvals");
         for (User u : signersOf(step)) {
             if (u.getId().equals(by.getId()) || u.getEmail() == null) continue;
-            String subject = label(step).replace(" by", "") + ": canvass " + c.number + " · " + c.title;
+            String subject = (APPROVE.equals(step) ? "For approval" : NOTE.equals(step) ? "For noting and approval" : "To process") + ": canvass " + c.number + " · " + c.title;
             String html = "<div style='font-family:Segoe UI,Arial,sans-serif;color:#0b1524;line-height:1.55;max-width:600px'>"
                     + "<div style='padding:14px 0;border-bottom:3px solid #c8102e;margin-bottom:18px;font-weight:700;letter-spacing:.04em'>CBM ENGINEERING &amp; CONSTRUCTION</div>"
                     + "<p>Hi " + esc(u.getName() == null ? "" : u.getName().trim().split("\\s+")[0]) + ",</p><p>" + esc(what) + "</p>"

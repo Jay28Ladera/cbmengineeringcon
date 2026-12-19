@@ -195,7 +195,7 @@ public class InventoryController {
     public String saveReceipt(@RequestParam(required = false) String poId, @RequestParam(required = false) String supplierId,
                               @RequestParam(required = false) String receivedOn, @RequestParam(required = false) String drNumber,
                               @RequestParam(required = false) String invoiceNumber, @RequestParam(required = false) String receivedBy,
-                              @RequestParam(required = false) String notes, @RequestParam(defaultValue = "false") boolean issueToJob,
+                              @RequestParam(required = false) String notes, @RequestParam(required = false) String deliveredTo,
                               @RequestParam(name = "line_poline", required = false) List<String> poLine,
                               @RequestParam(name = "line_material", required = false) List<String> mat,
                               @RequestParam(name = "line_qty", required = false) List<String> qty,
@@ -204,6 +204,12 @@ public class InventoryController {
         r.poId = Forms.id(poId); r.supplierId = Forms.id(supplierId);
         r.receivedOn = Optional.ofNullable(date(receivedOn)).orElse(LocalDate.now());
         r.drNumber = cut(drNumber, 60); r.invoiceNumber = cut(invoiceNumber, 60); r.receivedBy = cut(receivedBy, 120); r.notes = cut(notes, 600);
+        r.deliveredTo = "SITE".equals(deliveredTo) ? "SITE" : "WAREHOUSE";
+        boolean issueToJob = "SITE".equals(r.deliveredTo);
+        if (blank(r.receivedBy)) {
+            ra.addFlashAttribute("error", "Enter the warehouseman who received and recorded the delivery.");
+            return "redirect:/Inventory/StockReceiving/new" + (r.poId == null ? "" : "?po=" + r.poId);
+        }
         List<InventoryService.ReceiptLineInput> in = new ArrayList<>();
         for (int i = 0; i < size(mat, qty); i++)
             in.add(new InventoryService.ReceiptLineInput(Forms.id(at(poLine, i)), Forms.id(at(mat, i)), num(at(qty, i)), num(at(cost, i))));

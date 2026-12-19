@@ -51,7 +51,11 @@ public class PurchasingController {
 
     // ================================================================ Suppliers
 
-    public record SupplierRow(Supplier supplier, long orders, BigDecimal ordered) {}
+    /** withheld = estimated expanded withholding tax (BIR 2307) on everything ordered. */
+    public record SupplierRow(Supplier supplier, long orders, BigDecimal ordered) {
+        public BigDecimal base() { return supplier.isVat() && !supplier.isVatEx() ? ordered.divide(new BigDecimal("1.12"), 2, RoundingMode.HALF_UP) : ordered; }
+        public BigDecimal withheld() { return base().multiply(supplier.ewt()).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP); }
+    }
 
     @GetMapping("/Suppliers")
     @Transactional(readOnly = true)
@@ -85,7 +89,10 @@ public class PurchasingController {
         s.name = cut(name, 160); s.contactPerson = cut(contactPerson, 120); s.phone = cut(phone, 60); s.email = cut(email, 160);
         s.address = cut(address, 300); s.tin = cut(tin, 40); s.paymentTerms = cut(paymentTerms, 120); s.supplies = cut(supplies, 300);
         s.notes = cut(notes, 1000); s.active = id == null || active;
-        s.vatRegistered = "NO".equals(vatRegistered) ? Boolean.FALSE : "YES".equals(vatRegistered) ? Boolean.TRUE : s.vatRegistered;
+        if (vatRegistered != null) {
+            s.vatRegistered = !"NO".equals(vatRegistered);
+            s.vatExclusive = "EX".equals(vatRegistered) ? Boolean.TRUE : null;
+        }
         BigDecimal ew = num(ewtRate);
         if (ew != null && ew.signum() >= 0 && ew.compareTo(BigDecimal.valueOf(32)) <= 0) s.ewtRate = ew;
         s.payeeType = "INDIVIDUAL".equals(payeeType) ? "INDIVIDUAL" : "CORPORATION";
@@ -428,7 +435,16 @@ public class PurchasingController {
         model.addAttribute("subtotal", sub);
         model.addAttribute("tax", tax);
         model.addAttribute("total", sub.add(tax));
-        model.addAttribute("supplier", po.supplierId == null ? null : suppliers.findById(po.supplierId).orElse(null));
+        Supplier sup = po.supplierId == null ? null : suppliers.findById(po.supplierId).orElse(null);
+        // Expanded withholding tax (BIR 2307): on the amount before VAT
+        BigDecimal ewtRate = sup == null ? BigDecimal.ZERO : sup.ewt();
+        BigDecimal ewtBase = po.pricesIncludeVat(sup) ? sub.divide(new BigDecimal("1.12"), 2, RoundingMode.HALF_UP) : sub;
+        BigDecimal ewt = ewtBase.multiply(ewtRate).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
+        model.addAttribute("ewtRate", ewtRate);
+        model.addAttribute("ewtBase", ewtBase);
+        model.addAttribute("ewt", ewt);
+        model.addAttribute("netPay", sub.add(tax).subtract(ewt));
+        model.addAttribute("supplier", sup);
         model.addAttribute("job", po.jobOrderId == null ? null : lookups.jobMap().get(po.jobOrderId));
         model.addAttribute("canvass", po.canvassId == null ? null : canvasses.findById(po.canvassId).orElse(null));
         model.addAttribute("activePage", "procurements");
@@ -452,6 +468,7 @@ public class PurchasingController {
                          @RequestParam(required = false) String notes, @RequestParam(defaultValue = "save") String action,
                          @RequestParam(required = false) String paymentMode, @RequestParam(required = false) String termDays,
                          @RequestParam(required = false) String vatInclusive, @RequestParam(defaultValue = "false") boolean pdc,
+                         @RequestParam(required = false) String requestType,
                          @RequestParam(name = "line_material", required = false) List<String> mat,
                          @RequestParam(name = "line_desc", required = false) List<String> desc,
                          @RequestParam(name = "line_qty", required = false) List<String> qty,
@@ -470,6 +487,7 @@ public class PurchasingController {
         BigDecimal td = num(termDays); po.termDays = td == null ? null : td.intValue();
         po.vatInclusive = "true".equals(vatInclusive) ? Boolean.TRUE : "false".equals(vatInclusive) ? Boolean.FALSE : null;
         po.pdc = pdc ? Boolean.TRUE : null;
+        po.requestType = "BUDGET".equals(requestType) || "CHEQUE".equals(requestType) ? requestType : "PO";
         try {
             purchasing.savePo(po, lines(mat, desc, qty, unit, price), user());
             if ("order".equals(action)) { purchasing.placeOrder(po, user()); ra.addFlashAttribute("success", "PO " + po.number + " placed. Print it and send it to the supplier."); }

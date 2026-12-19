@@ -45,7 +45,10 @@
     $('empNoMatch').hidden = shown > 0;
   }
 
+  function setv(id, v) { var x = $(id); if (x) x.value = v; }
+
   function setRateType(type) {
+    if (!$('empRateMonthly')) return;
     var monthly = type === 'MONTHLY';
     $('empRateMonthly').checked = monthly; $('empRateDaily').checked = !monthly;
     $('monthlyWrap').hidden = !monthly;
@@ -58,7 +61,7 @@
   }
 
   function rateChanged() {
-    var f = $('employeeForm'); if (!f) return;
+    var f = $('employeeForm'); if (!f || !$('empDaily')) return;
     var orig = f._orig || {};
     var changed = !!$('empId').value && (
       num($('empDaily').value) !== num(orig.dailyRate) ||
@@ -85,13 +88,15 @@
     $('empStatusCode').value = d ? d.statusCode || '' : '';
     $('empEmployment').value = d ? d.employmentStatus || '' : '';
     setRateType(d ? d.rateType : 'DAILY');
-    $('empDaily').value = d ? d.dailyRate || '' : '';
-    $('empMonthly').value = d ? d.monthlyRate || '' : '';
-    $('empDaily').placeholder = d && !d.dailyRate && d.computedDaily && d.computedDaily !== '0' ? 'auto: ' + d.computedDaily : '';
-    $('empSss').value = d ? d.sss || '' : '';
-    $('empPh').value = d ? d.philhealth || '' : '';
-    $('empPi').value = d ? d.pagibig || '' : '';
-    $('empCutoff').value = d ? d.contributionCutoff || 'SECOND' : 'SECOND';
+    setv('empWorkDays', d && d.workDays === 5 ? '5' : '6');
+    if ($('empDriver')) $('empDriver').checked = !!(d && d.driver);
+    setv('empDaily', d ? d.dailyRate || '' : '');
+    setv('empMonthly', d ? d.monthlyRate || '' : '');
+    if ($('empDaily')) $('empDaily').placeholder = d && !d.dailyRate && d.computedDaily && d.computedDaily !== '0' ? 'auto: ' + d.computedDaily : '';
+    setv('empSss', d ? d.sss || '' : '');
+    setv('empPh', d ? d.philhealth || '' : '');
+    setv('empPi', d ? d.pagibig || '' : '');
+    setv('empCutoff', d ? d.contributionCutoff || 'SECOND' : 'SECOND');
     if ($('empTin')) {
       $('empTin').value = d ? d.tin || '' : '';
       $('empSssNo').value = d ? d.sssNo || '' : '';
@@ -99,19 +104,24 @@
       $('empPiNo').value = d ? d.pagibigNo || '' : '';
       $('empBirth').value = d ? d.birthDate || '' : '';
       $('empAddr').value = d ? d.address || '' : '';
-      $('empTax').value = d ? d.taxStatus || 'REGULAR' : 'REGULAR';
-      $('empTableHint').textContent = d && d.tableBasis
-        ? 'By the 2025 tables, on ₱' + d.tableBasis + ' a month: SSS ₱' + d.tableSss + ', PhilHealth ₱' + d.tablePh + ', Pag-IBIG ₱' + d.tablePi + ' a month.' : '';
+      setv('empTax', d ? d.taxStatus || 'REGULAR' : 'REGULAR');
+      if ($('empTableHint')) $('empTableHint').textContent = d && d.tableBasis
+        ? 'By the tables in Pay rules, on ₱' + d.tableBasis + ' a month: SSS ₱' + d.tableSss + ', PhilHealth ₱' + d.tablePh + ', Pag-IBIG ₱' + d.tablePi + ' a month.' : '';
     }
     $('empRemarks').value = d ? d.remarks || '' : '';
+    setv('empOther', d ? d.otherInfo || '' : '');
+    setv('empSplit', d ? d.firstCutoffPercent || '' : '');
+    if ($('empFiles')) { $('empFiles').hidden = !d; if (d) $('empFiles').href = $('empFiles').getAttribute('data-base') + d.id; }
     $('empActive').checked = d ? !!d.active : true;
-    $('rateChangeWrap').hidden = true; $('rateNoteWrap').hidden = true;
+    if ($('rateChangeWrap')) { $('rateChangeWrap').hidden = true; $('rateNoteWrap').hidden = true; }
 
     var del = $('empDeleteBtn');
     del.hidden = !d || linked;
     if (d) $('employeeDeleteForm').action = $('employeeDeleteForm').action.replace(/\/\d+\/delete$/, '/' + d.id + '/delete');
 
-    var hist = $('rateHistory'); hist.textContent = '';
+    var hist = $('rateHistory');
+    if (!hist) { open('employeeDialog'); return; }
+    hist.textContent = '';
     var items = d && d.history ? d.history : [];
     $('rateHistoryWrap').hidden = items.length === 0;
     items.forEach(function (h) {
@@ -292,6 +302,7 @@
         TS.panel.querySelectorAll('input.dirty').forEach(function (i) { i.classList.remove('dirty'); });
         var n = TS.dirty.size; TS.dirty = new Set(); tsUpdateSave();
         document.dispatchEvent(new CustomEvent('app:data-changed'));
+        if (res.held) { tsFlash(res.message, true); setTimeout(function () { window.location.reload(); }, 4000); return; }
         tsFlash('Saved ' + n + ' row' + (n > 1 ? 's' : '') + '.', false);
       })
       .catch(function () { tsFlash('Could not reach the server. Your changes are still here; try again.', true); tsUpdateSave(); });

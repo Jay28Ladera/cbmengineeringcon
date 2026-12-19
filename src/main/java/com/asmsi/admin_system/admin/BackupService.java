@@ -56,6 +56,8 @@ public class BackupService {
     public int write(OutputStream out, boolean withAudit, String who) throws Exception {
         List<String> tables = new ArrayList<>(tables().stream().map(TableInfo::name).toList());
         if (!withAudit) tables.remove("sys_audit");
+        tables.remove("sys_user_login_step"); // authenticator keys stay out of the file
+        tables.remove("pos_pin"); // supervisors set a new PIN after a restore
         List<String> order = loadOrder(tables);
         try (Connection c = dataSource.getConnection()) {
             boolean auto = c.getAutoCommit();
@@ -133,6 +135,7 @@ public class BackupService {
                 + tables + " tables, one CSV each in data/ (open any of them in Excel to look).\n\n"
                 + "To restore into an empty database, see the steps at the top of restore.sql.\n"
                 + "Keep this file safe: it holds all of the company's records, including employee pay and IDs.\n"
-                + "Passwords are stored only as one-way hashes; no API keys or secrets are in the backup.\n";
+                + "Passwords are stored only as one-way hashes; no API keys or secrets are in the backup.\n"
+                + "The optional second sign-in step is off after a restore; each person turns it on again under My profile.\n";
     }
 }

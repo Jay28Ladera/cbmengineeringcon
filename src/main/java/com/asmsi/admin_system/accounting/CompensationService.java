@@ -40,7 +40,7 @@ public class CompensationService {
         public boolean isMwe() { return "MWE".equals(taxStatus); }
         // ---- yearly (2316) figures
         /** 13th month and other benefits that are exempt (up to ₱90,000). */
-        public BigDecimal getExemptBenefits() { return benefits.min(Statutory.BENEFITS_CEILING); }
+        public BigDecimal getExemptBenefits() { return benefits.min(Statutory.benefitsCeiling()); }
         public BigDecimal getTaxableBenefits() { return benefits.subtract(getExemptBenefits()).max(Z); }
         /** Pay of a minimum wage earner, all exempt. */
         public BigDecimal getMwePay() { return isMwe() ? getCompensation().subtract(benefits).subtract(getGovEe()).max(Z) : Z; }

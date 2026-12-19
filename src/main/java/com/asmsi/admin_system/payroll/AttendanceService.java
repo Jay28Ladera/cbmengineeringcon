@@ -33,7 +33,13 @@ public class AttendanceService {
 
     /** A day's attendance for one employee, worked out from the punches. */
     public record Day(LocalDate date, List<LocalDateTime> punches, LocalTime in, LocalTime out,
-                      BigDecimal reg, BigDecimal ot, int late, String status) {
+                      BigDecimal reg, BigDecimal ot, int late, String status, BigDecimal ndReg, BigDecimal ndOt) {
+        Day(LocalDate date, List<LocalDateTime> punches, LocalTime in, LocalTime out, BigDecimal reg, BigDecimal ot, int late, String status) {
+            this(date, punches, in, out, reg, ot, late, status, BigDecimal.ZERO, BigDecimal.ZERO);
+        }
+        /** Timed out after midnight. */
+        public boolean nextDay() { return !punches.isEmpty() && punches.get(punches.size() - 1).toLocalDate().isAfter(date); }
+        public String ndText() { BigDecimal n = ndReg.add(ndOt); return n.signum() == 0 ? "" : n.stripTrailingZeros().toPlainString(); }
         public boolean usable() { return "PRESENT".equals(status) || "LATE".equals(status); }
         public String regText() { return reg == null || reg.signum() == 0 ? "" : reg.stripTrailingZeros().toPlainString(); }
         public String otText() { return ot == null || ot.signum() == 0 ? "" : ot.stripTrailingZeros().toPlainString(); }
@@ -282,8 +288,54 @@ public class AttendanceService {
         return e == null ? null : e.getId();
     }
 
-    /** Punch times per employee per day in [from, to]. */
+    /**
+     * Punch times per employee per working day in [from, to]. A time-out after midnight belongs to the day
+     * the work started (see {@link #pairOvernight}).
+     */
     public Map<Long, Map<LocalDate, List<LocalDateTime>>> punchesBy(LocalDate from, LocalDate to) {
+        Map<Long, Map<LocalDate, List<LocalDateTime>>> raw = punchesByDate(from.minusDays(8), to.plusDays(1));
+        Set<Long> drivers = new HashSet<>();
+        for (Employee e : employees.findAll()) if (e.isDriver()) drivers.add(e.getId());
+        Map<Long, Map<LocalDate, List<LocalDateTime>>> out = new HashMap<>();
+        for (var en : raw.entrySet()) {
+            Map<LocalDate, List<LocalDateTime>> days = pairOvernight(en.getValue(), drivers.contains(en.getKey()));
+            days.keySet().removeIf(d -> d.isBefore(from) || d.isAfter(to) || days.get(d).isEmpty());
+            if (!days.isEmpty()) out.put(en.getKey(), days);
+        }
+        return out;
+    }
+
+    /**
+     * Moves the first punch of a day to the day before when it closes work that ran past midnight: the day
+     * before has a time-in without a time-out (an odd number of punches), and
+     * <ul>
+     *   <li>the punch is before 6 AM, within 20 hours, and the rest of its own day is complete without it; or</li>
+     *   <li>for drivers (around the clock): the punch is before noon and within 12 hours, or within 16 hours
+     *       when the rest of its own day is complete without it.</li>
+     * </ul>
+     */
+    static Map<LocalDate, List<LocalDateTime>> pairOvernight(Map<LocalDate, List<LocalDateTime>> byDate, boolean driver) {
+        TreeMap<LocalDate, List<LocalDateTime>> days = new TreeMap<>();
+        for (var en : byDate.entrySet()) {
+            List<LocalDateTime> p = new ArrayList<>(); // punches less than a minute apart count once
+            for (LocalDateTime t : en.getValue().stream().sorted().toList()) if (p.isEmpty() || Duration.between(p.get(p.size() - 1), t).toSeconds() >= 60) p.add(t);
+            days.put(en.getKey(), p);
+        }
+        for (LocalDate d : new ArrayList<>(days.keySet())) {
+            List<LocalDateTime> today = days.get(d), next = days.get(d.plusDays(1));
+            if (today.size() % 2 == 0 || next == null || next.isEmpty()) continue;
+            LocalDateTime first = next.get(0);
+            long gap = Duration.between(today.get(today.size() - 1), first).toMinutes();
+            boolean restComplete = next.size() % 2 == 1;
+            boolean take = first.getHour() < 6 && gap <= 20 * 60 && restComplete;
+            if (driver && first.getHour() < 12) take = take || gap <= 12 * 60 || (gap <= 16 * 60 && restComplete);
+            if (take) today.add(next.remove(0));
+        }
+        return days;
+    }
+
+    /** Punch times per employee per calendar date. */
+    private Map<Long, Map<LocalDate, List<LocalDateTime>>> punchesByDate(LocalDate from, LocalDate to) {
         Map<String, Employee> pins = byPin();
         Map<Long, Map<LocalDate, List<LocalDateTime>>> out = new HashMap<>();
         for (AttendanceLog a : logs.findByPunchTimeBetweenOrderByPunchTimeAsc(from.atStartOfDay(), to.plusDays(1).atStartOfDay().minusNanos(1))) {
@@ -306,6 +358,17 @@ public class AttendanceService {
      * </ul>
      */
     public static Day compute(LocalDate date, List<LocalDateTime> raw, PayrollSettings s) {
+        return compute(date, raw, s, false);
+    }
+
+    /**
+     * Same, for one employee. Drivers work around the clock: their hours are first punch to last punch
+     * less the lunch break (when the day spans it), not limited to the shift; up to the hours per day is
+     * REG, the rest is OT in whole blocks; no lates.
+     * Night differential hours (10 PM – 6 AM, in half-hours) are kept apart for REG and for OT, because the
+     * OT part is only paid once the OT is approved.
+     */
+    public static Day compute(LocalDate date, List<LocalDateTime> raw, PayrollSettings s, boolean driver) {
         List<LocalDateTime> p = new ArrayList<>();
         List<LocalDateTime> sorted = raw == null ? List.of() : raw.stream().sorted().toList();
         for (LocalDateTime t : sorted) if (p.isEmpty() || Duration.between(p.get(p.size() - 1), t).toSeconds() >= 60) p.add(t);
@@ -314,8 +377,20 @@ public class AttendanceService {
         if (p.size() == 1) return new Day(date, p, in, null, BigDecimal.ZERO, BigDecimal.ZERO, 0, "INCOMPLETE");
         LocalTime out = p.get(p.size() - 1).toLocalTime();
 
+        if (driver) {
+            int i0 = since(date, p.get(0)), o0 = since(date, p.get(p.size() - 1)), b1 = min(s.getBreakStart()), b2 = Math.max(min(s.getBreakEnd()), b1);
+            int workedMin = Math.max(0, (o0 - i0) - overlap(i0, o0, b1, b2) - overlap(i0, o0, b1 + 1440, b2 + 1440));
+            int hpd = (s.getHoursPerDay() == null ? 8 : s.getHoursPerDay()) * 60;
+            int regM = (Math.min(hpd, workedMin) / 30) * 30;
+            int otM = s.isOtFromLogs() ? Math.max(0, workedMin - hpd) : 0;
+            otM = (otM / s.getOtBlockMinutes()) * s.getOtBlockMinutes();
+            BigDecimal r = BigDecimal.valueOf(regM).divide(BigDecimal.valueOf(60), 2, RoundingMode.DOWN).stripTrailingZeros();
+            BigDecimal o = BigDecimal.valueOf(otM).divide(BigDecimal.valueOf(60), 2, RoundingMode.DOWN).stripTrailingZeros();
+            int regEnd = advance(i0, regM, b1, b2), otEnd = advance(regEnd, otM, b1, b2);
+            return new Day(date, p, in, out, r, o, 0, r.signum() == 0 && o.signum() == 0 ? "CHECK" : "PRESENT", night(i0, regEnd), night(regEnd, otEnd));
+        }
         int ss = min(s.getShiftStart()), se = min(s.getShiftEnd()), bs = min(s.getBreakStart()), be = min(s.getBreakEnd());
-        int i = min(in), o = min(out);
+        int i = since(date, p.get(0)), o = since(date, p.get(p.size() - 1));
         if (be < bs) be = bs;
         int worked = overlap(i, o, ss, se) - overlap(i, o, bs, be);
         int late = (i > ss && i < bs) ? i - ss : 0;
@@ -329,7 +404,162 @@ public class AttendanceService {
         otMin = (otMin / block) * block;
         BigDecimal ot = BigDecimal.valueOf(otMin).divide(BigDecimal.valueOf(60), 2, RoundingMode.DOWN).stripTrailingZeros();
         String status = reg.signum() == 0 && ot.signum() == 0 ? "CHECK" : (late > 0 ? "LATE" : "PRESENT");
-        return new Day(date, p, in, out, reg, ot, late, status);
+        int otFrom = Math.max(se, i);
+        return new Day(date, p, in, out, reg, ot, late, status, night(Math.max(i, ss), Math.min(o, se)), night(otFrom, otFrom + otMin));
+    }
+
+    /** Minutes since the start of the work day (over 1440 after midnight). */
+    private static int since(LocalDate date, LocalDateTime t) { return (int) Duration.between(date.atStartOfDay(), t).toMinutes(); }
+
+    /** The time reached after working {@code minutes} from {@code start}, the lunch break left out. */
+    private static int advance(int start, int minutes, int b1, int b2) {
+        int t = start, left = minutes;
+        for (int[] b : new int[][]{{b1, b2}, {b1 + 1440, b2 + 1440}}) {
+            if (t >= b[1] || b[1] <= b[0]) continue;
+            if (t >= b[0]) t = b[1];
+            else if (left > b[0] - t) { left -= b[0] - t; t = b[1]; }
+            else return t + left;
+        }
+        return t + left;
+    }
+
+    /** Hours between 10 PM and 6 AM inside [a, b], in half-hours. */
+    private static BigDecimal night(int a, int b) {
+        if (b <= a) return BigDecimal.ZERO;
+        int m = overlap(a, b, 0, 360) + overlap(a, b, 1320, 1800) + overlap(a, b, 2760, 3240);
+        return BigDecimal.valueOf((m / 30) * 30L).divide(BigDecimal.valueOf(60), 2, RoundingMode.DOWN).stripTrailingZeros();
+    }
+
+    private static String hm(LocalTime t) { return t == null ? null : t.toString().substring(0, 5); }
+
+    // ================================================================ OT approval
+
+    /**
+     * Files overtime from the employee's form (encoded by HR) or online. It waits for the approver; nothing
+     * is paid before that.
+     */
+    @Transactional
+    public OtRequest fileOt(Long employeeId, LocalDate date, BigDecimal hours, LocalTime in, LocalTime out, String reason,
+                            boolean special, String source, String by) {
+        Employee e = employeeId == null ? null : employees.findById(employeeId).orElse(null);
+        if (e == null) throw new IllegalArgumentException("Choose the employee.");
+        if (date == null) throw new IllegalArgumentException("Enter the date of the overtime.");
+        if (hours == null || hours.signum() <= 0 || hours.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Enter the overtime hours (more than 0, up to 24).");
+        if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Enter the reason or the project for the overtime.");
+        PayrollPeriod p = periods.findAllByOrderByStartDateDesc().stream().filter(x -> !date.isBefore(x.getStartDate()) && !date.isAfter(x.getEndDate())).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("There's no payroll period for " + date + " yet. HR adds it under Payroll Periods."));
+        if (p.isLocked()) throw new IllegalArgumentException("The payroll for " + p.getLabel() + " is already locked.");
+        OtRequest r = otRequests.findByPeriodIdAndEmployeeIdAndWorkDate(p.getId(), employeeId, date).orElseGet(OtRequest::new);
+        if ("APPROVED".equals(r.getStatus())) throw new IllegalArgumentException(e.getFullName() + " already has approved overtime on " + date + ".");
+        r.setPeriodId(p.getId()); r.setEmployeeId(employeeId); r.setWorkDate(date);
+        r.setHours(hours.setScale(2, RoundingMode.HALF_UP));
+        if (in != null) r.setTimeIn(hm(in));
+        if (out != null) r.setTimeOut(hm(out));
+        String why = reason.trim();
+        r.setReason(why.length() > 400 ? why.substring(0, 400) : why);
+        r.setSpecial(special); r.setSource(source); r.setFiledBy(by); r.setFiledAt(LocalDateTime.now());
+        r.setStatus("PENDING"); r.setDecidedBy(null); r.setDecidedAt(null);
+        return otRequests.save(r);
+    }
+
+    /** Result of {@link #holdTypedOt}: what may be saved now, and how many OT entries were sent for approval instead. */
+    public record Held(PayrollService.TimesheetSave save, int count) {}
+
+    /**
+     * OT typed on the time sheet by someone who can't approve overtime waits for approval like the rest:
+     * the sheet keeps the OT it had, and the typed hours become a request.
+     */
+    @Transactional
+    public Held holdTypedOt(PayrollPeriod p, PayrollService.TimesheetSave data, String by) {
+        if (p.isLocked() || data.cells() == null || !payroll.settings().isOtApproval()) return new Held(data, 0);
+        Map<String, TimeEntry> existing = new HashMap<>();
+        for (TimeEntry t : entries.findByPeriodId(p.getId())) existing.put(t.getEmployeeId() + "|" + t.getWorkDate(), t);
+        Map<String, OtRequest> otBy = new HashMap<>();
+        for (OtRequest r : otRequests.findByPeriodIdOrderByWorkDateAscEmployeeIdAsc(p.getId())) otBy.put(r.getEmployeeId() + "|" + r.getWorkDate(), r);
+        Set<Long> known = new HashSet<>();
+        for (Employee e : employees.findAll()) known.add(e.getId());
+        List<PayrollService.CellInput> cells = new ArrayList<>();
+        int n = 0;
+        for (PayrollService.CellInput c : data.cells()) {
+            String key = c.e() + "|" + c.d();
+            TimeEntry t = existing.get(key);
+            BigDecimal had = t == null || t.getOtHours() == null ? BigDecimal.ZERO : t.getOtHours();
+            OtRequest r = otBy.get(key);
+            BigDecimal approved = r != null && "APPROVED".equals(r.getStatus()) && r.getHours() != null ? r.getHours() : BigDecimal.ZERO;
+            LocalDate d = null;
+            try { d = LocalDate.parse(c.d()); } catch (RuntimeException ignore) { /* saveTimesheet skips it */ }
+            boolean held = c.ot() != null && c.ot().compareTo(had.max(approved)) > 0 && c.ot().compareTo(BigDecimal.valueOf(24)) <= 0
+                    && d != null && !d.isBefore(p.getStartDate()) && !d.isAfter(p.getEndDate()) && known.contains(c.e());
+            if (!held) { cells.add(c); continue; }
+            if (r == null) { r = new OtRequest(); r.setPeriodId(p.getId()); r.setEmployeeId(c.e()); r.setWorkDate(d); otBy.put(key, r); }
+            r.setHours(c.ot()); r.setSource("SHEET"); r.setFiledBy(by); r.setFiledAt(LocalDateTime.now());
+            r.setStatus("PENDING"); r.setDecidedBy(null); r.setDecidedAt(null);
+            otRequests.save(r);
+            cells.add(new PayrollService.CellInput(c.e(), c.d(), c.reg(), had.signum() == 0 ? null : had, c.late()));
+            n++;
+        }
+        return new Held(new PayrollService.TimesheetSave(cells, data.rows()), n);
+    }
+
+    /**
+     * Approves (or rejects) overtime; approved hours are written to the time sheet. {@code hours} holds the
+     * hours the approver changed, by request id. Special-project overtime is decided by an administrator.
+     */
+    @Transactional
+    public int decideOt(PayrollPeriod p, List<Long> ids, boolean approve, String by, boolean admin, Map<Long, BigDecimal> hours) {
+        if (p.isLocked()) throw new IllegalStateException("This payroll is locked. Unlock it first.");
+        Map<String, TimeEntry> existing = new HashMap<>();
+        for (TimeEntry t : entries.findByPeriodId(p.getId())) existing.put(t.getEmployeeId() + "|" + t.getWorkDate(), t);
+        List<PayrollService.CellInput> cells = new ArrayList<>();
+        int n = 0;
+        for (OtRequest r : otRequests.findAllById(ids)) {
+            if (!p.getId().equals(r.getPeriodId())) continue;
+            TimeEntry t = existing.get(r.getEmployeeId() + "|" + r.getWorkDate());
+            boolean wasApproved = "APPROVED".equals(r.getStatus());
+            if (r.isSpecial() && !admin) throw new IllegalStateException("Overtime on " + r.getWorkDate() + " is for a special project: the General Manager decides it.");
+            BigDecimal changed = hours == null ? null : hours.get(r.getId());
+            if (approve && changed != null) {
+                if (changed.signum() <= 0 || changed.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Approved hours must be more than 0, up to 24.");
+                r.setHours(changed.setScale(2, RoundingMode.HALF_UP));
+            }
+            if (approve != wasApproved) addNd(p.getId(), r.getEmployeeId(), approve ? r.getNdHours() : r.getNdHours() == null ? null : r.getNdHours().negate());
+            if (approve) {
+                cells.add(new PayrollService.CellInput(r.getEmployeeId(), r.getWorkDate().toString(),
+                        t == null ? null : t.getRegHours(), r.getHours(), t == null ? null : t.getLateMinutes()));
+            } else if (wasApproved && t != null) {
+                // taking back an approval removes the OT from the sheet
+                cells.add(new PayrollService.CellInput(r.getEmployeeId(), r.getWorkDate().toString(), t.getRegHours(), null, t.getLateMinutes()));
+            }
+            r.setStatus(approve ? "APPROVED" : "REJECTED");
+            r.setDecidedBy(by);
+            r.setDecidedAt(java.time.LocalDateTime.now());
+            n++;
+        }
+        if (!cells.isEmpty()) payroll.saveTimesheet(p, new PayrollService.TimesheetSave(cells, List.of()));
+        return n;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private TimesheetRowRepository sheetRows;
+    @org.springframework.beans.factory.annotation.Autowired
+    private PayrollPeriodRepository periods;
+
+    /** Adds night-differential hours to the employee's row, unless HR typed the ND hours by hand. */
+    private void addNd(Long periodId, Long employeeId, BigDecimal hours) {
+        if (hours == null || hours.signum() == 0 || !payroll.settings().isNdFromLogs()) return;
+        TimesheetRow row = sheetRows.findByPeriodIdAndEmployeeId(periodId, employeeId).orElse(null);
+        BigDecimal had = row == null || row.getNdHours() == null ? BigDecimal.ZERO : row.getNdHours();
+        setNd(row, periodId, employeeId, had.add(hours).max(BigDecimal.ZERO));
+    }
+
+    private void setNd(TimesheetRow row, Long periodId, Long employeeId, BigDecimal nd) {
+        if (row == null) {
+            if (nd.signum() == 0) return;
+            row = new TimesheetRow(); row.setPeriodId(periodId); row.setEmployeeId(employeeId);
+        }
+        if (!row.ndFromLogs()) return;
+        row.setNdHours(nd.signum() == 0 ? null : nd); row.setNdAuto(nd);
+        sheetRows.save(row);
     }
 
     private static int min(LocalTime t) { return t.getHour() * 60 + t.getMinute(); }
@@ -342,6 +572,9 @@ public class AttendanceService {
      * With {@code replace} false only empty days are filled; days HR already typed are kept.
      * Days with a single punch (no time-out) are left for HR to check.
      */
+    @org.springframework.beans.factory.annotation.Autowired
+    private OtRequestRepository otRequests;
+
     @Transactional
     public ApplyResult applyToTimesheet(PayrollPeriod p, boolean replace, String group) {
         if (p.isLocked()) throw new IllegalStateException("This payroll is locked. Unlock it first.");
@@ -353,23 +586,54 @@ public class AttendanceService {
 
         List<PayrollService.CellInput> cells = new ArrayList<>();
         int people = 0, kept = 0, incomplete = 0;
+        boolean holdOt = s.isOtApproval();
+        Map<String, OtRequest> otBy = new HashMap<>();
+        if (holdOt) for (OtRequest r : otRequests.findByPeriodIdOrderByWorkDateAscEmployeeIdAsc(p.getId())) otBy.put(r.getEmployeeId() + "|" + r.getWorkDate(), r);
+        List<OtRequest> otSave = new ArrayList<>();
+        Map<Long, TimesheetRow> rowBy = new HashMap<>();
+        for (TimesheetRow r : sheetRows.findByPeriodId(p.getId())) rowBy.put(r.getEmployeeId(), r);
         for (var en : punchesBy(p.getStartDate(), p.getEndDate()).entrySet()) {
             Employee e = emp.get(en.getKey());
             if (e == null) continue;
             if (group != null && !group.isBlank() && !group.equals(e.getPayGroup() == null || e.getPayGroup().isBlank() ? "No group" : e.getPayGroup().trim())) continue;
             boolean any = false;
+            BigDecimal nd = BigDecimal.ZERO;
             for (var d : en.getValue().entrySet()) {
-                Day day = compute(d.getKey(), d.getValue(), s);
+                Day day = compute(d.getKey(), d.getValue(), s, e.isDriver());
                 if (!day.usable()) { if (!"NONE".equals(day.status())) incomplete++; continue; }
                 TimeEntry t = existing.get(e.getId() + "|" + d.getKey());
-                if (!replace && t != null && !t.isEmpty()) { kept++; continue; }
+                OtRequest req = otBy.get(e.getId() + "|" + d.getKey());
+                nd = nd.add(day.ndReg());
+                if (!holdOt || (req != null && "APPROVED".equals(req.getStatus()))) nd = nd.add(day.ndOt());
+                // A day holding only approved OT (approved before the logs were applied) still gets its REG hours
+                boolean onlyOt = t != null && t.getRegHours() == null && t.getLateMinutes() == null && req != null && "APPROVED".equals(req.getStatus());
+                if (!replace && t != null && !t.isEmpty() && !onlyOt) { kept++; continue; }
+                BigDecimal ot = day.ot().signum() == 0 ? null : day.ot();
+                if (holdOt) {
+                    // OT from the machine waits for approval; an OT already approved for this day stays on the sheet
+                    OtRequest r = req;
+                    if (r != null && !r.isFromLogs()) {
+                        // Filed on a form: the hours stay as filed; the approver sees the machine's times beside them
+                        r.setTimeIn(hm(day.in())); r.setTimeOut(hm(day.out())); if (r.isPending()) r.setNdHours(day.ndOt());
+                        otSave.add(r);
+                    } else if (ot != null && (r == null || r.isPending())) {
+                        if (r == null) { r = new OtRequest(); r.setPeriodId(p.getId()); r.setEmployeeId(e.getId()); r.setWorkDate(d.getKey()); }
+                        r.setHours(ot); r.setTimeIn(hm(day.in())); r.setTimeOut(hm(day.out())); r.setNdHours(day.ndOt());
+                        otSave.add(r);
+                    } else if (ot == null && r != null && r.isPending()) {
+                        otRequests.delete(r);
+                    }
+                    ot = r != null && "APPROVED".equals(r.getStatus()) ? (t == null ? r.getHours() : t.getOtHours()) : null;
+                }
                 cells.add(new PayrollService.CellInput(e.getId(), d.getKey().toString(), day.reg(),
-                        day.ot().signum() == 0 ? null : day.ot(), day.late() == 0 ? null : day.late()));
+                        ot, day.late() == 0 ? null : day.late()));
                 any = true;
             }
             if (any) people++;
+            if (s.isNdFromLogs()) setNd(rowBy.get(e.getId()), p.getId(), e.getId(), nd);
         }
         payroll.saveTimesheet(p, new PayrollService.TimesheetSave(cells, List.of()));
+        if (!otSave.isEmpty()) otRequests.saveAll(otSave);
         int unmatched = logs.unmatchedPins().size();
         return new ApplyResult(people, cells.size(), kept, incomplete, unmatched);
     }

@@ -10,12 +10,7 @@
       <div class="page-header">
         <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Inventory movement</h1>
           <p class="page-sub">Quantities in (deliveries, returns, recounts) and out (issues to jobs, losses) in the period.</p></div>
-        <form class="page-actions d-flex gap-2 align-items-end" method="get">
-          <div><label class="form-label small mb-0" for="rf">From</label><input id="rf" type="date" name="from" class="form-control form-control-sm" th:value="${from}" /></div>
-          <div><label class="form-label small mb-0" for="rt">To</label><input id="rt" type="date" name="to" class="form-control form-control-sm" th:value="${to}" /></div>
-          <button class="btn btn-sm btn-outline" type="submit">Show</button>
-          <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
-        </form>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, null, false)}"></form>
       </div>
       <section class="panel">
         <div class="table-wrap"><table class="data-table">

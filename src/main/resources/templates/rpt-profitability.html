@@ -10,12 +10,13 @@
       <div class="page-header">
         <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Project profitability</h1>
           <p class="page-sub">Revenue billed and costs charged to each job order (net of VAT), against the quotation's cost budget. "Projected" assumes the remaining work costs like the work done so far.</p></div>
-        <div class="page-actions"><button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, null, true)}"></form>
       </div>
+      <div class="alert alert-info mb-3" th:if="${ranged}">Revenue and cost are for the chosen dates only. Contract, % done and budget are for the whole job; choose All dates for budget used, projected profit and status.</div>
       <div class="kpi-grid">
         <div class="kpi"><div class="kpi-label">Contracts (net of VAT)<i class="bi bi-file-earmark-text"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(contract, 1, 'COMMA', 2, 'POINT')}"></div></div>
         <div class="kpi"><div class="kpi-label">Revenue billed<i class="bi bi-receipt"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(rev, 1, 'COMMA', 2, 'POINT')}"></div></div>
-        <div class="kpi accent"><div class="kpi-label">Costs to date<i class="bi bi-tools"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(cost, 1, 'COMMA', 2, 'POINT')}"></div>
+        <div class="kpi accent"><div class="kpi-label"><span th:text="${ranged ? 'Costs in the period' : 'Costs to date'}"></span><i class="bi bi-tools"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(cost, 1, 'COMMA', 2, 'POINT')}"></div>
           <div class="kpi-note" th:text="${'Committed, not yet received or billed: ₱' + #numbers.formatDecimal(committed, 1, 'COMMA', 2, 'POINT')}"></div></div>
         <div class="kpi"><div class="kpi-label">Gross margin<i class="bi bi-percent"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${margin != null ? margin + '%' : '—'}"></div><div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(rev.subtract(cost), 1, 'COMMA', 2, 'POINT')}"></div></div>
       </div>
@@ -31,11 +32,11 @@
             <td class="money fw-semibold" th:classappend="${j.grossProfit.signum() < 0} ? ' text-danger'" th:text="${#numbers.formatDecimal(j.grossProfit, 1, 'COMMA', 2, 'POINT')}"></td>
             <td><div th:replace="~{fragments/acc :: marginBar(${j.margin})}"></div></td>
             <td class="money" th:text="${j.budget() != null ? #numbers.formatDecimal(j.budget(), 1, 'COMMA', 2, 'POINT') : '—'}"></td>
-            <td class="num" th:text="${j.costPctOfBudget != null ? j.costPctOfBudget + '%' : '—'}"></td>
-            <td class="money" th:classappend="${j.projectedProfit != null and j.projectedProfit.signum() < 0} ? ' text-danger'" th:text="${j.projectedProfit != null ? #numbers.formatDecimal(j.projectedProfit, 1, 'COMMA', 2, 'POINT') : '—'}"></td>
-            <td><span class="status" th:classappend="${j.flag == 'OK' ? 'status-approved' : (j.flag == 'LOSS' ? 'status-rejected' : 'status-pending')}" th:text="${j.flag == 'OK' ? 'On track' : (j.flag == 'LOSS' ? 'Projected loss' : 'Over budget')}"></span></td></tr></tbody>
+            <td class="num" th:text="${!ranged and j.costPctOfBudget != null ? j.costPctOfBudget + '%' : '—'}"></td>
+            <td class="money" th:classappend="${!ranged and j.projectedProfit != null and j.projectedProfit.signum() < 0} ? ' text-danger'" th:text="${!ranged and j.projectedProfit != null ? #numbers.formatDecimal(j.projectedProfit, 1, 'COMMA', 2, 'POINT') : '—'}"></td>
+            <td><span class="status" th:unless="${ranged}" th:classappend="${j.flag == 'OK' ? 'status-approved' : (j.flag == 'LOSS' ? 'status-rejected' : 'status-pending')}" th:text="${j.flag == 'OK' ? 'On track' : (j.flag == 'LOSS' ? 'Projected loss' : 'Over budget')}"></span></td></tr></tbody>
         </table></div>
-        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(jobs)}">No job orders yet.</div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(jobs)}" th:text="${ranged ? 'Nothing posted to jobs in this period.' : 'No job orders yet.'}"></div>
       </section>
     </main>
   </div>

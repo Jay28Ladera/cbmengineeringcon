@@ -10,12 +10,7 @@
       <div class="page-header">
         <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Payment listing</h1>
           <p class="page-sub">Client payments received in a period, with the tax withheld.</p></div>
-        <form class="page-actions d-flex gap-2 align-items-end" method="get">
-          <div><label class="form-label small mb-0" for="pf">From</label><input id="pf" type="date" name="from" class="form-control form-control-sm" th:value="${from}" /></div>
-          <div><label class="form-label small mb-0" for="pt">To</label><input id="pt" type="date" name="to" class="form-control form-control-sm" th:value="${to}" /></div>
-          <button class="btn btn-sm btn-outline" type="submit">Show</button>
-          <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
-        </form>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, null, false)}"></form>
       </div>
       <section class="panel">
         <div class="table-wrap"><table class="data-table">

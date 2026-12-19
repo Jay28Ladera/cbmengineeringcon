@@ -9,6 +9,8 @@ public class CanvassSigner {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name = "user_id", nullable = false) public Long userId;
     @Column(nullable = false, length = 10) public String step;
+    /** Given by their position on the org chart (PositionStepService); empty = ticked by hand in Users. */
+    @Column(name = "from_position") public Boolean fromPosition;
 
     public CanvassSigner() {}
     public CanvassSigner(Long userId, String step) { this.userId = userId; this.step = step; }

@@ -13,6 +13,7 @@ public class RecurringExpense {
     @Column(nullable = false, length = 300) public String description;
     @Column(name = "account_id", nullable = false) public Long accountId;
     @Column(name = "job_order_id") public Long jobOrderId;
+    @Column(name = "office_id") public Long officeId;
     /** Usual amount; utilities can be changed when the month's bill is created. */
     @Column(nullable = false, precision = 14, scale = 2) public BigDecimal amount = BigDecimal.ZERO;
     @Column(name = "vat_mode", nullable = false, length = 10) public String vatMode = "INCLUSIVE";

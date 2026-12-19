@@ -43,6 +43,11 @@ public class PurchaseOrder {
         if (Boolean.TRUE.equals(pdc)) p.add("PDC");
         return String.join(" · ", p);
     }
+    /** What the paper is used for: PO (purchase order), BUDGET (budget request) or CHEQUE (cheque request). Null = PO. */
+    @Column(name = "request_type", length = 10) public String requestType;
+    public String requestLabel() {
+        return "BUDGET".equals(requestType) ? "Budget request" : "CHEQUE".equals(requestType) ? "Cheque request" : "Purchase order";
+    }
     @Column(length = 1000) public String notes;
     @Column(name = "created_by", length = 120) public String createdBy;
     @Column(name = "created_at") public LocalDateTime createdAt = LocalDateTime.now();

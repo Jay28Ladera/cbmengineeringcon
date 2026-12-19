@@ -7,6 +7,8 @@ import jakarta.persistence.*;
 @Table(name = "acc_payment_approver")
 public class PaymentApprover {
     @Id @Column(name = "user_id") public Long userId;
+    /** Given by their position on the org chart (PositionStepService); empty = ticked by hand in Users. */
+    @Column(name = "from_position") public Boolean fromPosition;
     public PaymentApprover() {}
     public PaymentApprover(Long userId) { this.userId = userId; }
 }

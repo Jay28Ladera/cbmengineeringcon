@@ -47,6 +47,7 @@ public class CompensationController {
         }
         model.addAttribute("co", settings.company());
         model.addAttribute("activePage", "acc-payroll-taxes");
+        model.addAttribute("benefitsCeiling", com.asmsi.admin_system.payroll.Statutory.benefitsCeiling());
         return "acc-payroll-taxes";
     }
 
@@ -59,6 +60,7 @@ public class CompensationController {
         model.addAttribute("rows", rows);
         model.addAttribute("year", y);
         model.addAttribute("co", settings.company());
+        model.addAttribute("benefitsCeiling", com.asmsi.admin_system.payroll.Statutory.benefitsCeiling());
         return "acc-2316";
     }
 

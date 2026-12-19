@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Store customer')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Store customer">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/POS/Customers}">Store customers</a></div><h1 class="page-title" th:text="${c.name}"></h1><p class="page-sub" th:text="${(c.phone ?: '') + (c.tin == null ? '' : ' · TIN ' + c.tin) + (c.address == null ? '' : ' · ' + c.address)}"></p></div>
+        <div class="page-actions"><button th:if="${myShift and c.balance.signum() > 0}" class="btn btn-primary" type="button" data-open-dialog="colDialog"><i class="bi bi-cash"></i>Receive payment</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="alert alert-info mb-3" th:if="${!myShift and c.balance.signum() > 0}">Open a shift to receive a payment from this customer.</div>
+      <section class="kpi-grid hr-kpis"><div class="kpi accent"><div class="kpi-label">Owes now</div><div class="kpi-value" th:text="${@posFmt.p(c.balance)}"></div></div><div class="kpi"><div class="kpi-label">Credit limit</div><div class="kpi-value" th:text="${@posFmt.p(c.creditLimit)}"></div></div><div class="kpi"><div class="kpi-label">Can still charge</div><div class="kpi-value" th:text="${@posFmt.p(c.available)}"></div></div><div class="kpi"><div class="kpi-label">Price</div><div class="kpi-value" th:text="${c.contractor ? 'Contractor' : 'Regular'}"></div></div></section>
+      <div class="row g-3"><div class="col-lg-7"><section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Sales</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>Receipt</th><th>Date</th><th class="money">Total</th><th class="money">On account</th><th class="money">Returned</th></tr></thead><tbody>
+        <tr th:each="s : ${sales}" th:classappend="${s.voided} ? ' row-void'"><td class="mono"><a th:href="@{/POS/Sales/{id}(id=${s.id})}" th:text="${s.number}"></a></td><td th:text="${#temporals.format(s.soldAt, 'MMM d, yyyy')}"></td><td class="money" th:text="${@posFmt.m(s.total)}"></td><td class="money" th:text="${s.onAccount.signum() == 0 ? '' : @posFmt.m(s.onAccount)}"></td><td class="money" th:text="${s.returned.signum() == 0 ? '' : @posFmt.m(s.returned)}"></td></tr></tbody></table></div></section></div>
+      <div class="col-lg-5"><section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-cash"></i>Payments received</h2></div><div class="table-wrap"><table class="data-table"><thead><tr><th>No.</th><th>Date</th><th class="money">Amount</th><th class="money">Balance</th></tr></thead><tbody>
+        <tr th:each="p : ${collections}"><td><span class="mono" th:text="${p.number}"></span><div class="cell-sub" th:text="${p.methodLabel + (p.reference == null ? '' : ' ' + p.reference)}"></div></td><td th:text="${#temporals.format(p.receivedAt, 'MMM d, yyyy')}"></td><td class="money" th:text="${@posFmt.m(p.amount)}"></td><td class="money" th:text="${@posFmt.m(p.balanceAfter)}"></td></tr></tbody></table></div></section></div></div>
+      <dialog th:if="${myShift}" class="app-dialog app-dialog-sm" id="colDialog" aria-labelledby="coT"><form th:action="@{/POS/Customers/{id}/collect(id=${c.id})}" method="post"><header class="dialog-header"><div><h2 id="coT">Receive payment</h2><p>It goes into your open shift.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="colDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><div class="row g-3"><div class="col-6"><label class="form-label" for="co1">Amount (₱) <span class="req">*</span></label><input id="co1" name="amount" class="form-control" inputmode="decimal" required /></div><div class="col-6"><label class="form-label" for="co2">Paid by</label><select id="co2" name="method" class="form-select"><option th:each="m : ${methods}" th:if="${m.key != 'ACCOUNT'}" th:value="${m.key}" th:text="${m.value}"></option></select></div><div class="col-12"><label class="form-label" for="co3">Reference no.</label><input id="co3" name="reference" class="form-control" maxlength="80" placeholder="If not cash" /></div></div></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="colDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

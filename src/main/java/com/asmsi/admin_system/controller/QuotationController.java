@@ -62,6 +62,14 @@ public class QuotationController {
         model.addAttribute("noApproversChosen", workflow.noApproversChosen());
         model.addAttribute("canApprove", workflow.canApprove(me));
         model.addAttribute("hasSignature", workflow.hasSignature(me));
+        boolean needsCheck = "FOR_APPROVAL".equals(quotation.getStatus()) && workflow.needsCheck(so);
+        model.addAttribute("needsCheck", needsCheck);
+        model.addAttribute("checkerNames", String.join(", ", workflow.checkers().stream().map(com.asmsi.admin_system.entity.User::getName).toList()));
+        model.addAttribute("canCheck", workflow.canCheck(me));
+        model.addAttribute("canDecide", workflow.canDecide(me));
+        model.addAttribute("deciderNames", "SENT".equals(quotation.getStatus()) ? workflow.deciderNames() : null);
+        model.addAttribute("canCreateJo", canCreateJobOrder());
+        model.addAttribute("joCreators", flows.assigned(com.asmsi.admin_system.service.FlowService.Step.JO_CREATE) ? flows.names(com.asmsi.admin_system.service.FlowService.Step.JO_CREATE) : null);
         model.addAttribute("approverEmails", String.join(", ", approverList.stream().map(com.asmsi.admin_system.entity.User::getEmail)
                 .filter(e -> e != null && !e.isBlank() && (me == null || !e.equalsIgnoreCase(me.getEmail()))).toList()));
         String st = quotation.getStatus();
@@ -174,7 +182,15 @@ public class QuotationController {
 
     @PostMapping("/{id}/submit")
     public String submit(@PathVariable Long id, RedirectAttributes redirect) {
-        return step(id, redirect, "Submitted for approval. The approver has been notified by email.", () -> workflow.submit(load(id), auth.getCurrentUser()));
+        return step(id, redirect, workflow.checkers().isEmpty() ? "Submitted for approval. The approver has been notified by email."
+                : "Submitted. The Operations Manager checks it first, then it goes to the General Manager.", () -> workflow.submit(load(id), auth.getCurrentUser()));
+    }
+
+    /** "Checked and approved by" the Operations Manager, before the General Manager. */
+    @PostMapping("/{id}/check")
+    public String check(@PathVariable Long id, @RequestParam(required = false) String from, RedirectAttributes redirect) {
+        Quotation q = load(id);
+        return step(id, from, redirect, q.getQuotationNumber() + " checked and approved. It is now waiting for the General Manager.", () -> workflow.check(q, auth.getCurrentUser()));
     }
 
     @PostMapping("/{id}/approve")
@@ -258,26 +274,22 @@ public class QuotationController {
                 .body(so.clientFile);
     }
 
+    /** The client answered outside the portal: the Operations Manager or the General Manager records it. */
     @PostMapping("/{id}/decision")
-    @Transactional
     public String decision(@PathVariable Long id, @RequestParam String decision, RedirectAttributes redirect) {
-        Quotation quote = quotations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found"));
-        String normalized = decision == null ? "" : decision.toUpperCase();
-        if (!"SENT".equals(quote.getStatus()) || !(normalized.equals("ACCEPTED") || normalized.equals("REJECTED"))) {
-            redirect.addFlashAttribute("error", "Only a sent quotation can be accepted or rejected.");
-        } else {
-            quote.setStatus(normalized);
-            quote.setDecidedAt(LocalDateTime.now());
-            quotations.save(quote);
-            redirect.addFlashAttribute("success", "Client decision recorded: " + normalized + ".");
-        }
-        return "redirect:/Quotations/" + id;
+        Quotation quote = load(id);
+        return step(id, redirect, "Client decision recorded: " + ("ACCEPTED".equalsIgnoreCase(decision) ? "accepted" : "rejected") + ".",
+                () -> workflow.recordDecision(quote, auth.getCurrentUser(), decision));
     }
 
     @PostMapping("/{id}/job-order")
     @Transactional
     public String createJobOrder(@PathVariable Long id, RedirectAttributes redirect) {
         Quotation quote = quotations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found"));
+        if (!canCreateJobOrder()) {
+            redirect.addFlashAttribute("error", "Job orders are created by the QS or QA (" + flows.names(com.asmsi.admin_system.service.FlowService.Step.JO_CREATE) + ").");
+            return "redirect:/Quotations/" + id;
+        }
         if (!"ACCEPTED".equals(quote.getStatus())) {
             redirect.addFlashAttribute("error", "Only an accepted quotation can become a job order.");
             return "redirect:/Quotations/" + id;
@@ -285,12 +297,20 @@ public class QuotationController {
         JobOrder order = jobOrders.findByQuotationId(id).orElseGet(() -> {
             JobOrder created = new JobOrder();
             created.setQuotation(quote);
+            created.setCreatedBy(auth.getCurrentUser().getName());
             JobOrder saved = jobOrders.saveAndFlush(created);
             saved.setJobOrderNumber("JO-%06d".formatted(saved.getId()));
             return jobOrders.save(saved);
         });
         redirect.addFlashAttribute("success", "Job order created.");
         return "redirect:/JobOrders/" + order.getId();
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+
+    private boolean canCreateJobOrder() {
+        var me = auth.getCurrentUser();
+        return com.asmsi.admin_system.service.AccessService.isAdminRole(me.getRole()) || flows.can(me, com.asmsi.admin_system.service.FlowService.Step.JO_CREATE);
     }
 
     /** Daily rates in HR, by position: average, lowest and highest of active daily-paid employees. */

@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Files')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Files" data-title="Files">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow" th:text="${ownerKind}"></div>
+          <h1 class="page-title" th:text="${ownerLabel}"></h1>
+          <p class="page-sub">Documents kept with this record.</p>
+        </div>
+        <div class="page-actions"><a class="btn btn-ghost" th:href="@{${backPath}}"><i class="bi bi-arrow-left"></i>Back</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section th:replace="~{fragments/files :: panel(${ownerType}, ${ownerId})}"></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

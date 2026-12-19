@@ -12,7 +12,13 @@ public class TimesheetRow {
     @Column(name = "period_id", nullable = false) private Long periodId;
     @Column(name = "employee_id", nullable = false) private Long employeeId;
     @Column(name = "nd_hours", precision = 6, scale = 2) private BigDecimal ndHours;
+    /** The ND hours last filled in from the logs; when ndHours is different, HR typed it and the logs leave it alone. */
+    @Column(name = "nd_auto", precision = 6, scale = 2) private BigDecimal ndAuto;
     @Column(length = 600) private String remarks;
+    public BigDecimal getNdAuto() { return ndAuto; }
+    public void setNdAuto(BigDecimal v) { ndAuto = v; }
+    /** ND is empty or still what the logs gave. */
+    public boolean ndFromLogs() { return ndHours == null || ndHours.signum() == 0 || (ndAuto != null && ndAuto.compareTo(ndHours) == 0); }
 
     public Long getId() { return id; }
     public Long getPeriodId() { return periodId; }

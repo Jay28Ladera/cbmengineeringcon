@@ -42,12 +42,6 @@ public class ModuleController {
         return "module-pending";
     }
 
-    // Report shortcuts that already have real data behind them.
-    @GetMapping("/Reports/QuotationListing")
-    public String quotationListing() { return "redirect:/Quotations"; }
-
-    @GetMapping("/Reports/JobOrderListing")
-    public String jobOrderListing() { return "redirect:/JobOrders"; }
 
     @GetMapping({"/Admin/Users", "/admin/users"})
     public String adminUsers() { return "redirect:/users"; }

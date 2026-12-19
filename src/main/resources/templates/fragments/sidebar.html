@@ -25,6 +25,12 @@
         </a>
       </li>
 
+      <li>
+        <a th:href="@{/MyHR}" class="sidebar-link" title="My HR" th:classappend="${activePage == 'my-hr'} ? ' active'">
+          <i class="bi bi-person-badge"></i><span class="sidebar-text">My HR</span>
+        </a>
+      </li>
+
       <li class="sidebar-group" th:if="${access.contains('INQUIRY')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmInquiry"
                 title="Inquiry" aria-controls="cbmInquiry"
@@ -53,15 +59,22 @@
         </div>
       </li>
 
+      <li th:unless="${access.contains('PURCHASING')}">
+        <a th:href="@{/MaterialRequests}" class="sidebar-link" title="Material Requests" th:classappend="${activePage == 'material-requests'} ? ' active'">
+          <i class="bi bi-clipboard-plus"></i><span class="sidebar-text">Material Requests</span>
+        </a>
+      </li>
+
       <li class="sidebar-group" th:if="${access.contains('PURCHASING')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmPurchasing"
                 title="Purchasing" aria-controls="cbmPurchasing"
-                th:attr="aria-expanded=${#arrays.contains({'suppliers','canvasses','procurements','market-prices'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'suppliers','material-requests','canvasses','procurements','market-prices'}, activePage)}">
           <i class="bi bi-cart3"></i><span class="sidebar-text">Purchasing</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmPurchasing" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'suppliers','canvasses','procurements','market-prices'}, activePage)} ? ' show'">
+        <div id="cbmPurchasing" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'suppliers','material-requests','canvasses','procurements','market-prices'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/Purchasing/Suppliers}" class="sidebar-link" th:classappend="${activePage == 'suppliers'} ? ' active'"><span class="sidebar-text">Suppliers</span></a></li>
+            <li><a th:href="@{/MaterialRequests}" class="sidebar-link" th:classappend="${activePage == 'material-requests'} ? ' active'"><span class="sidebar-text">Material Requests (MRF)</span></a></li>
             <li><a th:href="@{/Purchasing/Canvasses}" class="sidebar-link" th:classappend="${activePage == 'canvasses'} ? ' active'"><span class="sidebar-text">Canvasses</span></a></li>
             <li><a th:href="@{/Purchasing/Procurements}" class="sidebar-link" th:classappend="${activePage == 'procurements'} ? ' active'"><span class="sidebar-text">Procurements</span></a></li>
             <li><a th:href="@{/Purchasing/MarketPrices}" class="sidebar-link" th:classappend="${activePage == 'market-prices'} ? ' active'"><span class="sidebar-text">Market Prices</span></a></li>
@@ -83,6 +96,26 @@
             <li><a th:href="@{/Inventory/StockIssuance}" class="sidebar-link" th:classappend="${activePage == 'stock-issuance'} ? ' active'"><span class="sidebar-text">Stock Issuance</span></a></li>
             <li><a th:href="@{/Inventory/StockAdjustment}" class="sidebar-link" th:classappend="${activePage == 'stock-adjustment'} ? ' active'"><span class="sidebar-text">Stock Adjustment</span></a></li>
             <li><a th:href="@{/Inventory/ToolsAndEquipments}" class="sidebar-link" th:classappend="${activePage == 'tools-equipment'} ? ' active'"><span class="sidebar-text">Tools &amp; Equipment</span></a></li>
+          </ul>
+        </div>
+      </li>
+
+      <li class="sidebar-group" th:if="${access.contains('POS')}" th:with="posLead=${isAdmin or (myFlow != null and myFlow.contains('POS_SUPERVISE'))},posOpen=${activePage != null and #strings.startsWith(activePage, 'pos-')}">
+        <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmPos" title="Store POS" aria-controls="cbmPos" th:attr="aria-expanded=${posOpen}">
+          <i class="bi bi-shop"></i><span class="sidebar-text">Store POS</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
+        </button>
+        <div id="cbmPos" class="collapse sidebar-submenu" th:classappend="${posOpen} ? ' show'">
+          <ul>
+            <li><a th:href="@{/POS}" class="sidebar-link" th:classappend="${activePage == 'pos-sell'} ? ' active'"><span class="sidebar-text">Sell</span></a></li>
+            <li><a th:href="@{/POS/Shifts}" class="sidebar-link" th:classappend="${activePage == 'pos-shifts'} ? ' active'"><span class="sidebar-text">Shifts</span></a></li>
+            <li><a th:href="@{/POS/Sales}" class="sidebar-link" th:classappend="${activePage == 'pos-sales'} ? ' active'"><span class="sidebar-text">Sales</span></a></li>
+            <li><a th:href="@{/POS/Customers}" class="sidebar-link" th:classappend="${activePage == 'pos-customers'} ? ' active'"><span class="sidebar-text">Customers</span></a></li>
+            <th:block th:if="${posLead}">
+            <li><a th:href="@{/POS/Products}" class="sidebar-link" th:classappend="${activePage == 'pos-products'} ? ' active'"><span class="sidebar-text">Products &amp; Prices</span></a></li>
+            <li><a th:href="@{/POS/Stock}" class="sidebar-link" th:classappend="${activePage == 'pos-stock'} ? ' active'"><span class="sidebar-text">Store Stock</span></a></li>
+            <li><a th:href="@{/POS/Reports}" class="sidebar-link" th:classappend="${activePage == 'pos-reports'} ? ' active'"><span class="sidebar-text">Store Reports</span></a></li>
+            <li><a th:href="@{/POS/Settings}" class="sidebar-link" th:classappend="${activePage == 'pos-settings'} ? ' active'"><span class="sidebar-text">Settings</span></a></li>
+            </th:block>
           </ul>
         </div>
       </li>
@@ -126,10 +159,10 @@
       <li class="sidebar-group">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmHr"
                 title="Human Resources" aria-controls="cbmHr"
-                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)}">
           <i class="bi bi-people"></i><span class="sidebar-text">Human Resources</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans'}, activePage)} ? ' show'">
+        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/organization-chart}" class="sidebar-link" th:classappend="${activePage == 'organization-chart'} ? ' active'"><span class="sidebar-text">Organizational Chart</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Employees}" class="sidebar-link" th:classappend="${activePage == 'employees'} ? ' active'"><span class="sidebar-text">Employees</span></a></li>
@@ -137,8 +170,10 @@
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/TimeLogs}" class="sidebar-link" th:classappend="${activePage == 'time-logs'} ? ' active'"><span class="sidebar-text">Time Logs</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/PayrollPeriod}" class="sidebar-link" th:classappend="${activePage == 'payroll-periods'} ? ' active'"><span class="sidebar-text">Payroll Periods</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/TimeSheets}" class="sidebar-link" th:classappend="${activePage == 'timesheets'} ? ' active'"><span class="sidebar-text">Time Sheets</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/PaySheets}" class="sidebar-link" th:classappend="${activePage == 'paysheets'} ? ' active'"><span class="sidebar-text">Pay Sheets</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Loans}" class="sidebar-link" th:classappend="${activePage == 'loans'} ? ' active'"><span class="sidebar-text">Loans &amp; Deductions</span></a></li>
+            <li th:if="${access.contains('HR') or (myFlow != null and myFlow.contains('LEAVE_APPROVE'))}"><a th:href="@{/HR/Leave}" class="sidebar-link" th:classappend="${activePage == 'leave'} ? ' active'"><span class="sidebar-text">Leave</span></a></li>
+            <li th:if="${access.contains('HR') or (myFlow != null and myFlow.contains('OT_APPROVE'))}"><a th:href="@{/HR/OtApprovals}" class="sidebar-link" th:classappend="${activePage == 'ot-approvals'} ? ' active'"><span class="sidebar-text">Overtime</span></a></li>
+            <li th:if="${isAdmin}"><a th:href="@{/HR/PaySheets}" class="sidebar-link" th:classappend="${activePage == 'paysheets'} ? ' active'"><span class="sidebar-text">Pay Sheets</span></a></li>
+            <li th:if="${isAdmin}"><a th:href="@{/HR/Loans}" class="sidebar-link" th:classappend="${activePage == 'loans'} ? ' active'"><span class="sidebar-text">Loans &amp; Deductions</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Holidays}" class="sidebar-link" th:classappend="${activePage == 'holidays'} ? ' active'"><span class="sidebar-text">Holidays</span></a></li>
           </ul>
         </div>

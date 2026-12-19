@@ -37,6 +37,39 @@ public class BirController {
         this.bir = bir; this.company = company; this.suppliers = suppliers; this.collections = collections; this.billing = billing;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private BirItemRepository items;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AuthUtil auth;
+
+    /** Adds or updates another BIR form or payment of the quarter (a record only; it posts nothing). */
+    @PostMapping("/item")
+    public String saveItem(@RequestParam(required = false) String id, @RequestParam(required = false) String year, @RequestParam(required = false) String q,
+                           @RequestParam(required = false) String form, @RequestParam(required = false) String description, @RequestParam(required = false) String base,
+                           @RequestParam(required = false) String tax, @RequestParam(required = false) String dueDate, @RequestParam(required = false) String filedOn,
+                           @RequestParam(required = false) String referenceNo, RedirectAttributes ra) {
+        BirService.Quarter qt = quarter(year, q);
+        Long key = id(id);
+        BirItem x = key == null ? new BirItem() : items.findById(key).orElseGet(BirItem::new);
+        if (blank(form)) ra.addFlashAttribute("error", "Enter the BIR form or item.");
+        else if (!blank(tax) && num(tax) == null || !blank(base) && num(base) == null) ra.addFlashAttribute("error", "Enter the amounts as numbers.");
+        else {
+            if (x.id == null) { x.year = qt.year(); x.quarter = qt.q(); var u = auth.getCurrentUser(); x.createdBy = u == null ? "system" : u.getName(); }
+            x.form = cut(form, 40); x.description = cut(description, 300); x.base = num(base); x.tax = num(tax);
+            x.dueDate = date(dueDate); x.filedOn = date(filedOn); x.referenceNo = cut(referenceNo, 80);
+            items.save(x);
+            ra.addFlashAttribute("success", x.form + " saved.");
+        }
+        return "redirect:/Accounting/Bir?year=" + qt.year() + "&q=" + qt.q();
+    }
+
+    @PostMapping("/item/{id}/delete")
+    public String deleteItem(@PathVariable Long id, RedirectAttributes ra) {
+        BirItem x = items.findById(id).orElse(null);
+        if (x == null) return "redirect:/Accounting/Bir";
+        items.delete(x);
+        ra.addFlashAttribute("success", x.form + " removed.");
+        return "redirect:/Accounting/Bir?year=" + x.year + "&q=" + x.quarter;
+    }
+
     static BirService.Quarter quarter(String year, String q) {
         BirService.Quarter now = BirService.Quarter.of(LocalDate.now());
         try { int y = Integer.parseInt(year), n = Integer.parseInt(q); if (n >= 1 && n <= 4) return new BirService.Quarter(y, n); } catch (Exception ignored) { }
@@ -54,6 +87,7 @@ public class BirController {
         model.addAttribute("qt", qt);
         model.addAttribute("prev", qt.q() == 1 ? new BirService.Quarter(qt.year() - 1, 4) : new BirService.Quarter(qt.year(), qt.q() - 1));
         model.addAttribute("next", qt.q() == 4 ? new BirService.Quarter(qt.year() + 1, 1) : new BirService.Quarter(qt.year(), qt.q() + 1));
+        model.addAttribute("items", items.findByYearAndQuarterOrderByDueDateAscIdAsc(qt.year(), qt.q()));
         model.addAttribute("payees", payees);
         model.addAttribute("atcs", bir.byAtc(payees));
         model.addAttribute("ewtTotal", payees.stream().map(BirService.Payee::getTotalTax).reduce(BigDecimal.ZERO, BigDecimal::add));

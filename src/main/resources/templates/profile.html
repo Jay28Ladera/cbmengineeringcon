@@ -94,6 +94,38 @@
           </form>
         </div>
       </section>
+
+      <!-- Optional second step at sign-in -->
+      <section class="panel mt-4" id="login-step">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-shield-lock"></i>Second step at sign-in</h2>
+          <span class="status" th:classappend="${loginStep.on} ? 'status-approved' : ''" th:text="${loginStep.app ? 'On: authenticator app' : (loginStep.email ? 'On: code by email' : 'Off')}"></span>
+        </div>
+        <div class="panel-body p-4">
+          <p class="text-muted small mb-3">Optional. After your password, the portal also asks for a 6-digit code, so a stolen password alone can't open your account.</p>
+
+          <div th:if="${stepQr != null}" class="mb-3">
+            <p class="mb-2">1. In Google Authenticator or Microsoft Authenticator, add an account and scan this QR code.</p>
+            <img th:src="${stepQr}" width="220" height="220" alt="QR code for the authenticator app" />
+            <p class="small text-muted">Can't scan? Type this key: <span class="mono" th:text="${stepKey}"></span></p>
+            <form th:action="@{/profile/login-step/confirm-app}" method="post" class="d-flex flex-wrap gap-2 align-items-end">
+              <div><label class="form-label" for="ls1">2. Type the code it shows</label><input id="ls1" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required /></div>
+              <button class="btn btn-primary" type="submit">Turn on</button>
+            </form>
+          </div>
+          <form th:if="${stepSetup == 'EMAIL'}" th:action="@{/profile/login-step/confirm-email}" method="post" class="d-flex flex-wrap gap-2 align-items-end mb-3">
+            <div><label class="form-label" for="ls2">Type the code we emailed you</label><input id="ls2" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="10" required /></div>
+            <button class="btn btn-primary" type="submit">Turn on</button>
+          </form>
+
+          <form th:action="@{/profile/login-step/app}" method="post" class="d-flex flex-wrap gap-2 align-items-end" th:if="${stepSetup == null}">
+            <div><label class="form-label" for="ls3">Current password</label><input id="ls3" type="password" name="password" class="form-control" autocomplete="current-password" required /></div>
+            <button class="btn btn-outline" type="submit"><i class="bi bi-qr-code"></i><span th:text="${loginStep.app} ? 'Set up a new phone' : 'Use an authenticator app'"></span></button>
+            <button class="btn btn-outline" type="submit" th:unless="${loginStep.email}" th:formaction="@{/profile/login-step/email}"><i class="bi bi-envelope"></i>Use a code by email</button>
+            <button class="btn btn-ghost" type="submit" th:if="${loginStep.on}" th:formaction="@{/profile/login-step/off}">Turn off</button>
+          </form>
+        </div>
+      </section>
     </main>
   </div>
 </div>

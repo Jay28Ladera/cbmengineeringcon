@@ -109,11 +109,12 @@ public class ClientBillingService {
         if (ret == null || ret.signum() < 0 || ret.compareTo(BigDecimal.valueOf(50)) > 0) throw new IllegalArgumentException("Retention % must be 0 to 50.");
         boolean billed = billings.findByJobOrderIdOrderByIdAsc(jobId).stream().anyMatch(b -> !"VOID".equals(b.status));
         String mode = "NONE".equals(vatMode) ? "NONE" : "VAT";
-        String bs = "LUMP".equals(basis) ? "LUMP" : "ITEMS";
+        String bs = "LUMP".equals(basis) || "PROG".equals(basis) ? basis : "ITEMS";
         if (billed && !mode.equals(c.vatMode)) throw new IllegalStateException("VAT can't change once the job has billings.");
         if (billed && dp.compareTo(c.dpPct) != 0 && s.dpBilled().signum() > 0) throw new IllegalStateException("The downpayment % can't change after the downpayment was billed.");
         boolean progress = billings.findByJobOrderIdOrderByIdAsc(jobId).stream().anyMatch(b -> "PROGRESS".equals(b.kind) && !"VOID".equals(b.status));
-        if (progress && !bs.equals(c.basis)) throw new IllegalStateException("The billing basis can't change after a progress billing.");
+        // PROG and LUMP both bill one overall %, so switching between them is safe
+        if (progress && !bs.equals(c.basis) && ("ITEMS".equals(bs) || "ITEMS".equals(c.basis))) throw new IllegalStateException("The billing basis can't change after a progress billing.");
         c.contractAmount = r2(amount); c.vatMode = mode; c.dpPct = dp; c.retentionPct = ret;
         c.cwtRate = cwt == null || cwt.signum() < 0 ? BigDecimal.ZERO : cwt;
         c.termDays = termDays == null || termDays < 0 ? 15 : termDays; c.basis = bs;
@@ -167,7 +168,7 @@ public class ClientBillingService {
         JobOrder j = job(c.jobOrderId);
         Quotation q = j.getQuotation();
         List<Scope> out = new ArrayList<>();
-        if ("LUMP".equals(c.basis) || q == null || q.getLineItems().isEmpty() || q.getSubtotal().signum() == 0) {
+        if (!"ITEMS".equals(c.basis) || q == null || q.getLineItems().isEmpty() || q.getSubtotal().signum() == 0) {
             out.add(new Scope(null, q != null && q.getInquiry() != null ? "Contract works · " + q.getInquiry().getProjectName() : "Contract works", c.contractAmount));
             return out;
         }
@@ -329,6 +330,14 @@ public class ClientBillingService {
 
     // ================================================================== approval
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.FlowService flows;
+    private static final com.asmsi.admin_system.service.FlowService.Step BILLING_APPROVE = com.asmsi.admin_system.service.FlowService.Step.BILLING_APPROVE;
+
+    /** People who approve client billings: those ticked for it in Users, or else whoever approves payment vouchers. */
+    public List<User> approvers() { return flows.assigned(BILLING_APPROVE) ? flows.people(BILLING_APPROVE) : approvals.approvers(); }
+    public boolean canApprove(User u) { return flows.assigned(BILLING_APPROVE) ? flows.can(u, BILLING_APPROVE) : approvals.canApprove(u); }
+
     @Transactional
     public void submit(ClientBilling b, User by) {
         if (!b.isEditable()) throw new IllegalStateException("Only a draft can be submitted.");
@@ -336,7 +345,7 @@ public class ClientBillingService {
         b.status = "FOR_APPROVAL"; b.submittedAt = LocalDateTime.now(); b.returnNote = null;
         billings.save(b);
         String jobLabel = jobLabel(b.jobOrderId);
-        for (User a : approvals.approvers()) {
+        for (User a : approvers()) {
             if (a.getId().equals(by.getId()) || a.getEmail() == null) continue;
             String subject = "Billing for approval: " + b.number + " · " + jobLabel + " · ₱" + peso(b.amountDue);
             email.sendHtml(a.getEmail(), null, by.getEmail(), subject, approvals.mail("<p>" + esc(by.getName()) + " prepared a client billing for your approval.</p>"
@@ -349,7 +358,7 @@ public class ClientBillingService {
     @Transactional
     public void approve(ClientBilling b, User by) {
         if (!"FOR_APPROVAL".equals(b.status)) throw new IllegalStateException(b.number + " is not waiting for approval.");
-        if (!approvals.canApprove(by)) throw new IllegalStateException("You are not set up to approve billings. An administrator can tick \"Approves payment vouchers and client billings\" for you in Users.");
+        if (!canApprove(by)) throw new IllegalStateException("You are not set up to approve billings. An administrator can tick \"Approves client billings\" for you in Users.");
         UserSignature sig = signatures.findById(by.getId()).orElseThrow(() -> new IllegalStateException("Save your signature on My profile first."));
         JobContract c = contract(b.jobOrderId);
         if ("PROGRESS".equals(b.kind)) { compute(b, c); if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing left to bill on this draft."); }

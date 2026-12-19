@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Week / month / quarter / year buttons and a date range for a report. The caller may nest more filters in its own hidden fields.
+     from, to: the dates shown (may be null); extra: other query parameters to keep, e.g. 'office=2'; all: offer "All dates" -->
+<form class="page-actions d-flex flex-wrap gap-2 align-items-end no-print" method="get" th:fragment="filter(from, to, extra, all)">
+  <div class="btn-group flex-wrap">
+    <a class="btn btn-sm" th:if="${all}" th:classappend="${from == null and to == null} ? 'btn-primary' : 'btn-outline'" th:href="${'?' + extra}">All dates</a>
+    <a class="btn btn-sm" th:each="p : ${@periods.all()}" th:classappend="${p.is(from, to)} ? 'btn-primary' : 'btn-outline'"
+       th:href="${'?from=' + p.from() + '&to=' + p.to() + (#strings.isEmpty(extra) ? '' : '&' + extra)}" th:text="${p.label()}"></a>
+  </div>
+  <div><label class="form-label small mb-0" for="rf">From</label><input id="rf" type="date" name="from" class="form-control form-control-sm" th:value="${from}" /></div>
+  <div><label class="form-label small mb-0" for="rt">To</label><input id="rt" type="date" name="to" class="form-control form-control-sm" th:value="${to}" /></div>
+  <th:block th:unless="${#strings.isEmpty(extra)}"><input type="hidden" th:each="kv : ${#strings.arraySplit(extra, '&')}" th:name="${#strings.substringBefore(kv, '=')}" th:value="${#strings.substringAfter(kv, '=')}" /></th:block>
+  <button class="btn btn-sm btn-outline" type="submit">Show</button>
+  <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+</form>
+</body>
+</html>

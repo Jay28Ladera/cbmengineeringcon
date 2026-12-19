@@ -15,6 +15,11 @@ public class Supplier {
     @Column(length = 40) public String tin;
     /** VAT-registered supplier: their invoices carry 12% input VAT. Null = not stated (treated as VAT-registered). */
     @Column(name = "vat_registered") public Boolean vatRegistered;
+    /** VAT-registered, but their quoted prices are before VAT: 12% is added on top of their purchase orders. */
+    @Column(name = "vat_exclusive") public Boolean vatExclusive;
+    public boolean isVatEx() { return isVat() && Boolean.TRUE.equals(vatExclusive); }
+    /** NO, EX or YES: the choice on the supplier form. */
+    public String vatChoice() { return !isVat() ? "NO" : isVatEx() ? "EX" : "YES"; }
     /** Expanded withholding tax withheld when paying them, in percent: 1 (goods), 2 (services), 5, 10, 15, or 0 (none). Null = 1. */
     @Column(name = "ewt_rate", precision = 5, scale = 2) public java.math.BigDecimal ewtRate;
     public boolean isVat() { return vatRegistered == null || vatRegistered; }

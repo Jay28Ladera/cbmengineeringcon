@@ -49,13 +49,22 @@
         </div>
       </div>
 
+      <section class="panel mb-4">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-building"></i>By office or store</h2>
+          <div class="d-flex gap-2"><a class="btn btn-sm btn-ghost" th:if="${access.contains('REPORTS')}" th:href="@{/Reports/AdminExpenseListing(from=${month.atDay(1)},to=${month.atEndOfMonth()})}">Set or change the office of an expense</a>
+            <button class="btn btn-sm btn-outline" type="button" data-open-dialog="officeDialog"><i class="bi bi-pencil"></i>Edit offices</button></div></div>
+        <div class="table-wrap"><table class="data-table"><tbody>
+          <tr th:each="o : ${byOffice}"><td th:text="${o.name()}"></td><td class="money" th:text="${#numbers.formatDecimal(o.amount(), 1, 'COMMA', 2, 'POINT')}"></td></tr>
+        </tbody></table></div>
+      </section>
+
       <section class="panel">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-calendar2-check"></i>Monthly expenses</h2>
           <button class="btn btn-sm btn-outline" type="button" data-fill="recDialog" data-title="Add monthly expense"><i class="bi bi-plus-lg"></i>Add</button></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(recurring)}"><table class="data-table">
           <thead><tr><th>Expense</th><th>Supplier</th><th>Account</th><th class="num">Day</th><th class="money">Usual amount</th><th>This month</th><th class="actions"></th></tr></thead>
           <tbody><tr th:each="r : ${recurring}" th:classappend="${!r.active} ? ' row-void'">
-            <td th:text="${r.description}"></td>
+            <td><span th:text="${r.description}"></span><div class="cell-sub" th:if="${r.officeId != null and officeMap.get(r.officeId) != null}" th:text="${officeMap.get(r.officeId).name}"></div></td>
             <td th:text="${supplierMap.get(r.supplierId) != null ? supplierMap.get(r.supplierId).name : ''}"></td>
             <td class="small" th:text="${accountMap.get(r.accountId) != null ? accountMap.get(r.accountId).label : ''}"></td>
             <td class="num" th:text="${r.dayOfMonth}"></td>
@@ -67,10 +76,22 @@
                 <input name="invoiceNo" class="form-control form-control-sm" style="width:100px" placeholder="Invoice no." aria-label="Invoice number" />
                 <button class="btn btn-sm btn-primary" type="submit">Bill this month</button></form></td>
             <td class="actions"><button type="button" class="btn btn-sm btn-ghost" data-fill="recDialog"
-              th:attr="data-title=${'Edit ' + r.description},data-f-id=${r.id},data-f-supplier-id=${r.supplierId},data-f-description=${r.description},data-f-account-id=${r.accountId},data-f-job-order-id=${r.jobOrderId},data-f-amount=${r.amount},data-f-vat-mode=${r.vatMode},data-f-ewt-rate=${r.ewtRate.stripTrailingZeros().toPlainString()},data-f-day-of-month=${r.dayOfMonth},data-f-due-days=${r.dueDays},data-f-active=${r.active}">Edit</button></td></tr></tbody>
+              th:attr="data-title=${'Edit ' + r.description},data-f-id=${r.id},data-f-supplier-id=${r.supplierId},data-f-description=${r.description},data-f-account-id=${r.accountId},data-f-job-order-id=${r.jobOrderId},data-f-office-id=${r.officeId},data-f-amount=${r.amount},data-f-vat-mode=${r.vatMode},data-f-ewt-rate=${r.ewtRate.stripTrailingZeros().toPlainString()},data-f-day-of-month=${r.dayOfMonth},data-f-due-days=${r.dueDays},data-f-active=${r.active}">Edit</button></td></tr></tbody>
         </table></div>
         <div class="panel-body text-muted small" th:if="${#lists.isEmpty(recurring)}">None yet. Add rent, internet, electricity, water and other monthly bills.</div>
       </section>
+      <dialog class="app-dialog app-dialog-sm" id="officeDialog" aria-labelledby="officeTitle">
+        <form th:action="@{/Accounting/AdminExpenses/offices}" method="post">
+          <header class="dialog-header"><div><h2 id="officeTitle">Offices and stores</h2><p>Switch off one you no longer use; its past expenses stay under it.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="officeDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <div class="d-flex gap-2 align-items-center mb-2" th:each="o : ${offices}"><input type="hidden" name="o_id" th:value="${o.id}" />
+              <input name="o_name" class="form-control" maxlength="80" th:value="${o.name}" required aria-label="Office name" />
+              <label class="oc-switch"><input type="checkbox" name="o_active" th:value="${o.id}" th:checked="${o.active}" /><span></span>Active</label></div>
+            <label class="form-label mt-2" for="oNew">Add another</label><input id="oNew" name="newName" class="form-control" maxlength="80" />
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="officeDialog">Cancel</button><button type="submit" class="btn btn-primary">Save</button></footer>
+        </form>
+      </dialog>
       <dialog class="app-dialog" id="recDialog">
         <form th:action="@{/Accounting/AdminExpenses/recurring}" method="post">
           <input type="hidden" name="id" />
@@ -81,6 +102,7 @@
             <div class="col-md-6"><label class="form-label" for="e2">Description <span class="req">*</span></label><input id="e2" name="description" class="form-control" maxlength="300" required placeholder="Office rent" /></div>
             <div class="col-md-6"><label class="form-label" for="e3">Account</label><select id="e3" name="accountId" class="form-select"><option th:each="a : ${expenseAccounts}" th:value="${a.id}" th:text="${a.label}"></option></select></div>
             <div class="col-md-6"><label class="form-label" for="e4">Job order</label><select id="e4" name="jobOrderId" class="form-select"><option value="">Office</option><option th:each="j : ${jobs}" th:value="${j.id()}" th:text="${j.label()}"></option></select></div>
+            <div class="col-md-12"><label class="form-label" for="e10">Office or store</label><select id="e10" name="officeId" class="form-select"><option value="">Not set</option><option th:each="o : ${offices}" th:if="${o.active}" th:value="${o.id}" th:text="${o.name}"></option></select></div>
             <div class="col-md-4"><label class="form-label" for="e5">Usual amount <span class="req">*</span></label><input id="e5" name="amount" class="form-control text-end" inputmode="decimal" required /></div>
             <div class="col-md-4"><label class="form-label" for="e6">VAT</label><select id="e6" name="vatMode" class="form-select"><option value="INCLUSIVE">Includes 12% VAT</option><option value="EXCLUSIVE">VAT added</option><option value="NONE">No VAT</option></select></div>
             <div class="col-md-4"><label class="form-label" for="e7">EWT %</label><select id="e7" name="ewtRate" class="form-select"><option value="0">None</option><option value="5">5% · rent</option><option value="1">1%</option><option value="2">2%</option><option value="10">10%</option></select></div>

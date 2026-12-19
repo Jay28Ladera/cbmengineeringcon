@@ -10,19 +10,7 @@
       <div class="page-header">
         <div><div class="page-eyebrow">Accounting</div><h1 class="page-title">Income statement</h1>
           <p class="page-sub" th:text="${'For ' + #temporals.format(s.from(), 'MMMM d, yyyy') + ' to ' + #temporals.format(s.to(), 'MMMM d, yyyy') + ', compared with ' + #temporals.format(s.priorFrom(), 'MMM d') + ' – ' + #temporals.format(s.priorTo(), 'MMM d, yyyy') + '. Amounts net of VAT.'}"></p></div>
-        <form class="page-actions d-flex flex-wrap gap-2 align-items-end" method="get">
-          <div class="btn-group">
-            <a class="btn btn-sm btn-outline" th:href="@{/Accounting/IncomeStatement(preset='month')}">This month</a>
-            <a class="btn btn-sm btn-outline" th:href="@{/Accounting/IncomeStatement(preset='lastmonth')}">Last month</a>
-            <a class="btn btn-sm btn-outline" th:href="@{/Accounting/IncomeStatement(preset='quarter')}">Quarter</a>
-            <a class="btn btn-sm btn-outline" th:href="@{/Accounting/IncomeStatement(preset='year')}">This year</a>
-            <a class="btn btn-sm btn-outline" th:href="@{/Accounting/IncomeStatement(preset='lastyear')}">Last year</a>
-          </div>
-          <div><label class="form-label small mb-0" for="sf">From</label><input id="sf" type="date" name="from" class="form-control form-control-sm" th:value="${s.from()}" /></div>
-          <div><label class="form-label small mb-0" for="st">To</label><input id="st" type="date" name="to" class="form-control form-control-sm" th:value="${s.to()}" /></div>
-          <button class="btn btn-sm btn-outline" type="submit">Show</button>
-          <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
-        </form>
+        <form th:replace="~{fragments/report :: filter(${s.from()}, ${s.to()}, null, false)}"></form>
       </div>
       <section class="panel">
         <div class="table-wrap"><table class="data-table fs-table">

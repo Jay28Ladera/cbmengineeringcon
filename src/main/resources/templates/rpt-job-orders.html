@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Job order listing')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Reports" data-title="Job order listing">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Job order listing</h1><p class="page-sub">Job orders by date, with the client, contract amount and status.</p></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, ${extra}, true)}"></form>
+      </div>
+      <div class="kpi-grid" th:unless="${#lists.isEmpty(counts)}">
+        <div class="kpi" th:each="c : ${counts}"><div class="kpi-label" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(c.status(), '_', ' ')))}"></div><div class="kpi-value" th:text="${c.count()}"></div>
+          <div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(c.amount(), 1, 'COMMA', 2, 'POINT')}"></div></div>
+      </div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-briefcase"></i>Job orders <span class="count-badge" th:text="${#lists.size(rows)}"></span></h2>
+          <form method="get" class="d-flex gap-2 no-print"><input type="hidden" name="from" th:value="${from}" /><input type="hidden" name="to" th:value="${to}" />
+            <select name="by" class="form-select form-select-sm" aria-label="Which date" onchange="this.form.requestSubmit()"><option value="created" th:selected="${by == 'created'}">By date created</option><option value="completed" th:selected="${by == 'completed'}">By date completed</option></select>
+            <select name="status" class="form-select form-select-sm" aria-label="Status" onchange="this.form.requestSubmit()"><option value="">All statuses</option><option th:each="s : ${statuses}" th:value="${s}" th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(s, '_', ' ')))}" th:selected="${s == status}"></option></select></form></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Date</th><th>Job order</th><th>Client</th><th>Project</th><th class="money">Contract</th><th>Status</th><th>Completed</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}">
+            <td class="text-nowrap" th:text="${#temporals.format(r.job().createdAt, 'MMM d, yyyy')}"></td>
+            <td><a th:if="${access.contains('IMPLEMENTATION')}" class="mono" th:href="@{/JobOrders/{id}(id=${r.job().id})}" th:text="${r.job().jobOrderNumber ?: 'JO #' + r.job().id}"></a><span th:unless="${access.contains('IMPLEMENTATION')}" class="mono" th:text="${r.job().jobOrderNumber ?: 'JO #' + r.job().id}"></span></td>
+            <td th:text="${r.client()}"></td><td class="cell-wrap" th:text="${r.project()}"></td>
+            <td class="money" th:text="${#numbers.formatDecimal(r.amount(), 1, 'COMMA', 2, 'POINT')}"></td>
+            <td th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(r.job().status, '_', ' ')))}"></td>
+            <td class="text-nowrap" th:text="${r.job().completedAt != null ? #temporals.format(r.job().completedAt, 'MMM d, yyyy') : ''}"></td></tr></tbody>
+          <tfoot><tr class="tb-total"><td colspan="4">Total</td><td class="money" th:text="${#numbers.formatDecimal(total, 1, 'COMMA', 2, 'POINT')}"></td><td colspan="2"></td></tr></tfoot>
+        </table></div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(rows)}">No job orders match these dates.</div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

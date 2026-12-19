@@ -43,6 +43,10 @@ public class FinanceController {
         this.lookups = lookups; this.auth = auth;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+    private static final com.asmsi.admin_system.service.FlowService.Step OVERRIDE = com.asmsi.admin_system.service.FlowService.Step.PERIOD_OVERRIDE;
+    private boolean mayOverride() { return flows.can(auth.getCurrentUser(), OVERRIDE); }
+
     private String me() { var u = auth.getCurrentUser(); return u == null ? "system" : u.getName(); }
 
     // ================================================================== dashboard
@@ -93,6 +97,7 @@ public class FinanceController {
     private static LocalDate[] period(String from, String to, String preset) {
         LocalDate today = LocalDate.now();
         if (preset != null) switch (preset) {
+            case "week" -> { LocalDate w = today.with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY)); return new LocalDate[]{w, w.plusDays(6)}; }
             case "month" -> { return new LocalDate[]{today.withDayOfMonth(1), YearMonth.now().atEndOfMonth()}; }
             case "lastmonth" -> { YearMonth p = YearMonth.now().minusMonths(1); return new LocalDate[]{p.atDay(1), p.atEndOfMonth()}; }
             case "quarter" -> { int q = (today.getMonthValue() - 1) / 3; LocalDate s = LocalDate.of(today.getYear(), q * 3 + 1, 1); return new LocalDate[]{s, s.plusMonths(3).minusDays(1)}; }
@@ -140,6 +145,8 @@ public class FinanceController {
     @Transactional(readOnly = true)
     public String closing(Model model) {
         model.addAttribute("lock", finance.lock());
+        model.addAttribute("mayOverride", mayOverride());
+        model.addAttribute("overrideNames", flows.names(OVERRIDE));
         model.addAttribute("closes", closes.findAllByOrderByYearDesc());
         model.addAttribute("lastMonthEnd", YearMonth.now().minusMonths(1).atEndOfMonth());
         model.addAttribute("lastYear", LocalDate.now().getYear() - 1);
@@ -150,8 +157,29 @@ public class FinanceController {
     @PostMapping("/Accounting/Closing/lock")
     public String lock(@RequestParam(required = false) String through, RedirectAttributes ra) {
         LocalDate d = date(through);
-        finance.lockThrough(d, me());
-        ra.addFlashAttribute("success", d == null ? "All periods are open again." : "Books closed through " + d + ". Nothing can be posted on or before that date.");
+        try {
+            if (d == null && !blank(through)) throw new IllegalArgumentException("Enter a valid date.");
+            finance.changeLock(d, mayOverride(), me());
+            ra.addFlashAttribute("success", d == null ? "All periods are open again." : "Books closed through " + d + ". Nothing can be posted on or before that date.");
+        } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
+        return "redirect:/Accounting/Closing";
+    }
+
+    @PostMapping("/Accounting/Closing/override")
+    public String override(@RequestParam(required = false) String from, @RequestParam(required = false) String hours, @RequestParam(required = false) String reason, RedirectAttributes ra) {
+        try {
+            if (!mayOverride()) throw new IllegalStateException("Only " + flows.names(OVERRIDE) + " can override a closed period.");
+            BigDecimal h = num(hours);
+            PeriodLock l = finance.override(date(from), h == null ? 0 : h.intValue(), reason, me());
+            ra.addFlashAttribute("success", "Closed dates from " + l.openFrom + " accept postings until " + l.openUntil.format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm a")) + ".");
+        } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
+        return "redirect:/Accounting/Closing";
+    }
+
+    @PostMapping("/Accounting/Closing/override/end")
+    public String endOverride(RedirectAttributes ra) {
+        finance.endOverride();
+        ra.addFlashAttribute("success", "Override ended. Closed dates refuse postings again.");
         return "redirect:/Accounting/Closing";
     }
 
@@ -167,6 +195,10 @@ public class FinanceController {
 
     @PostMapping("/Accounting/Closing/year/{id}/reopen")
     public String reopen(@PathVariable Long id, RedirectAttributes ra) {
+        if (!mayOverride()) {
+            ra.addFlashAttribute("error", "Only " + flows.names(OVERRIDE) + " can reopen a closed year.");
+            return "redirect:/Accounting/Closing";
+        }
         closes.findById(id).ifPresent(c -> {
             try { finance.reopenYear(c, me()); ra.addFlashAttribute("success", c.year + " reopened; its closing entry was undone."); }
             catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
@@ -178,8 +210,13 @@ public class FinanceController {
 
     @GetMapping("/Reports/ProjectProfitability")
     @Transactional(readOnly = true)
-    public String profitability(Model model) {
-        List<FinanceService.JobProfit> jobs = finance.jobs(LocalDate.of(2000, 1, 1), LocalDate.of(2999, 12, 31));
+    public String profitability(@RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
+        LocalDate f = date(from), t = date(to);
+        boolean ranged = f != null || t != null;
+        LocalDate a = f == null ? LocalDate.of(2000, 1, 1) : f, b = t == null ? LocalDate.of(2999, 12, 31) : t;
+        List<FinanceService.JobProfit> jobs = finance.jobs(a, b).stream()
+                .filter(j -> !ranged || j.revenue().signum() != 0 || j.getCost().signum() != 0).toList();
+        model.addAttribute("from", f); model.addAttribute("to", t); model.addAttribute("ranged", ranged);
         BigDecimal rev = BigDecimal.ZERO, cost = BigDecimal.ZERO, contract = BigDecimal.ZERO, committed = BigDecimal.ZERO;
         for (var j : jobs) { rev = rev.add(j.revenue()); cost = cost.add(j.getCost()); contract = contract.add(FinanceService.z(j.contract())); committed = committed.add(j.committed()); }
         model.addAttribute("jobs", jobs);
@@ -216,9 +253,12 @@ public class FinanceController {
 
     @GetMapping("/Reports/ProjectMonthlySummary")
     @Transactional(readOnly = true)
-    public String monthly(@RequestParam(required = false) String year, Model model) {
+    public String monthly(@RequestParam(required = false) String year, @RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
         int y; try { y = Integer.parseInt(year); } catch (Exception e) { y = LocalDate.now().getYear(); }
-        var rows = finance.monthly(LocalDate.of(y, 1, 1), LocalDate.of(y, 12, 31));
+        LocalDate t = Optional.ofNullable(date(to)).orElse(LocalDate.of(y, 12, 31));
+        LocalDate f = Optional.ofNullable(date(from)).orElse(LocalDate.of(to == null ? y : t.getYear(), 1, 1));
+        var rows = finance.monthly(f, t);
+        model.addAttribute("from", f); model.addAttribute("to", t);
         Map<YearMonth, BigDecimal[]> byMonth = new TreeMap<>();
         for (var r : rows) {
             BigDecimal[] v = byMonth.computeIfAbsent(r.month(), k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
@@ -232,13 +272,17 @@ public class FinanceController {
 
     // ================================================================== inventory reports
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.pos.PosStockService storeStock;
+
     @GetMapping("/Reports/InventorySummary")
     @Transactional(readOnly = true)
     public String inventorySummary(Model model) {
         List<Material> ms = materials.findAllByOrderByNameAsc();
         BigDecimal value = ms.stream().map(Material::getStockValue).reduce(BigDecimal.ZERO, BigDecimal::add);
-        model.addAttribute("materials", ms); model.addAttribute("value", value);
-        model.addAttribute("ledgerValue", ledger.balanceOf(ledger.id(Acct.INVENTORY), LocalDate.now()));
+        // Account 1200 holds the warehouse and the stores; this report lists the warehouse, so the stores' part is taken out.
+        BigDecimal stores = storeStock.ledgerValue();
+        model.addAttribute("materials", ms); model.addAttribute("value", value); model.addAttribute("storeValue", stores);
+        model.addAttribute("ledgerValue", ledger.balanceOf(ledger.id(Acct.INVENTORY), LocalDate.now()).subtract(stores));
         model.addAttribute("low", ms.stream().filter(Material::isLow).count());
         model.addAttribute("categoryMap", lookups.categoryMap());
         model.addAttribute("activePage", "report-inventory-summary");

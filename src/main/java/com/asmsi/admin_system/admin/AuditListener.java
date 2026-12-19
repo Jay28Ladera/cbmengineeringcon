@@ -46,14 +46,15 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
     static final char SEP = '\u001f';
 
     /** Never logged. */
-    private static final Set<String> SKIP = Set.of("AuditEntry", "PasswordResetToken", "StaffActivation");
+    private static final Set<String> SKIP = Set.of("AuditEntry", "PasswordResetToken", "StaffActivation", "AttachmentData", "PosHold");
     /** Logged as a count per save. */
     private static final Set<String> SUMMARY = Set.of("TimeEntry", "TimesheetRow", "PayrollResult", "JournalLine",
-            "StockMovement", "AttendanceLog", "MarketPrice", "BiometricUser", "StatementLine", "PayLine", "DepreciationLine");
+            "StockMovement", "AttendanceLog", "MarketPrice", "BiometricUser", "StatementLine", "PayLine", "DepreciationLine",
+            "PosSaleLine", "PosPayment", "PosStock", "PosStockMove", "PosTransferLine", "PosReturnLine");
     /** Fields whose value is never shown. */
-    private static final Set<String> SECRET = Set.of("password", "resetToken", "token", "tokenHash", "apiKey", "secret", "signToken", "publicToken");
+    private static final Set<String> SECRET = Set.of("password", "resetToken", "token", "tokenHash", "apiKey", "secret", "pendingSecret", "signToken", "publicToken", "pinHash", "clientKey");
     /** Bookkeeping fields that change on their own. */
-    private static final Set<String> NOISE = Set.of("updatedAt", "lastSeen", "lastLogin", "version", "lastSeenAt");
+    private static final Set<String> NOISE = Set.of("updatedAt", "lastSeen", "lastLogin", "version", "lastSeenAt", "lastStep");
     private static final List<String> LABEL_FIELDS = List.of("number", "quotationNumber", "jobOrderNumber", "code", "username",
             "name", "title", "fullName", "projectName", "description", "reference", "memo", "kind");
 
@@ -177,10 +178,10 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
         if (pkg.endsWith(".accounting")) return "Accounting";
         if (pkg.endsWith(".admin")) return "Administration";
         if (pkg.endsWith(".inventory"))
-            return n.startsWith("Canvass") || n.startsWith("Purchase") || n.equals("Supplier") || n.equals("MarketPrice") ? "Purchasing" : "Inventory";
+            return n.startsWith("Canvass") || n.startsWith("Purchase") || n.equals("Supplier") || n.equals("MarketPrice") || n.startsWith("MaterialRequest") ? "Purchasing" : "Inventory";
         if (n.startsWith("Quot") || n.startsWith("Quote") || n.equals("Inquiry")) return "Sales";
-        if (n.equals("JobOrder")) return "Projects";
-        if (n.startsWith("User") || n.equals("DepartmentAccess") || n.equals("StaffActivation")) return "Administration";
+        if (n.startsWith("Job")) return "Projects";
+        if (n.startsWith("User") || n.equals("FlowAssignment") || n.equals("Attachment") || n.equals("DepartmentAccess") || n.equals("StaffActivation")) return "Administration";
         return "HR";
     }
 

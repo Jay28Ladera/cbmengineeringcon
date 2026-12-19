@@ -293,10 +293,12 @@ public class LedgerController {
 
     // ================================================================== opening balances
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.pos.PosStockService storeStock;
+
     @GetMapping("/Opening")
     @Transactional(readOnly = true)
     public String opening(Model model) {
-        BigDecimal stock = BigDecimal.ZERO;
+        BigDecimal stock = storeStock.ledgerValue();
         for (Material m : materials.findAll()) stock = stock.add(m.getStockValue());
         Long inv = ledger.id(Acct.INVENTORY);
         BigDecimal gl = ledger.balanceOf(inv, LocalDate.now());
@@ -314,7 +316,7 @@ public class LedgerController {
 
     @PostMapping("/Opening/inventory")
     public String openingInventory(@RequestParam(required = false) String date, RedirectAttributes ra) {
-        BigDecimal stock = BigDecimal.ZERO;
+        BigDecimal stock = storeStock.ledgerValue();
         for (Material m : materials.findAll()) stock = stock.add(m.getStockValue());
         Long inv = ledger.id(Acct.INVENTORY), obe = ledger.id(Acct.OPENING_BALANCE_EQUITY);
         BigDecimal diff = Ledger.r2(stock.subtract(ledger.balanceOf(inv, LocalDate.now())));

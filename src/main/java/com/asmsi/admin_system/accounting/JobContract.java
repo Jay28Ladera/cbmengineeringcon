@@ -17,8 +17,10 @@ public class JobContract {
     /** Creditable withholding tax the client deducts (2% for contractors). */
     @Column(name = "cwt_rate", nullable = false, precision = 5, scale = 2) public BigDecimal cwtRate = new BigDecimal("2");
     @Column(name = "term_days", nullable = false) public int termDays = 15;
-    /** ITEMS = % accomplishment per quotation item; LUMP = one overall %. */
+    /** ITEMS = % accomplishment per quotation item; PROG = overall progress of the work; LUMP = lump sum or milestones (one %). */
     @Column(nullable = false, length = 6) public String basis = "ITEMS";
+    /** Months the client keeps the retention after the work is completed. */
+    @Column(name = "retention_months") public Integer retentionMonths;
     @Column(name = "client_ref", length = 80) public String clientRef;
     @Column(name = "bill_to", length = 300) public String billTo;
     @Column(name = "client_tin", length = 40) public String clientTin;
@@ -26,6 +28,9 @@ public class JobContract {
     @Column(name = "updated_at") public LocalDateTime updatedAt;
 
     public Long getId() { return jobOrderId; }
+    public int retention() { return retentionMonths == null ? 12 : retentionMonths; }
+    /** When the retention can be billed, from the day the work was completed (null until then). */
+    public java.time.LocalDate retentionDue(LocalDateTime completedAt) { return completedAt == null ? null : completedAt.toLocalDate().plusMonths(retention()); }
     public boolean isVat() { return "VAT".equals(vatMode); }
     public BigDecimal getDpAmount() { return Ledger.r2(contractAmount.multiply(dpPct).divide(BigDecimal.valueOf(100), 6, java.math.RoundingMode.HALF_UP)); }
 }

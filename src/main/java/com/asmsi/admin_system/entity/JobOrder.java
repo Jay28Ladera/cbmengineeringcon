@@ -14,6 +14,23 @@ public class JobOrder {
     @Column(nullable = false, length = 30) private String status = "PLANNED";
     @Column(nullable = false, updatable = false) private LocalDateTime createdAt;
 
+    /** Set when every prerequisite is complete and the QS/QA signals that work can proceed. */
+    @Column(name = "cleared_at") private LocalDateTime clearedAt;
+    @Column(name = "cleared_by", length = 160) private String clearedBy;
+    @Column(name = "created_by", length = 160) private String createdBy;
+    /** When the work was marked completed (retention is released some months after this). */
+    @Column(name = "completed_at") private LocalDateTime completedAt;
+
+    public LocalDateTime getClearedAt() { return clearedAt; }
+    public void setClearedAt(LocalDateTime v) { clearedAt = v; }
+    public String getClearedBy() { return clearedBy; }
+    public void setClearedBy(String v) { clearedBy = v; }
+    public String getCreatedBy() { return createdBy; }
+    public void setCreatedBy(String v) { createdBy = v; }
+    public LocalDateTime getCompletedAt() { return completedAt; }
+    public void setCompletedAt(LocalDateTime v) { completedAt = v; }
+    public boolean isCleared() { return clearedAt != null; }
+
     @PrePersist void onCreate() { createdAt = LocalDateTime.now(); }
     public Long getId() { return id; }
     public String getJobOrderNumber() { return jobOrderNumber; }

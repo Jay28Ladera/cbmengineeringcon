@@ -1,0 +1,151 @@
+package com.asmsi.admin_system.controller;
+
+import com.asmsi.admin_system.entity.*;
+import com.asmsi.admin_system.payroll.*;
+import com.asmsi.admin_system.repository.*;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.stereotype.Controller;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.*;
+
+import static com.asmsi.admin_system.controller.HrEmployeeController.*;
+
+/**
+ * My HR: each signed-in employee's own payslips (locked payrolls only), leave and overtime. The account is
+ * matched to the employee record through the organizational chart, and nothing here takes an employee id
+ * from the request, so nobody can open another person's records.
+ */
+@Controller
+@RequestMapping("/MyHR")
+public class MyHrController {
+
+    public record Slip(PayrollPeriod period, BigDecimal gross, BigDecimal deductions, BigDecimal net) {}
+    public record LeaveRow(LeaveRequest leave, String kindLabel) {}
+
+    private final EmployeeRepository employees;
+    private final OrganizationNodeRepository nodes;
+    private final PayrollPeriodRepository periods;
+    private final PayrollResultRepository results;
+    private final PayrollService payroll;
+    private final LeaveService leave;
+    private final LeaveRequestRepository leaveRequests;
+    private final OtRequestRepository otRequests;
+    private final AttendanceService attendance;
+
+    public MyHrController(EmployeeRepository employees, OrganizationNodeRepository nodes, PayrollPeriodRepository periods,
+                          PayrollResultRepository results, PayrollService payroll, LeaveService leave,
+                          LeaveRequestRepository leaveRequests, OtRequestRepository otRequests, AttendanceService attendance) {
+        this.employees = employees; this.nodes = nodes; this.periods = periods; this.results = results; this.payroll = payroll;
+        this.leave = leave; this.leaveRequests = leaveRequests; this.otRequests = otRequests; this.attendance = attendance;
+    }
+
+    private Employee mine(User me) {
+        if (me == null) return null;
+        for (OrganizationNode n : nodes.findByAccountUserId(me.getId())) {
+            Employee e = employees.findByOrgNodeId(n.getId()).orElse(null);
+            if (e != null) return e;
+        }
+        return null;
+    }
+
+    private PayLine myLine(PayrollPeriod p, Employee e) {
+        if (!p.isLocked() || results.findByPeriodId(p.getId()).isEmpty()) return null;
+        for (PayLine l : payroll.lines(p)) if (e.getId().equals(l.employeeId) && l.hasActivity()) return l;
+        return null;
+    }
+
+    @GetMapping
+    @Transactional(readOnly = true)
+    public String page(@AuthenticationPrincipal User me, Model model) {
+        Employee e = mine(me);
+        model.addAttribute("activePage", "my-hr");
+        model.addAttribute("employee", e);
+        if (e == null) return "my-hr";
+        int year = LocalDate.now().getYear();
+        List<Slip> slips = new ArrayList<>();
+        int looked = 0;
+        for (PayrollPeriod p : periods.findAllByOrderByStartDateDesc()) {
+            if (!p.isLocked()) continue;
+            if (++looked > 24) break; // about a year of cut-offs
+            PayLine l = myLine(p, e);
+            if (l != null) slips.add(new Slip(p, l.grossPay, l.totalDeductions, l.netPay));
+        }
+        List<LeaveRow> leaves = new ArrayList<>();
+        for (LeaveRequest l : leaveRequests.findTop50ByEmployeeIdOrderByStartDateDesc(e.getId())) leaves.add(new LeaveRow(l, LeaveService.label(l.getKind())));
+        List<LeaveService.Balance> balances = new ArrayList<>();
+        for (LeaveKind k : LeaveService.allKinds()) if (k.usesCredits) {
+            LeaveService.Balance b = leave.balance(e.getId(), year, k.code);
+            if (b.credits().signum() > 0 || b.used().signum() > 0) balances.add(b);
+        }
+        model.addAttribute("year", year);
+        model.addAttribute("slips", slips);
+        model.addAttribute("leaves", leaves);
+        model.addAttribute("balances", balances);
+        model.addAttribute("kinds", LeaveService.activeKinds());
+        model.addAttribute("ot", otRequests.findTop30ByEmployeeIdOrderByWorkDateDesc(e.getId()));
+        model.addAttribute("today", LocalDate.now().toString());
+        return "my-hr";
+    }
+
+    @GetMapping("/payslip/{periodId}")
+    @Transactional(readOnly = true)
+    public String payslip(@PathVariable Long periodId, @AuthenticationPrincipal User me, Model model) {
+        Employee e = mine(me);
+        PayrollPeriod p = periods.findById(periodId).orElse(null);
+        PayLine l = e == null || p == null ? null : myLine(p, e);
+        if (l == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        model.addAttribute("period", p);
+        model.addAttribute("pages", List.of(List.of(l)));
+        model.addAttribute("settings", payroll.settings());
+        return "hr-payslips";
+    }
+
+    @PostMapping("/leave")
+    public String fileLeave(@AuthenticationPrincipal User me, @RequestParam(required = false) String kind, @RequestParam(required = false) String startDate,
+                            @RequestParam(required = false) String endDate, @RequestParam(defaultValue = "false") boolean halfDay,
+                            @RequestParam(required = false) String reason, RedirectAttributes ra) {
+        return act(me, ra, e -> {
+            leave.file(e.getId(), kind, parseDate(startDate), parseDate(endDate), halfDay, reason, me.getName());
+            return "Leave filed. You'll see here when it's approved.";
+        });
+    }
+
+    @PostMapping("/leave/{id}/cancel")
+    public String cancelLeave(@PathVariable Long id, @AuthenticationPrincipal User me, RedirectAttributes ra) {
+        return act(me, ra, e -> {
+            LeaveRequest l = leaveRequests.findById(id).orElse(null);
+            if (l == null || !e.getId().equals(l.getEmployeeId())) throw new IllegalArgumentException("That leave isn't yours.");
+            if (!l.isPending()) throw new IllegalArgumentException("Only a leave still waiting for approval can be cancelled here. Ask HR.");
+            leave.cancel(l, me.getName(), false);
+            return "Leave cancelled.";
+        });
+    }
+
+    @PostMapping("/overtime")
+    public String fileOt(@AuthenticationPrincipal User me, @RequestParam(required = false) String workDate, @RequestParam(required = false) BigDecimal hours,
+                         @RequestParam(required = false) String timeIn, @RequestParam(required = false) String timeOut,
+                         @RequestParam(required = false) String reason, RedirectAttributes ra) {
+        return act(me, ra, e -> {
+            attendance.fileOt(e.getId(), parseDate(workDate), hours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName());
+            return "Overtime filed. It's paid once it's approved.";
+        });
+    }
+
+    private interface Action { String run(Employee e); }
+
+    private String act(User me, RedirectAttributes ra, Action a) {
+        Employee e = mine(me);
+        if (e == null) return "redirect:/MyHR";
+        try { ra.addFlashAttribute("success", a.run(e)); }
+        catch (IllegalArgumentException | IllegalStateException ex) { ra.addFlashAttribute("error", ex.getMessage()); }
+        return "redirect:/MyHR";
+    }
+}

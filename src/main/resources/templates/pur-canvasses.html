@@ -22,7 +22,7 @@
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>All canvasses <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
           <table class="data-table">
-            <thead><tr><th>Seq #</th><th>MR #</th><th>For</th><th>Job order</th><th class="num">Items</th><th class="num">Suppliers</th><th>Needed by</th><th>Status</th></tr></thead>
+            <thead><tr><th>Seq #</th><th>MRF #</th><th>For</th><th>Job order</th><th class="num">Items</th><th class="num">Suppliers</th><th>Needed by</th><th>Status</th></tr></thead>
             <tbody>
               <tr th:each="r : ${rows}" th:with="c=${r.canvass()}" class="row-link" th:attr="data-href=@{/Purchasing/Canvasses/{id}(id=${c.id})}">
                 <td><a class="mono" th:href="@{/Purchasing/Canvasses/{id}(id=${c.id})}" th:text="${c.number}"></a></td>
@@ -49,7 +49,7 @@
               <select id="c2" name="jobOrderId" class="form-select"><option value="">Warehouse stock (no job order)</option><option th:each="j : ${jobOrders}" th:value="${j.id()}" th:text="${j.label}"></option></select></div>
             <div class="row g-3">
               <div class="col-6"><label class="form-label" for="c3">Needed by</label><input id="c3" name="neededBy" type="date" class="form-control" /></div>
-              <div class="col-6"><label class="form-label" for="c4">MR #</label><input id="c4" name="mrNo" class="form-control" maxlength="40" placeholder="Material request no." /></div>
+              <div class="col-6"><label class="form-label" for="c4">MRF #</label><input id="c4" name="mrNo" class="form-control" maxlength="40" placeholder="Material request no." /></div>
               <div class="col-12"><label class="form-label" for="c4">Notes</label><input id="c4" name="notes" class="form-control" maxlength="1000" /></div>
             </div>
           </div>

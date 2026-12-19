@@ -18,6 +18,8 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Newer than Spring Boot 3.4.3 sets: the older one cannot compile on JDK 25 -->
+        <lombok.version>1.18.46</lombok.version>
         <spring-cloud.version>2024.0.1</spring-cloud.version>
     </properties>
 

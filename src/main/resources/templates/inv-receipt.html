@@ -20,7 +20,7 @@
       <section class="panel">
         <div class="panel-body"><dl class="meta-grid">
           <div><dt>DR no.</dt><dd th:text="${r.drNumber ?: '—'}"></dd></div><div><dt>Invoice no.</dt><dd th:text="${r.invoiceNumber ?: '—'}"></dd></div>
-          <div><dt>Received by</dt><dd th:text="${r.receivedBy ?: '—'}"></dd></div><div><dt>Entered by</dt><dd th:text="${r.createdBy + ' · ' + #temporals.format(r.createdAt, 'MMM d, h:mm a')}"></dd></div>
+          <div><dt>Released to</dt><dd th:text="${r.deliveredLabel()}"></dd></div><div><dt>Warehouseman (received by)</dt><dd th:text="${r.receivedBy ?: '—'}"></dd></div><div><dt>Entered by</dt><dd th:text="${r.createdBy + ' · ' + #temporals.format(r.createdAt, 'MMM d, h:mm a')}"></dd></div>
         </dl><p class="mb-0" th:if="${r.notes}" th:text="${r.notes}"></p></div>
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Material</th><th class="num">Qty</th><th class="money">Unit cost</th><th class="money">Amount</th></tr></thead>
@@ -39,6 +39,7 @@
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="voidDialog">Keep it</button><button type="submit" class="btn btn-danger">Void delivery</button></footer>
         </form>
       </dialog>
+      <section th:replace="~{fragments/files :: panel('RECEIPT', ${r.id})}"></section>
     </main>
   </div>
 </div>

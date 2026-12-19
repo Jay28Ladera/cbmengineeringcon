@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('OT Approvals')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="OT Approvals">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Human Resources</div>
+          <h1 class="page-title">Overtime</h1>
+          <p class="page-sub">The employee fills in an OT form, HR encodes it here (or it's read from the biometric machine), and the approver decides. Only approved OT goes on the time sheet and is paid.</p>
+          <p class="page-sub" th:text="${'Approves overtime: ' + (#strings.isEmpty(approverNames) ? 'administrators' : approverNames) + '. Special projects and overrides: General Manager.'}"></p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-primary" data-open-dialog="otForm" th:if="${access.contains('HR')}"><i class="bi bi-plus-lg"></i>Encode OT form</button>
+          <form th:action="@{/HR/OtApprovals}" method="get" class="d-flex gap-2" th:unless="${#lists.isEmpty(periods)}">
+            <select name="period" class="form-select" onchange="this.form.submit()" aria-label="Payroll period">
+              <option th:each="x : ${periods}" th:value="${x.id}" th:selected="${period != null and x.id == period.id}"
+                      th:text="${x.label + (pendingBy[x.id] > 0 ? ' · ' + pendingBy[x.id] + ' pending' : '') + (x.locked ? ' · locked' : '')}"></option>
+            </select>
+          </form>
+        </div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div th:unless="${settings.otApproval}" class="alert alert-info mb-3">OT approval is turned off in Pay rules, so OT from the logs goes straight to the time sheet. OT forms still need a decision here.</div>
+
+      <section class="panel" th:if="${period != null}">
+        <form th:action="@{/HR/OtApprovals/{id}(id=${period.id})}" method="post">
+          <div class="panel-header">
+            <h2 class="panel-title"><i class="bi bi-clock-history"></i><span th:text="${period.label}"></span> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+            <div class="d-flex gap-2 align-items-center" th:unless="${period.locked or #lists.isEmpty(rows) or !canApprove}">
+              <span class="small text-muted" th:text="${'Pending ' + pendingHours.stripTrailingZeros().toPlainString() + ' h · approved ' + approvedHours.stripTrailingZeros().toPlainString() + ' h'}"></span>
+              <button class="btn btn-sm btn-outline" type="submit" name="action" value="reject">Reject ticked</button>
+              <button class="btn btn-sm btn-primary" type="submit" name="action" value="approve"><i class="bi bi-check2"></i>Approve ticked</button>
+            </div>
+          </div>
+          <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
+            <table class="data-table">
+              <thead><tr>
+                <th style="width:36px"><input type="checkbox" aria-label="Tick all pending" th:unless="${period.locked or !canApprove}"
+                       onclick="document.querySelectorAll('[data-ot-pending]').forEach(function(c){c.checked=this.checked}.bind(this))" /></th>
+                <th>Date</th><th>Employee</th><th>Reason</th><th>In – out</th><th class="money">OT hours</th><th>Status</th></tr></thead>
+              <tbody>
+                <tr th:each="r : ${rows}" th:with="o=${r.ot}">
+                  <td><input type="checkbox" name="ids" th:value="${o.id}" th:unless="${period.locked or !canApprove or (o.special and !isAdmin)}" th:attr="data-ot-pending=${o.pending ? 'true' : null}" aria-label="Tick" /></td>
+                  <td class="text-nowrap"><div class="cell-main" th:text="${#temporals.format(o.workDate, 'MMM d')}"></div><div class="cell-sub" th:text="${#temporals.format(o.workDate, 'EEEE')}"></div></td>
+                  <td><div class="cell-main" th:text="${r.employee != null ? r.employee.fullName : '(removed)'}"></div>
+                      <div class="cell-sub" th:if="${r.employee != null}" th:text="${(r.employee.position ?: '') + (r.employee.driver ? ' · driver' : '')}"></div></td>
+                  <td class="cell-wrap"><div th:text="${o.reason ?: '—'}"></div><div class="cell-sub"><span th:text="${o.sourceLabel + (o.filedBy != null ? ' · ' + o.filedBy : '')}"></span> <span class="status status-sent" th:if="${o.special}">Special project · GM</span></div></td>
+                  <td class="mono" th:text="${(o.timeIn ?: '—') + ' – ' + (o.timeOut ?: '—')}"></td>
+                  <td class="money"><input th:if="${canApprove and o.pending and !period.locked and (!o.special or isAdmin)}" th:name="${'h_' + o.id}" th:value="${o.hours.stripTrailingZeros().toPlainString()}" class="form-control form-control-sm num" style="width:74px;margin-left:auto" inputmode="decimal" aria-label="Hours to approve" />
+                    <span th:unless="${canApprove and o.pending and !period.locked and (!o.special or isAdmin)}" th:text="${o.hours.stripTrailingZeros().toPlainString()}"></span></td>
+                  <td>
+                    <span class="status" th:classappend="${o.status == 'APPROVED'} ? ' status-accepted' : (${o.status == 'PENDING'} ? ' status-new' : ' status-rejected')"
+                          th:text="${o.status == 'APPROVED' ? 'Approved' : (o.status == 'PENDING' ? 'Pending' : 'Rejected')}"></span>
+                    <div class="cell-sub" th:if="${o.decidedBy}" th:text="${o.decidedBy}"></div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state" th:if="${#lists.isEmpty(rows)}">
+            <div class="empty-icon"><i class="bi bi-clock"></i></div>
+            <h3>No overtime for this period</h3>
+            <p>OT appears here when HR encodes an OT form, an employee files it under My HR, or the time logs are sent to the time sheet.</p>
+          </div>
+        </form>
+      </section>
+      <div class="empty-state" th:if="${period == null}"><h3>No payroll periods yet</h3></div>
+
+      <dialog class="app-dialog" id="otForm" aria-labelledby="otFormTitle" th:if="${access.contains('HR')}">
+        <form th:action="@{/HR/OtApprovals/file}" method="post">
+          <header class="dialog-header"><div><h2 id="otFormTitle">Encode OT form</h2><p>From the form the employee filled in.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="otForm"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-md-8"><label class="form-label" for="of1">Employee</label><select id="of1" name="employeeId" class="form-select" required><option value="">Choose…</option><option th:each="e : ${employees}" th:value="${e.id}" th:text="${e.fullName}"></option></select></div>
+            <div class="col-md-4"><label class="form-label" for="of2">Date</label><input id="of2" type="date" name="workDate" class="form-control" th:value="${today}" required /></div>
+            <div class="col-md-4"><label class="form-label" for="of3">OT hours</label><input id="of3" type="number" step="0.25" min="0.25" max="24" name="hours" class="form-control" required /></div>
+            <div class="col-md-4"><label class="form-label" for="of4">From</label><input id="of4" type="time" name="timeIn" class="form-control" /></div>
+            <div class="col-md-4"><label class="form-label" for="of5">To</label><input id="of5" type="time" name="timeOut" class="form-control" /></div>
+            <div class="col-12"><label class="form-label" for="of6">Reason or project</label><input id="of6" name="reason" class="form-control" maxlength="400" required /></div>
+            <div class="col-12"><label class="oc-switch"><input type="checkbox" name="special" value="true" /><span></span>Special project or override: the General Manager approves it</label></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="otForm">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send for approval</button></footer>
+        </form>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,5 +1,6 @@
 package com.asmsi.admin_system.config;
 
+import com.asmsi.admin_system.service.FlowService.Step;
 import com.asmsi.admin_system.entity.User;
 import com.asmsi.admin_system.service.AccessService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,6 +24,9 @@ public class GlobalModelAttributes {
     private final AccessService accessService;
     private final com.asmsi.admin_system.repository.QuotationRepository quotations;
     private final com.asmsi.admin_system.admin.SettingsService settings;
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.FlowAssignmentRepository flowCounts;
 
     public GlobalModelAttributes(AccessService accessService, com.asmsi.admin_system.repository.QuotationRepository quotations,
                                  com.asmsi.admin_system.admin.SettingsService settings) {
@@ -65,13 +69,23 @@ public class GlobalModelAttributes {
                 for (int i = 0; i < c.length; i++) n[i] = ((Number) c[i]).longValue();
                 boolean admin = AccessService.isAdminRole(role);
                 boolean quoteApprover = n[2] > 0 || (n[1] == 0 && admin);
-                long waiting = quoteApprover ? n[0] : 0;
-                boolean signer = false;
+                var mine = flows.stepsOf(user);
+                Object[] w = flowCounts.waitingCounts().get(0);
+                boolean checks = mine.contains(Step.QUOTE_CHECK);
+                long unchecked = flows.assigned(Step.QUOTE_CHECK) ? ((Number) w[0]).longValue() : 0;
+                long waiting = (quoteApprover ? n[0] - unchecked : 0) + (checks ? unchecked : 0);
+                boolean signer = checks;
+                if (mine.contains(Step.MRF_APPROVE)) { signer = true; waiting += ((Number) w[1]).longValue(); }
+                if (mine.contains(Step.OT_APPROVE)) { signer = true; waiting += ((Number) w[2]).longValue(); }
+                if (mine.contains(Step.LEAVE_APPROVE)) { signer = true; waiting += ((Number) w[3]).longValue(); }
                 for (int step = 0; step < 3; step++) {
                     boolean signs = n[9 + step] > 0 || (n[6 + step] == 0 && admin);
                     if (signs) { signer = true; waiting += n[3 + step]; }
                 }
-                if (n.length > 14 && (n[14] > 0 || (n[13] == 0 && admin))) { signer = true; waiting += n[12] + (n.length > 15 ? n[15] : 0); }
+                boolean pays = n[14] > 0 || (n[13] == 0 && admin);
+                if (pays) { signer = true; waiting += n[12]; }
+                if (flows.assigned(Step.BILLING_APPROVE) ? mine.contains(Step.BILLING_APPROVE) : pays) { signer = true; waiting += n[15]; }
+                model.addAttribute("myFlow", mine.stream().map(Enum::name).collect(java.util.stream.Collectors.toSet()));
                 model.addAttribute("isQuoteApprover", quoteApprover || signer);
                 model.addAttribute("approvalsWaiting", waiting);
             } catch (RuntimeException e) {

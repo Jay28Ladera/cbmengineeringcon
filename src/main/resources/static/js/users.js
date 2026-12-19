@@ -45,6 +45,17 @@
     [['editCanvassApprove', 'canvassApprove'], ['editCanvassNote', 'canvassNote'], ['editCanvassProcess', 'canvassProcess'], ['editPaymentApprover', 'paymentApprover']].forEach(function (p) {
       var el = document.getElementById(p[0]); if (el) el.checked = !!d[p[1]];
     });
+    document.querySelectorAll('[data-flow-step]').forEach(function (el) { el.checked = (d.flow || []).indexOf(el.value) >= 0; });
+    // Steps that come with their position on the org chart are changed there
+    var held = d.positionSteps || [];
+    [['editQuoteApprover', 'QUOTE_APPROVE'], ['editPaymentApprover', 'PAYMENT_APPROVE'], ['editCanvassApprove', 'CANVASS_APPROVE'], ['editCanvassNote', 'CANVASS_NOTE'], ['editCanvassProcess', 'CANVASS_PROCESS']].forEach(function (p) {
+      var el = document.getElementById(p[0]); if (el) el.disabled = held.indexOf(p[1]) >= 0;
+    });
+    document.querySelectorAll('[data-flow-step]').forEach(function (el) { el.disabled = held.indexOf(el.value) >= 0; });
+    var pn = document.getElementById('editPositionNote');
+    if (pn) { pn.hidden = !held.length; document.getElementById('editPositionName').textContent = d.position || 'their position'; }
+    var ts = document.getElementById('editTwoStepWrap');
+    if (ts) { ts.hidden = !d.twoStep; document.getElementById('editResetTwoStep').checked = false; }
     var admin = document.getElementById('editAdmin');
     admin.checked = !!d.admin;
     admin.disabled = !!(d.self && d.admin);           // can't remove your own admin rights

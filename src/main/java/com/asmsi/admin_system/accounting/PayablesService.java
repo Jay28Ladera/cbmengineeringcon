@@ -37,7 +37,11 @@ public class PayablesService implements PoPaymentGate {
         this.orders = orders; this.orderLines = orderLines; this.suppliers = suppliers; this.ledger = ledger; this.numbers = numbers;
     }
 
-    public record LineIn(String description, BigDecimal qty, BigDecimal unitPrice, Long accountId, Long jobOrderId, Long poLineId) {}
+    public record LineIn(String description, BigDecimal qty, BigDecimal unitPrice, Long accountId, Long jobOrderId, Long poLineId, Long officeId) {
+        public LineIn(String description, BigDecimal qty, BigDecimal unitPrice, Long accountId, Long jobOrderId, Long poLineId) {
+            this(description, qty, unitPrice, accountId, jobOrderId, poLineId, null);
+        }
+    }
 
     // ------------------------------------------------------------------ from a PO
 
@@ -98,7 +102,7 @@ public class PayablesService implements PoPaymentGate {
             BillLine x = new BillLine();
             x.billId = b.id; x.description = cut(l.description().trim(), 300); x.qty = l.qty(); x.unitPrice = Ledger.r2(l.unitPrice());
             x.amount = Ledger.r2(l.qty().multiply(l.unitPrice())); x.accountId = l.accountId(); x.jobOrderId = l.jobOrderId() != null ? l.jobOrderId() : b.jobOrderId;
-            x.poLineId = l.poLineId(); x.sortOrder = n++;
+            x.poLineId = l.poLineId(); x.officeId = l.officeId(); x.sortOrder = n++;
             billLines.save(x); saved.add(x);
             sum = sum.add(x.amount);
             if (x.poLineId != null) {
@@ -129,7 +133,7 @@ public class PayablesService implements PoPaymentGate {
             if ("INCLUSIVE".equals(b.vatMode) && sum.signum() > 0)
                 share = i == ls.size() - 1 ? vatLeft : Ledger.r2(b.vat.multiply(l.amount).divide(sum, 6, RoundingMode.HALF_UP));
             vatLeft = vatLeft.subtract(share);
-            j.add(JournalLine.dr(l.accountId, l.amount.subtract(share), l.description).job(l.jobOrderId).supplier(b.supplierId));
+            j.add(JournalLine.dr(l.accountId, l.amount.subtract(share), l.description).job(l.jobOrderId).office(l.officeId).supplier(b.supplierId));
         }
         if (b.vat.signum() > 0) j.add(JournalLine.dr(ledger.id(Acct.INPUT_VAT), b.vat, "Input VAT · " + b.number).supplier(b.supplierId));
         j.add(JournalLine.cr(ledger.id(Acct.AP_SUPPLIERS), b.gross, memo).supplier(b.supplierId));

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Shift')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Shift">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/POS/Shifts}">Shifts</a></div><h1 class="page-title" th:text="${shift.number}"></h1>
+        <p class="page-sub" th:text="${store.name + ' · ' + shift.cashierName + ' · opened ' + #temporals.format(shift.openedAt, 'MMM d, yyyy h:mm a') + (shift.closedAt == null ? '' : ' · closed ' + #temporals.format(shift.closedAt, 'MMM d, h:mm a') + ' by ' + shift.closedBy)}"></p></div>
+        <div class="page-actions">
+          <a class="btn btn-outline" target="_blank" rel="noopener" th:href="@{/POS/Shifts/{id}/print(id=${shift.id})}"><i class="bi bi-printer"></i><span th:text="${shift.open ? 'X reading' : 'Z reading'}"></span></a>
+          <button th:if="${shift.open and mine}" class="btn btn-outline" type="button" data-open-dialog="cashDialog"><i class="bi bi-arrow-left-right"></i>Cash in / out</button>
+          <button th:if="${shift.open}" class="btn btn-primary" type="button" data-open-dialog="closeDialog"><i class="bi bi-lock"></i>Close shift</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="kpi-grid hr-kpis">
+        <div class="kpi accent"><div class="kpi-label">Net sales</div><div class="kpi-value" th:text="${@posFmt.p(sum.net())}"></div><div class="kpi-note" th:text="${sum.count() + ' sale(s)' + (sum.voids() > 0 ? ', ' + sum.voids() + ' void' : '')}"></div></div>
+        <div class="kpi"><div class="kpi-label">Returns</div><div class="kpi-value" th:text="${@posFmt.p(sum.returned())}"></div><div class="kpi-note" th:text="${'Discounts ' + @posFmt.p(sum.discounts())}"></div></div>
+        <div class="kpi"><div class="kpi-label">Expected cash</div><div class="kpi-value" th:text="${showExpected ? @posFmt.p(shift.open ? sum.expected() : shift.expectedCash) : 'Hidden'}"></div><div class="kpi-note" th:text="${showExpected ? 'Opening ' + @posFmt.p(shift.openingCash) : 'Shown after you count and close'}"></div></div>
+        <div class="kpi" th:classappend="${!shift.open and shift.difference.signum() != 0} ? ' kpi-warn'"><div class="kpi-label">Counted cash</div><div class="kpi-value" th:text="${shift.open ? '—' : @posFmt.p(shift.countedCash)}"></div>
+          <div class="kpi-note" th:text="${shift.open ? 'Not counted yet' : (shift.difference.signum() == 0 ? 'Exact' : (shift.difference.signum() < 0 ? 'Short ' : 'Over ') + @posFmt.p(shift.difference.abs()))}"></div></div>
+      </section>
+      <div class="row g-3"><div class="col-lg-8">
+      <section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Sales</h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(sales)}"><table class="data-table"><thead><tr><th>Receipt</th><th>Time</th><th>Customer</th><th></th><th class="money">Total</th></tr></thead>
+          <tbody><tr th:each="s : ${sales}" th:classappend="${s.voided} ? ' row-void'"><td class="mono"><a th:href="@{/POS/Sales/{id}(id=${s.id})}" th:text="${s.number}"></a></td><td th:text="${#temporals.format(s.soldAt, 'h:mm a')}"></td><td th:text="${s.customerName ?: 'Walk-in'}"></td>
+            <td><span class="status status-rejected" th:if="${s.voided}">Void</span><span class="status status-sent" th:if="${!s.voided and s.returned.signum() > 0}">Returned</span></td><td class="money" th:text="${@posFmt.m(s.total)}"></td></tr></tbody></table></div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(sales)}">No sales in this shift yet.</div></section>
+      <section class="panel" th:unless="${#lists.isEmpty(returns)}"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-arrow-return-left"></i>Returns</h2></div>
+        <div class="table-wrap"><table class="data-table"><tbody><tr th:each="r : ${returns}"><td class="mono"><a th:href="@{/POS/Sales/{id}(id=${r.saleId})}" th:text="${r.number}"></a></td><td th:text="${r.reason}"></td><td class="money" th:text="${@posFmt.m(r.total)}"></td></tr></tbody></table></div></section>
+      </div><div class="col-lg-4">
+      <section class="panel" th:if="${showExpected}"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-wallet2"></i>Received by method</h2></div><div class="panel-body">
+        <div class="pos-kv" th:each="e : ${sum.byMethod()}"><span th:text="${@posFmt.method(e.key)}"></span><span th:text="${@posFmt.m(e.value)}"></span></div>
+        <div class="text-muted small" th:if="${#maps.isEmpty(sum.byMethod())}">Nothing yet.</div>
+        <div class="form-hint" th:if="${sum.collections().signum() > 0}" th:text="${'Includes ' + @posFmt.p(sum.collections()) + ' paid by customers for what they owed.'}"></div></div></section>
+      <section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-arrow-left-right"></i>Cash in and out</h2></div><div class="panel-body">
+        <div class="pos-kv" th:each="m : ${cashMoves}"><span><span th:text="${m.reason}"></span><small th:text="${(m.kind == 'IN' ? 'Cash in' : (m.kind == 'OUT' ? 'Pick-up' : 'Expense')) + (m.approvedBy == null ? '' : ' · approved by ' + m.approvedBy)}"></small></span><span th:text="${(m.kind == 'IN' ? '' : '−') + @posFmt.m(m.amount)}"></span></div>
+        <div class="text-muted small" th:if="${#lists.isEmpty(cashMoves)}">None.</div></div></section>
+      <section class="panel" th:unless="${shift.open}"><div class="panel-body small"><div th:if="${shift.denominations}" th:text="${'Counted: ' + shift.denominations}"></div><div th:if="${shift.note}" th:text="${'Note: ' + shift.note}"></div><div th:text="${shift.journalNo == null ? 'Nothing to post to Accounting.' : 'Posted to Accounting as ' + shift.journalNo + '.'}"></div></div></section>
+      </div></div>
+      <dialog th:if="${shift.open and mine}" class="app-dialog app-dialog-sm" id="cashDialog" aria-labelledby="cdT"><form th:action="@{/POS/cash}" method="post"><input type="hidden" name="shiftId" th:value="${shift.id}" />
+        <header class="dialog-header"><div><h2 id="cdT">Cash in or out</h2><p>For cash that is not a sale.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="cashDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><div class="row g-3">
+          <div class="col-12"><label class="form-label" for="cd1">What is it?</label><select id="cd1" name="kind" class="form-select" data-pos-kind><option value="IN">Cash in: change fund added</option><option value="OUT">Cash out: pick-up to the safe or office</option><option value="EXPENSE">Cash out: store expense</option></select></div>
+          <div class="col-6"><label class="form-label" for="cd2">Amount (₱) <span class="req">*</span></label><input id="cd2" name="amount" class="form-control" inputmode="decimal" required /></div>
+          <div class="col-6"><label class="form-label" for="cd3">For <span class="req">*</span></label><input id="cd3" name="reason" class="form-control" maxlength="200" required placeholder="e.g. Delivery fare" /></div>
+          <div class="col-12" data-pos-expense hidden><label class="form-label" for="cd4">Kind of expense</label><select id="cd4" name="accountId" class="form-select"><option value="">Choose…</option><option th:each="a : ${expenseAccounts}" th:value="${a.id}" th:text="${a.name}"></option></select></div>
+        </div><div data-pos-out hidden><th:block th:replace="~{fragments/pos :: approval('cash')}"></th:block></div></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="cashDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer></form></dialog>
+      <dialog th:if="${shift.open}" class="app-dialog app-dialog-sm" id="closeDialog" aria-labelledby="clT"><form th:action="@{/POS/Shifts/{id}/close(id=${shift.id})}" method="post" data-pos-count>
+        <header class="dialog-header"><div><h2 id="clT">Count the drawer</h2><p>Type how many of each. After closing, the shift can't be changed.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="closeDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><div class="pos-count"><label th:each="b : ${bills}"><span th:text="${'₱' + b}"></span><input class="form-control" type="number" min="0" step="1" th:name="${'d' + b}" th:attr="data-value=${b}" /></label>
+          <label><span>Centavos (₱)</span><input class="form-control" name="coins" inputmode="decimal" data-value="1" placeholder="e.g. 2.75" /></label></div>
+          <div class="pos-due mt-3"><span>Counted</span><b data-pos-counted>₱0.00</b></div>
+          <label class="form-label" for="cl1">Note</label><input id="cl1" name="note" class="form-control" maxlength="300" /></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="closeDialog">Cancel</button><button class="btn btn-primary" type="submit">Close shift</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

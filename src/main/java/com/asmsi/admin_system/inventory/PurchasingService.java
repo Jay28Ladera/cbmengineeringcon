@@ -394,12 +394,13 @@ public class PurchasingService {
             CanvassSupplier csRow = g.supplierRow(e.getKey());
             if (csRow != null) {
                 po.paymentMode = csRow.paymentMode; po.termDays = csRow.termDays; po.pdc = csRow.pdc;
-                po.vatInclusive = csRow.vatInclusive != null ? csRow.vatInclusive : (s != null && s.isVat() ? Boolean.TRUE : null);
+                po.vatInclusive = csRow.vatInclusive != null ? csRow.vatInclusive : (s != null && s.isVat() && !s.isVatEx() ? Boolean.TRUE : null);
             }
+            if (s != null && s.isVatEx() && po.vatInclusive == null) po.taxRate = BigDecimal.valueOf(12);
             CanvassSupplier row = g.supplierRow(e.getKey());
             String pay = row == null ? "" : row.paymentSummary();
             String vat = row == null || row.vatInclusive == null ? "" : (row.vatInclusive ? "VAT inclusive" : "Non-VAT");
-            po.notes = "From canvass " + c.number + (c.mrNo == null ? "" : " (MR # " + c.mrNo + ")")
+            po.notes = "From canvass " + c.number + (c.mrNo == null ? "" : " (MRF # " + c.mrNo + ")")
                     + (pay.isEmpty() ? "" : ". Payment: " + pay) + (vat.isEmpty() ? "" : ". " + vat)
                     + (blank(terms.get(e.getKey())) ? "" : ". Supplier terms: " + terms.get(e.getKey()));
             orders.save(po);

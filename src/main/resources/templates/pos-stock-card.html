@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Store stock card')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Store stock card">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/POS/Stock(store=${store.id})}" th:text="${store.name + ' stock'}"></a></div><h1 class="page-title" th:text="${m.name}"></h1><p class="page-sub" th:text="${m.code + ' · ' + @posFmt.q(stock.onHand) + ' ' + m.unit + ' in the store at ' + @posFmt.p(stock.avgCost) + ' average cost'}"></p></div>
+        <div class="page-actions"><form th:action="@{/POS/Stock/reorder}" method="post" class="d-flex gap-2 align-items-end"><input type="hidden" name="storeId" th:value="${store.id}" /><input type="hidden" name="materialId" th:value="${m.id}" /><div><label class="form-label small mb-0" for="rl">Refill at</label><input id="rl" name="level" class="form-control" inputmode="decimal" th:value="${stock.reorderLevel == null ? '' : @posFmt.q(stock.reorderLevel)}" /></div><button class="btn btn-outline" type="submit">Save</button></form></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel"><div class="table-wrap" th:unless="${#lists.isEmpty(moves)}"><table class="data-table"><thead><tr><th>When</th><th>What</th><th>Reference</th><th class="num">Qty</th><th class="money">Unit cost</th><th class="num">Balance</th><th>By</th></tr></thead><tbody><tr th:each="x : ${moves}"><td th:text="${#temporals.format(x.movedAt, 'MMM d, yyyy h:mm a')}"></td><td><span th:text="${#strings.capitalize(#strings.toLowerCase(x.kind))}"></span><div class="cell-sub" th:text="${x.note}"></div></td><td class="mono" th:text="${x.refNo}"></td><td class="num fw-semibold" th:classappend="${x.qty.signum() > 0} ? ' text-success' : ' text-danger'" th:text="${(x.qty.signum() > 0 ? '+' : '') + @posFmt.q(x.qty)}"></td><td class="money" th:text="${@posFmt.m(x.unitCost)}"></td><td class="num" th:text="${@posFmt.q(x.balanceAfter)}"></td><td th:text="${x.createdBy}"></td></tr></tbody></table></div><div class="empty-state" th:if="${#lists.isEmpty(moves)}"><h3>No movements yet</h3></div></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

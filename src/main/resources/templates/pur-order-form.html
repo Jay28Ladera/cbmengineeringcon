@@ -23,14 +23,16 @@
           <div class="row g-3">
             <div class="col-md-5"><label class="form-label" for="p1">Supplier <span class="req">*</span></label>
               <select id="p1" name="supplierId" class="form-select" required><option value="">Choose…</option>
-                <option th:each="s : ${suppliers}" th:value="${s.id}" th:selected="${s.id == po.supplierId}" th:attr="data-terms=${s.paymentTerms}" th:text="${s.name}"></option></select>
+                <option th:each="s : ${suppliers}" th:value="${s.id}" th:selected="${s.id == po.supplierId}" th:attr="data-terms=${s.paymentTerms},data-vat=${s.vatChoice()}" th:text="${s.name}"></option></select>
               <div class="form-hint"><a th:href="@{/Purchasing/Suppliers}">Add a supplier</a> if it isn't listed.</div></div>
             <div class="col-md-4"><label class="form-label" for="p2">For job order</label>
               <select id="p2" name="jobOrderId" class="form-select"><option value="">Warehouse stock</option>
                 <option th:each="j : ${jobOrders}" th:value="${j.id()}" th:selected="${j.id() == po.jobOrderId}" th:text="${j.label}"></option></select></div>
             <div class="col-md-3"><label class="form-label" for="p3">Payment terms (text)</label><input id="p3" name="paymentTerms" class="form-control" th:value="${po.paymentTerms}" maxlength="120" /></div>
-            <div class="col-md-3"><label class="form-label" for="p8">Mode of payment</label>
-              <select id="p8" name="paymentMode" class="form-select"><option value="">—</option><option value="CASH" th:selected="${po.paymentMode == 'CASH'}">Cash</option><option value="CHEQUE" th:selected="${po.paymentMode == 'CHEQUE'}">Cheque</option></select></div>
+            <div class="col-md-3"><label class="form-label" for="p12">Request as</label>
+              <select id="p12" name="requestType" class="form-select"><option value="PO">Purchase order (PO request)</option><option value="BUDGET" th:selected="${po.requestType == 'BUDGET'}">Budget request</option><option value="CHEQUE" th:selected="${po.requestType == 'CHEQUE'}">Cheque request</option></select></div>
+            <div class="col-md-3"><label class="form-label" for="p11">Mode of payment</label>
+              <select id="p11" name="paymentMode" class="form-select"><option value="">—</option><option value="CASH" th:selected="${po.paymentMode == 'CASH'}">Cash</option><option value="CHEQUE" th:selected="${po.paymentMode == 'CHEQUE'}">Cheque</option></select></div>
             <div class="col-md-3"><label class="form-label" for="p9">Terms</label>
               <select id="p9" name="termDays" class="form-select"><option value="">—</option>
                 <option value="0" th:selected="${po.termDays != null and po.termDays == 0}">Pay before ordering (cash / COD)</option>
@@ -40,7 +42,7 @@
             <div class="col-md-3"><label class="form-label" for="p10">Prices</label>
               <select id="p10" name="vatInclusive" class="form-select"><option value="">—</option>
                 <option value="true" th:selected="${po.vatInclusive != null and po.vatInclusive}">VAT-inclusive (VAT supplier)</option>
-                <option value="false" th:selected="${po.vatInclusive != null and !po.vatInclusive}">No VAT included</option></select></div>
+                <option value="false" th:selected="${po.vatInclusive != null and !po.vatInclusive}">VAT-exclusive or non-VAT</option></select></div>
             <div class="col-md-3 d-flex align-items-end"><label class="d-flex gap-2 align-items-center mb-2"><input type="checkbox" name="pdc" value="true" th:checked="${po.pdc != null and po.pdc}" /> PDC (post-dated cheque)</label></div>
             <div class="col-md-3"><label class="form-label" for="p4">Order date</label><input id="p4" type="date" name="orderDate" class="form-control" th:value="${po.orderDate}" /></div>
             <div class="col-md-3"><label class="form-label" for="p5">Expected delivery</label><input id="p5" type="date" name="expectedDate" class="form-control" th:value="${po.expectedDate}" /></div>

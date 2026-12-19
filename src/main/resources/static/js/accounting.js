@@ -178,6 +178,10 @@
     f.querySelector('[data-ca=spent]').textContent = peso(s); f.querySelector('[data-ca=ret]').textContent = peso(r);
     var left = Math.round((a - s - r) * 100) / 100, el = f.querySelector('[data-ca=left]');
     el.textContent = left < 0 ? 'Over by ' + peso(-left) : peso(left); el.className = left < 0 ? 'text-danger' : '';
+    var how = f.querySelector('[data-ca-how]'), cash = !!how && how.value === 'CASH';
+    var lbl = f.querySelector('[data-ca=how]'), per = f.querySelector('[data-ca-per]');
+    if (lbl) lbl.textContent = cash ? 'Collect in cash now' : 'Deduct from pay';
+    if (per) per.hidden = cash;
   }
   document.addEventListener('input', function (e) { var f = e.target.closest && e.target.closest('form[data-ca-form]'); if (f) calc(f); });
 })();

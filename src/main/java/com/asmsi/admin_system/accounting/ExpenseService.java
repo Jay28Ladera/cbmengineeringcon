@@ -29,7 +29,7 @@ public class ExpenseService {
         b.memo = r.description + " · " + m;
         BigDecimal amt = amount == null || amount.signum() <= 0 ? r.amount : amount;
         Bill saved = payables.create(b, List.of(new PayablesService.LineIn(r.description + " · " + m.getMonth().getDisplayName(java.time.format.TextStyle.FULL, java.util.Locale.ENGLISH) + " " + m.getYear(),
-                BigDecimal.ONE, amt, r.accountId, r.jobOrderId, null)), by);
+                BigDecimal.ONE, amt, r.accountId, r.jobOrderId, null, r.officeId)), by);
         r.lastMonth = month(m);
         recurring.save(r);
         return saved;

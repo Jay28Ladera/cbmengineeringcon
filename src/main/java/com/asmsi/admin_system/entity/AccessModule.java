@@ -12,6 +12,7 @@ public enum AccessModule {
     IMPLEMENTATION("Implementation", "Job orders and subcontractors", "bi-diagram-3", List.of("/JobOrders", "/Subcontractors")),
     PURCHASING("Purchasing", "Suppliers, canvasses, procurements", "bi-cart3", List.of("/Purchasing")),
     INVENTORY("Inventory", "Materials, stock, tools and equipment", "bi-boxes", List.of("/Inventory")),
+    POS("Store POS", "Counter sales, shifts and store stock", "bi-shop", List.of("/POS")),
     ACCOUNTING("Accounting", "Payments, billings, expenses", "bi-calculator", List.of("/Accounting")),
     HR("Human Resources", "Employees, time logs, payroll", "bi-people", List.of("/HR")),
     REPORTS("Reports", "All report listings", "bi-bar-chart-line", List.of("/Reports"));

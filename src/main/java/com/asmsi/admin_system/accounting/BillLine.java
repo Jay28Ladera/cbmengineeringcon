@@ -16,6 +16,7 @@ public class BillLine {
     /** Debited account: goods received not billed for PO lines, or the expense. */
     @Column(name = "account_id", nullable = false) public Long accountId;
     @Column(name = "job_order_id") public Long jobOrderId;
+    @Column(name = "office_id") public Long officeId;
     @Column(name = "po_line_id") public Long poLineId;
     @Column(name = "sort_order") public int sortOrder;
 }

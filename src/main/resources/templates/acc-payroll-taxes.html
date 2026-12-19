@@ -129,7 +129,7 @@
             </tr></tbody>
           </table></div>
           <div class="panel-body small text-muted">
-            Year-end adjustment: in the last payroll of December, add a <b>Withholding tax</b> line on the pay sheet for anyone with tax still to withhold; give back any over-withheld tax (an earning line, or a refund) the same way. Benefits over ₱90,000 become taxable here. File the 1604-C alphalist by January 31 and give each employee the 2316 (signed by both) by the same date.
+            Year-end adjustment: in the last payroll of December, add a <b>Withholding tax</b> line on the pay sheet for anyone with tax still to withhold; give back any over-withheld tax (an earning line, or a refund) the same way. Benefits over <span th:text="${'₱' + #numbers.formatDecimal(benefitsCeiling, 1, 'COMMA', 0, 'POINT')}"></span> become taxable here. File the 1604-C alphalist by January 31 and give each employee the 2316 (signed by both) by the same date.
           </div>
         </section>
       </th:block>

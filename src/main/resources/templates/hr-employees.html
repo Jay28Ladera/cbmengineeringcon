@@ -50,7 +50,7 @@
 
         <div class="table-wrap" th:unless="${#lists.isEmpty(employees)}">
           <table class="data-table" id="empTable">
-            <thead><tr><th>Employee</th><th>Group</th><th>Status</th><th class="money">Rate</th><th>Contributions</th><th>Source</th><th class="actions"></th></tr></thead>
+            <thead><tr><th>Employee</th><th>Group</th><th>Status</th><th class="money" th:if="${isAdmin}">Rate</th><th th:if="${isAdmin}">Contributions</th><th>Source</th><th class="actions"></th></tr></thead>
             <tbody>
               <tr th:each="e : ${employees}" class="row-link"
                   th:with="norate=${(e.dailyRate == null or e.dailyRate == 0) and (e.monthlyRate == null or e.monthlyRate == 0)}"
@@ -65,12 +65,12 @@
                   <span th:text="${e.employmentStatus ?: ''}"></span>
                   <span class="status status-rejected ms-1" th:unless="${e.active}">Inactive</span>
                 </td>
-                <td class="money">
+                <td class="money" th:if="${isAdmin}">
                   <th:block th:if="${e.monthly and e.monthlyRate != null}"><span th:text="${'₱' + #numbers.formatDecimal(e.monthlyRate, 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub">per month</div></th:block>
                   <th:block th:if="${!e.monthly and e.dailyRate != null}"><span th:text="${'₱' + #numbers.formatDecimal(e.dailyRate, 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub">per day</div></th:block>
                   <span th:if="${norate}" class="status status-sent">No rate</span>
                 </td>
-                <td class="cell-sub-only">
+                <td class="cell-sub-only" th:if="${isAdmin}">
                   <span th:if="${e.sssAmount == null and e.philhealthAmount == null and e.pagibigAmount == null}" class="text-muted">Entered per cut-off</span>
                   <span th:unless="${e.sssAmount == null and e.philhealthAmount == null and e.pagibigAmount == null}"
                         th:text="${'SSS ' + (e.sssAmount ?: 0) + ' · PH ' + (e.philhealthAmount ?: 0) + ' · PI ' + (e.pagibigAmount ?: 0)}"></span>
@@ -129,27 +129,39 @@
                 </div>
                 <div class="col-md-4">
                   <label class="form-label" for="empStatusCode">Status code</label>
-                  <select id="empStatusCode" name="statusCode" class="form-select">
-                    <option value="">—</option>
-                    <option value="R">R · Regular</option>
-                    <option value="PR">PR · Probationary</option>
-                    <option value="PB">PB · Project based</option>
-                    <option value="PT">PT · Part time</option>
-                    <option value="SC">SC · Special / contract</option>
-                  </select>
+                  <input id="empStatusCode" name="statusCode" class="form-control" list="statusCodeList" maxlength="8" placeholder="Pick or type another" />
+                  <datalist id="statusCodeList">
+                    <option value="R">Regular</option>
+                    <option value="PR">Probationary</option>
+                    <option value="PB">Project based</option>
+                    <option value="OJT">On-the-job trainee</option>
+                    <option value="PT">Part time</option>
+                    <option value="SC">Special / contract</option>
+                  </datalist>
                 </div>
                 <div class="col-md-4">
                   <label class="form-label" for="empEmployment">Employment status</label>
-                  <select id="empEmployment" name="employmentStatus" class="form-select">
-                    <option value="">—</option>
-                    <option>Regular</option><option>Probationary</option><option>Project Based</option><option>Special</option>
-                  </select>
+                  <input id="empEmployment" name="employmentStatus" class="form-control" list="employmentList" maxlength="40" placeholder="Pick or type another" />
+                  <datalist id="employmentList"><option value="Regular"></option><option value="Probationary"></option><option value="Project Based"></option><option value="OJT"></option><option value="Special"></option></datalist>
                 </div>
                 <div class="col-md-4">
                   <label class="form-label" for="empBio">Biometric ID</label>
                   <input id="empBio" name="biometricId" class="form-control" maxlength="32" placeholder="User ID on the machine" />
                   <div class="form-hint">Links the machine's punches to this person.</div>
                 </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="empWorkDays">Work week</label>
+                  <select id="empWorkDays" name="workDaysPerWeek" class="form-select">
+                    <option value="6">6 days (Mon–Sat)</option>
+                    <option value="5">5 days (Mon–Fri)</option>
+                  </select>
+                  <div class="form-hint">Monthly → daily: × 12 ÷ 313 (6 days) or ÷ 261 (5 days). Saturdays aren't absences for a 5-day week.</div>
+                </div>
+                <div class="col-md-4 d-flex align-items-start pt-md-4">
+                  <label class="oc-switch"><input type="checkbox" name="driver" value="true" id="empDriver" /><span></span>Driver</label>
+                  <div class="form-hint ms-2">No OT premium; hours counted around the clock.</div>
+                </div>
+                <th:block th:if="${isAdmin}">
                 <div class="col-md-8">
                   <span class="form-label d-block">Paid by</span>
                   <div class="seg">
@@ -161,7 +173,9 @@
                 <div class="col-md-4" id="monthlyWrap" hidden>
                   <label class="form-label" for="empMonthly">Monthly rate (₱)</label>
                   <input id="empMonthly" name="monthlyRate" type="number" min="0" step="0.01" class="form-control" />
-                  <div class="form-hint">Half is paid each cut-off.</div>
+                  <label class="form-label mt-2" for="empSplit">Paid on the 26–10 cut-off (%)</label>
+                  <input id="empSplit" name="firstCutoffPercent" type="number" min="0" max="100" step="0.01" class="form-control" placeholder="50" />
+                  <div class="form-hint">Blank = half each cut-off. The rest is paid on 11–25.</div>
                 </div>
                 <div class="col-md-4">
                   <label class="form-label" for="empDaily">Daily rate (₱)</label>
@@ -176,10 +190,14 @@
                   <label class="form-label" for="empRateNote">Reason for the change</label>
                   <input id="empRateNote" name="rateNote" class="form-control" maxlength="300" placeholder="e.g. Year-end increase as per evaluation" />
                 </div>
+                </th:block>
+                <div class="col-md-8" th:unless="${isAdmin}">
+                  <div class="form-hint"><i class="bi bi-lock"></i> Rates, contributions and rate history are set by the administrators.</div>
+                </div>
               </div>
             </section>
 
-            <section class="form-section">
+            <section class="form-section" th:if="${isAdmin}">
               <h3 class="form-section-title"><span class="no">03</span>Standard contributions</h3>
               <p class="form-hint mt-0 mb-2">Deducted automatically on the chosen cut-off. Leave blank to enter them on the pay sheet each time (or to use the contribution tables, if that is turned on in Pay rules). An amount typed on the pay sheet replaces these for that cut-off. <span id="empTableHint"></span></p>
               <div class="row g-3">
@@ -206,7 +224,7 @@
                 <div class="col-md-3"><label class="form-label" for="empPiNo">Pag-IBIG MID no.</label><input id="empPiNo" name="pagibigNo" class="form-control" maxlength="40" /></div>
                 <div class="col-md-3"><label class="form-label" for="empBirth">Birth date</label><input id="empBirth" name="birthDate" type="date" class="form-control" /></div>
                 <div class="col-md-5"><label class="form-label" for="empAddr">Address</label><input id="empAddr" name="address" class="form-control" maxlength="300" /></div>
-                <div class="col-md-4"><label class="form-label" for="empTax">Withholding tax</label>
+                <div class="col-md-4" th:if="${isAdmin}"><label class="form-label" for="empTax">Withholding tax</label>
                   <select id="empTax" name="taxStatus" class="form-select">
                     <option value="REGULAR">Withhold per BIR table</option>
                     <option value="MWE">Minimum wage earner (exempt)</option>
@@ -219,6 +237,7 @@
             <section class="form-section">
               <h3 class="form-section-title"><span class="no">05</span>Other</h3>
               <div class="row g-3">
+                <div class="col-12"><label class="form-label" for="empOther">Other details</label><input id="empOther" name="otherInfo" class="form-control" maxlength="600" placeholder="Other IDs, licences, emergency contact…" /></div>
                 <div class="col-md-9"><label class="form-label" for="empRemarks">Remarks</label><input id="empRemarks" name="remarks" class="form-control" maxlength="600" /></div>
                 <div class="col-md-3 d-flex align-items-end">
                   <label class="oc-switch"><input type="checkbox" name="active" value="true" id="empActive" checked /><span></span>Active</label>
@@ -226,13 +245,14 @@
               </div>
             </section>
 
-            <section class="form-section mb-0" id="rateHistoryWrap" hidden>
+            <section class="form-section mb-0" id="rateHistoryWrap" hidden th:if="${isAdmin}">
               <h3 class="form-section-title"><span class="no">06</span>Rate history</h3>
               <ul class="rate-history" id="rateHistory"></ul>
             </section>
           </div>
           <footer class="dialog-footer">
             <button type="submit" form="employeeDeleteForm" class="btn btn-danger-outline me-auto" id="empDeleteBtn" hidden><i class="bi bi-trash"></i>Delete</button>
+            <a class="btn btn-outline" id="empFiles" hidden th:attr="data-base=@{/Files/EMPLOYEE/}"><i class="bi bi-paperclip"></i>Files</a>
             <button type="button" class="btn btn-ghost" data-close-dialog="employeeDialog">Cancel</button>
             <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save</button>
           </footer>

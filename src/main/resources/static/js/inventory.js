@@ -88,6 +88,9 @@
     if (s.id === 'p1') { // PO supplier → their usual payment terms when none typed yet
       var terms = document.getElementById('p3'), o2 = s.options[s.selectedIndex];
       if (terms && !terms.value && o2) terms.value = o2.getAttribute('data-terms') || '';
+      var vat = o2 && o2.getAttribute('data-vat'), prices = document.getElementById('p10'), rate = document.getElementById('p7');
+      if (vat && prices) prices.value = vat === 'YES' ? 'true' : 'false';
+      if (vat && rate) { rate.value = vat === 'EX' ? '12' : '0'; rate.dispatchEvent(new Event('input', { bubbles: true })); }
     }
     if (s.name === 'direction' && s.closest('#adjDialog')) adjSync(s.closest('form'));
   });

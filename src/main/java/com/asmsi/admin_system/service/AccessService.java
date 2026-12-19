@@ -126,8 +126,10 @@ public class AccessService {
         if (has(d, "engineer", "project", "operation", "implement", "technical", "site", "construction", "hvac", "electrical", "mechanical", "safety", "quality", "qa")) {
             s.add(AccessModule.INQUIRY); s.add(AccessModule.IMPLEMENTATION);
         }
+        if (has(d, "quantity survey", "qs")) { s.add(AccessModule.INQUIRY); s.add(AccessModule.IMPLEMENTATION); s.add(AccessModule.PURCHASING); }
         if (has(d, "sales", "marketing", "business", "estimat")) s.add(AccessModule.INQUIRY);
         if (has(d, "purchas", "procure", "supply")) { s.add(AccessModule.PURCHASING); s.add(AccessModule.INVENTORY); }
+        if (has(d, "store", "retail", "cashier")) s.add(AccessModule.POS);
         if (has(d, "warehouse", "inventory", "logistic", "stock")) s.add(AccessModule.INVENTORY);
         if (has(d, "financ", "account", "billing", "treasur")) { s.add(AccessModule.ACCOUNTING); s.add(AccessModule.REPORTS); }
         if (has(d, "admin")) { s.add(AccessModule.PURCHASING); s.add(AccessModule.ACCOUNTING); }

@@ -51,4 +51,11 @@ public final class Acct {
 
     public static final String INVENTORY_LOSSES = "6150";
     public static final String MISC_EXPENSE = "6190";
+
+    // Store POS
+    public static final String STORE_OTHER_PAYMENTS = "1090";
+    public static final String AR_STORE = "1120";
+    public static final String STORE_SALES = "4025";
+    public static final String STORE_COST = "5015";
+    public static final String STORE_OVER_SHORT = "6155";
 }
