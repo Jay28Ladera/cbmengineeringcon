@@ -24,5 +24,7 @@ public class PosFmt {
     }
     static Long id(String s) { try { return blank(s) ? null : Long.valueOf(s.trim()); } catch (NumberFormatException e) { return null; } }
     static LocalDate date(String s) { try { return blank(s) ? null : LocalDate.parse(s.trim()); } catch (RuntimeException e) { return null; } }
+    /** Every value of a repeated field. A List parameter would split a single "1,000" at the comma. */
+    static List<String> all(jakarta.servlet.http.HttpServletRequest r, String name) { String[] v = r.getParameterValues(name); return v == null ? List.of() : List.of(v); }
     static String at(List<String> l, int i) { return l == null || i >= l.size() ? null : l.get(i); }
 }

@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Store expenses')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Store expenses">
+      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Store expenses</h1><p class="page-sub">Rent, salaries and others. Expenses paid from the drawer appear here by themselves.</p></div><div th:replace="~{fragments/report :: filter(${from}, ${to}, '', false)}"></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-wallet2"></i><span th:text="${'Total ' + @posFmt.p(total)}"></span></h2><div class="table-toolbar" th:unless="${#lists.isEmpty(stores)}"><button class="btn btn-sm btn-primary" type="button" data-open-dialog="exDialog"><i class="bi bi-plus-lg"></i>New expense</button></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table"><thead><tr><th>Date</th><th>Store</th><th>Kind</th><th>For</th><th>Reference</th><th class="money">Amount</th><th class="actions"></th></tr></thead><tbody><tr th:each="r : ${rows}" th:classappend="${r.cancelled()} ? ' row-void'"><td th:text="${#temporals.format(r.on(), 'MMM d, yyyy')}"></td><td th:text="${r.store()}"></td><td th:text="${r.category()}"></td><td><span th:text="${r.description()}"></span><div class="cell-sub" th:text="${r.by()}"></div></td><td th:text="${r.refNo()}"></td><td class="money fw-semibold" th:text="${@posFmt.m(r.amount())}"></td><td class="actions"><form th:if="${r.id() != null and !r.cancelled()}" th:action="@{/POS/Expenses/{i}/cancel(i=${r.id()})}" method="post" data-confirm="Cancel this expense?"><button class="btn btn-sm btn-ghost" type="submit">Cancel</button></form><span th:if="${r.cancelled()}">Cancelled</span></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-wallet2"></i></div><h3>No expenses in these dates</h3></div></section>
+      <datalist id="exKinds"><option th:each="k : ${kinds}" th:value="${k}"></option></datalist>
+      <dialog class="app-dialog app-dialog-sm" id="exDialog" aria-labelledby="exT" th:unless="${#lists.isEmpty(stores)}"><form th:action="@{/POS/Expenses}" method="post"><header class="dialog-header"><div><h2 id="exT">New expense</h2><p>Not for money taken from the drawer, and not for paying suppliers.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="exDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><div class="row g-3"><div class="col-7"><label class="form-label" for="ex1">Store</label><select id="ex1" name="storeId" class="form-select"><option th:each="s : ${stores}" th:value="${s.id}" th:text="${s.name}"></option></select></div><div class="col-5"><label class="form-label" for="ex2">Date</label><input id="ex2" type="date" name="spentOn" class="form-control" th:value="${today}" th:max="${today}" /></div><div class="col-7"><label class="form-label" for="ex3">Kind <span class="req">*</span></label><input id="ex3" name="category" class="form-control" maxlength="60" list="exKinds" required placeholder="e.g. Rent" /></div><div class="col-5"><label class="form-label" for="ex4">Amount (₱) <span class="req">*</span></label><input id="ex4" name="amount" class="form-control" inputmode="decimal" required /></div><div class="col-12"><label class="form-label" for="ex5">For <span class="req">*</span></label><input id="ex5" name="description" class="form-control" maxlength="200" required placeholder="e.g. December rent" /></div><div class="col-12"><label class="form-label" for="ex6">Receipt or reference no.</label><input id="ex6" name="refNo" class="form-control" maxlength="60" /></div></div></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="exDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

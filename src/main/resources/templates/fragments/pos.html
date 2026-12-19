@@ -12,7 +12,7 @@
 </div>
 
 <table><tbody>
-<tr th:fragment="transferLine"><td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Item"><option value="">Choose item…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-onhand=${@posFmt.q(m.onHand)}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+<tr th:fragment="transferLine"><td><select name="line_item" class="form-select form-select-sm material-pick" aria-label="Item"><option value="">Choose item…</option><option th:each="r : ${rows}" th:if="${r.s().onHand.signum() > 0}" th:value="${r.m().id}" th:attr="data-unit=${r.m().unit},data-onhand=${@posFmt.q(r.s().onHand)}" th:text="${r.m().code + ' · ' + r.m().name}"></option></select></td>
   <td class="num onhand">—</td><td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" aria-label="Quantity" /></td>
   <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td></tr>
 </tbody></table>

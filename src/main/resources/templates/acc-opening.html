@@ -17,7 +17,7 @@
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-box-seam"></i>Inventory</h2></div>
         <div class="panel-body">
           <dl class="meta-grid">
-            <div><dt>Stock on hand (warehouse and stores)</dt><dd th:text="${'₱' + #numbers.formatDecimal(stockValue, 1, 'COMMA', 2, 'POINT')}"></dd></div>
+            <div><dt>Stock on hand (Inventory module)</dt><dd th:text="${'₱' + #numbers.formatDecimal(stockValue, 1, 'COMMA', 2, 'POINT')}"></dd></div>
             <div><dt>1200 Inventory in the ledger</dt><dd th:text="${'₱' + #numbers.formatDecimal(glInventory, 1, 'COMMA', 2, 'POINT')}"></dd></div>
             <div><dt>Difference</dt><dd th:classappend="${diff.signum() != 0} ? ' overdue'" th:text="${'₱' + #numbers.formatDecimal(diff, 1, 'COMMA', 2, 'POINT')}"></dd></div>
           </dl>

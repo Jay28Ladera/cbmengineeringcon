@@ -8,7 +8,7 @@
 <body onload="window.print()">
 <div class="bar"><button type="button" onclick="window.print()">Print</button></div>
 <div class="slip">
-  <div class="c"><h1 th:text="${company?.name ?: 'CBM Engineering &amp; Construction'}"></h1><div class="b" th:text="${store.name}"></div><div class="big" th:text="${shift.open ? 'X READING' : 'Z READING'}"></div></div><hr />
+  <div class="c"><h1 th:text="${store.businessName ?: store.name}"></h1><div class="b" th:if="${store.businessName}" th:text="${store.name}"></div><div class="big" th:text="${shift.open ? 'X READING' : 'Z READING'}"></div></div><hr />
   <div class="kv"><span>Shift</span><span class="b" th:text="${shift.number}"></span></div><div class="kv"><span>Cashier</span><span th:text="${shift.cashierName}"></span></div>
   <div class="kv"><span>Opened</span><span th:text="${#temporals.format(shift.openedAt, 'MMM d, yyyy h:mm a')}"></span></div><div class="kv" th:if="${shift.closedAt}"><span>Closed</span><span th:text="${#temporals.format(shift.closedAt, 'MMM d, yyyy h:mm a')}"></span></div>
   <div class="kv" th:if="${sum.firstNo()}"><span>Receipts</span><span th:text="${sum.firstNo()}"></span></div><div class="kv" th:if="${sum.lastNo()}"><span>to</span><span th:text="${sum.lastNo()}"></span></div><hr />

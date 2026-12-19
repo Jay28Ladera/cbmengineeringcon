@@ -8,7 +8,7 @@ import java.math.RoundingMode;
 public class PosSaleLine {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name = "sale_id", nullable = false) public Long saleId;
-    @Column(name = "material_id", nullable = false) public Long materialId;
+    @Column(name = "material_id", nullable = false) public Long itemId;
     @Column(nullable = false, length = 40) public String code;
     @Column(nullable = false, length = 200) public String name;
     @Column(nullable = false, length = 20) public String unit;

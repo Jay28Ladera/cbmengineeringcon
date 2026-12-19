@@ -84,7 +84,7 @@ public class FinanceService {
             if ("INCOME".equals(a.type)) (Acct.OTHER_INCOME.equals(a.code) ? oth : rev).add(l);
             else (a.code.startsWith("5") ? dir : op).add(l);
         }
-        Section r = section("Revenue", rev), d = section("Cost of contracts and store sales", dir), o = section("Operating expenses", op), x = section("Other income", oth);
+        Section r = section("Revenue", rev), d = section("Cost of contracts", dir), o = section("Operating expenses", op), x = section("Other income", oth);
         BigDecimal gp = r.total().subtract(d.total()), gpp = r.prior().subtract(d.prior());
         BigDecimal oi = gp.subtract(o.total()), oip = gpp.subtract(o.prior());
         return new IncomeStatement(from, to, pf, pt, r, d, o, x, gp, gpp, oi, oip, oi.add(x.total()), oip.add(x.prior()));
@@ -146,7 +146,6 @@ public class FinanceService {
     static String flowLabel(String source) {
         return switch (source) {
             case "COLLECTION" -> "Collections from clients";
-            case "POS_SHIFT" -> "Store sales and collections";
             case "PAYMENT" -> "Payments to suppliers and subcontractors";
             case "PAYROLL_PAY" -> "Salaries paid";
             case "REMITTANCE" -> "Taxes and contributions remitted";

@@ -13,8 +13,8 @@ public class PosCashMove {
     @Column(nullable = false, length = 8) public String kind;
     @Column(nullable = false, precision = 14, scale = 2) public BigDecimal amount;
     @Column(nullable = false, length = 200) public String reason;
-    /** Expense account, for EXPENSE. */
-    @Column(name = "account_id") public Long accountId;
+    /** Kind of expense, for EXPENSE. */
+    @Column(length = 60) public String category;
     @Column(name = "approved_by", length = 160) public String approvedBy;
     @Column(name = "created_by", length = 160) public String createdBy;
     @Column(name = "created_at") public LocalDateTime createdAt = LocalDateTime.now();

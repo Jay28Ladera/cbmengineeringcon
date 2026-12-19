@@ -27,7 +27,7 @@
   }
 
   function till(root) {
-    var items = new Map(), byCode = new Map(), customers = [], categories = {}, category = null, maxDiscount = parseFloat(root.dataset.max) || 0;
+    var items = new Map(), byCode = new Map(), customers = [], category = null, maxDiscount = parseFloat(root.dataset.max) || 0;
     var supervisor = root.dataset.supervisor === 'true', storeKey = 'cbm.pos.' + root.dataset.shift, busy = false, loaded = false;
     var cart = fresh();
 
@@ -64,7 +64,7 @@
           items.set(i.id, i); byCode.set(i.code.toLowerCase(), i);
         });
         d.items.forEach(function (i) { if (i.barcode) byCode.set(i.barcode.toLowerCase(), i); });
-        customers = d.customers; categories = d.categories; $('posHeld').textContent = d.held; loaded = true;
+        customers = d.customers; $('posHeld').textContent = d.held; loaded = true;
         if (cart.customer) cart.customer = customers.filter(function (c) { return c.id === cart.customer.id; })[0] || null;
         var gone = cart.lines.filter(function (l) { return !items.has(l.id); });
         if (gone.length && !cart.unsure) { cart.lines = cart.lines.filter(function (l) { return items.has(l.id); }); toast(gone.length + ' item(s) no longer for sale were removed from the cart.'); }
@@ -82,7 +82,7 @@
         b.addEventListener('click', function () { category = id; chips(); grid(); }); box.appendChild(b);
       }
       chip(null, 'All');
-      Object.keys(categories).forEach(function (k) { if (used.has(+k)) chip(+k, categories[k]); });
+      Array.from(used).sort().forEach(function (k) { chip(k, k); });
     }
 
     function priceOf(i) { return cart.customer && cart.customer.contractor ? i.contractorPrice : i.price; }
@@ -300,7 +300,7 @@
       var pin = $('pin_pay'), ap = $('ap_pay'), expected = plain(t.total);
       var body = {
         key: cart.key, customerId: cart.customer ? cart.customer.id : null, holdId: cart.holdId, expectedTotal: expected,
-        lines: cart.lines.map(function (l) { return { materialId: l.id, qty: qtyText(l.qty), discount: plain(Math.min(l.discount, gross(l))) }; }),
+        lines: cart.lines.map(function (l) { return { itemId: l.id, qty: qtyText(l.qty), discount: plain(Math.min(l.discount, gross(l))) }; }),
         discount: plain(t.order), discountReason: cart.reason || null, discountRef: cart.ref || null,
         payments: ps.filter(function (p) { return p.amount; }).map(function (p) { return { method: p.method, amount: plain(p.amount), reference: p.ref || null }; }),
         invoiceNo: $('ppInvoice').value.trim() || null, note: $('ppNote').value.trim() || null,
@@ -380,7 +380,7 @@
     if (!t.matches) return;
     if (t.matches('[data-pos-kind]')) {
       var f = t.closest('form'); f.querySelector('[data-pos-expense]').hidden = t.value !== 'EXPENSE'; f.querySelector('[data-pos-out]').hidden = t.value === 'IN';
-      f.elements.accountId.required = t.value === 'EXPENSE';
+      f.elements.category.required = t.value === 'EXPENSE';
     }
     if (t.matches('[data-pos-reason]')) { var c = t.closest('form').querySelector('[data-pos-cost]'); c.hidden = t.value !== 'OPENING'; c.querySelector('input').required = t.value === 'OPENING'; }
   });

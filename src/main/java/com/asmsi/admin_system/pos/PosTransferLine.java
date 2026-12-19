@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 public class PosTransferLine {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name = "transfer_id", nullable = false) public Long transferId;
-    @Column(name = "material_id", nullable = false) public Long materialId;
+    @Column(name = "material_id", nullable = false) public Long itemId;
     @Column(nullable = false, precision = 14, scale = 3) public BigDecimal qty;
     @Column(name = "unit_cost", nullable = false, precision = 14, scale = 4) public BigDecimal unitCost;
 }

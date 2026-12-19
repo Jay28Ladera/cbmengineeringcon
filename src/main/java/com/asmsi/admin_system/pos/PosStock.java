@@ -9,7 +9,7 @@ import java.math.RoundingMode;
 public class PosStock {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name = "store_id", nullable = false) public Long storeId;
-    @Column(name = "material_id", nullable = false) public Long materialId;
+    @Column(name = "material_id", nullable = false) public Long itemId;
     @Column(name = "on_hand", nullable = false, precision = 14, scale = 3) public BigDecimal onHand = BigDecimal.ZERO;
     @Column(name = "avg_cost", nullable = false, precision = 14, scale = 4) public BigDecimal avgCost = BigDecimal.ZERO;
     @Column(name = "reorder_level", precision = 14, scale = 3) public BigDecimal reorderLevel;

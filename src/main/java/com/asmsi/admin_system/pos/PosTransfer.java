@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** Stock moved between the warehouse and a store, or between two stores. An empty store id is the warehouse. */
+/** Stock moved from one store to another. In old rows an empty store id is the warehouse. */
 @Entity @Table(name = "pos_transfer")
 public class PosTransfer {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
