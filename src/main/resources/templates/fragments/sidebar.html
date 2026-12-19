@@ -113,6 +113,8 @@
             <th:block th:if="${posLead}">
             <li><a th:href="@{/POS/Products}" class="sidebar-link" th:classappend="${activePage == 'pos-products'} ? ' active'"><span class="sidebar-text">Products &amp; Prices</span></a></li>
             <li><a th:href="@{/POS/Stock}" class="sidebar-link" th:classappend="${activePage == 'pos-stock'} ? ' active'"><span class="sidebar-text">Store Stock</span></a></li>
+            <li><a th:href="@{/POS/Deliveries}" class="sidebar-link" th:classappend="${activePage == 'pos-deliveries'} ? ' active'"><span class="sidebar-text">Deliveries &amp; Suppliers</span></a></li>
+            <li><a th:href="@{/POS/Expenses}" class="sidebar-link" th:classappend="${activePage == 'pos-expenses'} ? ' active'"><span class="sidebar-text">Store Expenses</span></a></li>
             <li><a th:href="@{/POS/Reports}" class="sidebar-link" th:classappend="${activePage == 'pos-reports'} ? ' active'"><span class="sidebar-text">Store Reports</span></a></li>
             <li><a th:href="@{/POS/Settings}" class="sidebar-link" th:classappend="${activePage == 'pos-settings'} ? ' active'"><span class="sidebar-text">Settings</span></a></li>
             </th:block>

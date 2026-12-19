@@ -2,12 +2,9 @@ package com.asmsi.admin_system.pos;
 
 import com.asmsi.admin_system.entity.User;
 import com.asmsi.admin_system.inventory.InventoryService;
-import com.asmsi.admin_system.inventory.Material;
-import com.asmsi.admin_system.inventory.MaterialRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,7 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PosSaleService {
-    public record Line(Long materialId, BigDecimal qty, BigDecimal discount) {}
+    public record Line(Long itemId, BigDecimal qty, BigDecimal discount) {}
     public record Pay(String method, BigDecimal amount, String reference) {}
     public record Checkout(String key, Long customerId, List<Line> lines, BigDecimal discount, String discountReason, String discountRef, List<Pay> payments,
                            String note, String invoiceNo, Long holdId, Long approverId, String pin, BigDecimal expectedTotal) {}
@@ -26,7 +23,7 @@ public class PosSaleService {
 
     private final PosShiftRepository shifts;
     private final PosStoreRepository stores;
-    private final PosProductRepository products;
+    private final PosItemRepository items;
     private final PosCustomerRepository customers;
     private final PosSaleRepository sales;
     private final PosSaleLineRepository lines;
@@ -35,22 +32,18 @@ public class PosSaleService {
     private final PosReturnLineRepository returnLines;
     private final PosCollectionRepository collections;
     private final PosHoldRepository holds;
-    private final MaterialRepository materials;
     private final PosStockService stock;
     private final PosShiftService shiftService;
     private final InventoryService numbers;
-    @Value("${app.accounting.vat-registered:true}") private boolean vatRegistered;
 
-    public PosSaleService(PosShiftRepository shifts, PosStoreRepository stores, PosProductRepository products, PosCustomerRepository customers, PosSaleRepository sales,
+    public PosSaleService(PosShiftRepository shifts, PosStoreRepository stores, PosItemRepository items, PosCustomerRepository customers, PosSaleRepository sales,
                           PosSaleLineRepository lines, PosPaymentRepository payments, PosReturnRepository returns, PosReturnLineRepository returnLines,
-                          PosCollectionRepository collections, PosHoldRepository holds, MaterialRepository materials, PosStockService stock,
+                          PosCollectionRepository collections, PosHoldRepository holds, PosStockService stock,
                           PosShiftService shiftService, InventoryService numbers) {
-        this.shifts = shifts; this.stores = stores; this.products = products; this.customers = customers; this.sales = sales; this.lines = lines;
+        this.shifts = shifts; this.stores = stores; this.items = items; this.customers = customers; this.sales = sales; this.lines = lines;
         this.payments = payments; this.returns = returns; this.returnLines = returnLines; this.collections = collections; this.holds = holds;
-        this.materials = materials; this.stock = stock; this.shiftService = shiftService; this.numbers = numbers;
+        this.stock = stock; this.shiftService = shiftService; this.numbers = numbers;
     }
-
-    public boolean isVatRegistered() { return vatRegistered; }
 
     private static BigDecimal r2(BigDecimal v) { return PosFmt.r2(v); }
     private static BigDecimal peso(BigDecimal v, String what) {
@@ -61,7 +54,7 @@ public class PosSaleService {
     private static String by(User u) { return PosApprovalService.nameOf(u); }
 
     /** VAT inside a VAT-inclusive amount. */
-    private BigDecimal vatIn(BigDecimal amount) { return vatRegistered ? amount.multiply(VAT).divide(VAT_BASE, 2, RoundingMode.HALF_UP) : BigDecimal.ZERO; }
+    static BigDecimal vatIn(BigDecimal amount) { return amount.multiply(VAT).divide(VAT_BASE, 2, RoundingMode.HALF_UP); }
 
     @Transactional
     public PosSale checkout(User user, Checkout c, String approvedBy) {
@@ -81,26 +74,24 @@ public class PosSaleService {
         boolean contractor = customer != null && customer.contractor;
 
         Set<Long> ids = new TreeSet<>();
-        for (Line l : c.lines()) if (l.materialId() != null) ids.add(l.materialId());
-        Map<Long, Material> mat = new HashMap<>(); materials.findAllById(ids).forEach(m -> mat.put(m.id, m));
-        Map<Long, PosProduct> prod = new HashMap<>(); products.findAllById(ids).forEach(p -> prod.put(p.materialId, p));
+        for (Line l : c.lines()) if (l.itemId() != null) ids.add(l.itemId());
+        Map<Long, PosItem> all = new HashMap<>(); items.findAllById(ids).forEach(i -> all.put(i.id, i));
 
         // ---- lines at the store's prices
         List<PosSaleLine> out = new ArrayList<>();
         BigDecimal subtotal = BigDecimal.ZERO, lineTotal = BigDecimal.ZERO, lineDiscounts = BigDecimal.ZERO;
         for (Line l : c.lines()) {
-            Material m = l.materialId() == null ? null : mat.get(l.materialId());
-            PosProduct p = m == null ? null : prod.get(m.id);
-            if (p == null || !p.active || !m.active || p.price.signum() <= 0) throw new PosException((m == null ? "An item" : m.name) + " is not for sale. Remove it from the cart.");
+            PosItem p = l.itemId() == null ? null : all.get(l.itemId());
+            if (p == null || !p.active || p.price.signum() <= 0) throw new PosException((p == null ? "An item" : p.name) + " is not for sale. Remove it from the cart.");
             BigDecimal q = l.qty();
-            if (q == null || q.signum() <= 0) throw new PosException("Enter the quantity of " + m.name + ".");
-            if (q.stripTrailingZeros().scale() > (p.allowDecimal ? 3 : 0)) throw new PosException(m.name + (p.allowDecimal ? ": use at most 3 decimals." : " is sold in whole " + m.unit + " only."));
-            if (q.compareTo(new BigDecimal("999999")) > 0) throw new PosException("Check the quantity of " + m.name + ".");
+            if (q == null || q.signum() <= 0) throw new PosException("Enter the quantity of " + p.name + ".");
+            if (q.stripTrailingZeros().scale() > (p.allowDecimal ? 3 : 0)) throw new PosException(p.name + (p.allowDecimal ? ": use at most 3 decimals." : " is sold in whole " + p.unit + " only."));
+            if (q.compareTo(new BigDecimal("999999")) > 0) throw new PosException("Check the quantity of " + p.name + ".");
             PosSaleLine s = new PosSaleLine();
-            s.materialId = m.id; s.code = m.code; s.name = m.name; s.unit = m.unit; s.qty = q.setScale(3, RoundingMode.HALF_UP); s.price = p.priceFor(contractor); s.vatExempt = p.vatExempt;
+            s.itemId = p.id; s.code = p.code; s.name = p.name; s.unit = p.unit; s.qty = q.setScale(3, RoundingMode.HALF_UP); s.price = p.priceFor(contractor); s.vatExempt = p.vatExempt;
             BigDecimal gross = r2(s.qty.multiply(s.price));
             s.discount = peso(l.discount(), "A discount");
-            if (s.discount.compareTo(gross) > 0) throw new PosException("The discount on " + m.name + " is more than its price.");
+            if (s.discount.compareTo(gross) > 0) throw new PosException("The discount on " + p.name + " is more than its price.");
             s.amount = gross.subtract(s.discount);
             subtotal = subtotal.add(gross); lineDiscounts = lineDiscounts.add(s.discount); lineTotal = lineTotal.add(s.amount);
             out.add(s);
@@ -147,7 +138,7 @@ public class PosSaleService {
         s.subtotal = r2(subtotal); s.discount = r2(discount); s.total = r2(total);
         if (discount.signum() > 0) { s.discountReason = PosFmt.cut(c.discountReason(), 30); s.discountRef = PosFmt.cut(c.discountRef(), 80); s.approvedBy = approvedBy; }
         BigDecimal exempt = BigDecimal.ZERO;
-        for (PosSaleLine l : out) if (l.vatExempt || !vatRegistered) exempt = exempt.add(l.amount);
+        for (PosSaleLine l : out) if (l.vatExempt || !store.isVat()) exempt = exempt.add(l.amount);
         s.exempt = r2(exempt); s.vat = r2(vatIn(total.subtract(exempt))); s.vatable = r2(total.subtract(exempt).subtract(s.vat));
         s.tendered = r2(cash); s.changeDue = r2(cash.subtract(due)); s.onAccount = r2(account);
         s.note = PosFmt.cut(c.note(), 300); s.invoiceNo = PosFmt.cut(c.invoiceNo(), 40);
@@ -155,7 +146,7 @@ public class PosSaleService {
 
         Map<Long, PosStock> st = stock.lock(store.id, ids, false);
         for (PosSaleLine l : out) {
-            PosStock k = st.get(l.materialId);
+            PosStock k = st.get(l.itemId);
             if (k == null) throw new PosException(l.name + ": none in the store.");
             l.unitCost = stock.move(k, l.name, l.qty.negate(), null, "SALE", s.number, null, by(user));
             l.saleId = s.id; lines.save(l);
@@ -201,8 +192,8 @@ public class PosSaleService {
             c.balance = c.balance.subtract(s.onAccount); customers.save(c);
         }
         List<PosSaleLine> ls = lines.findBySaleIdOrderByIdAsc(s.id);
-        Map<Long, PosStock> st = stock.lock(s.storeId, ls.stream().map(l -> l.materialId).toList(), true);
-        for (PosSaleLine l : ls) stock.move(st.get(l.materialId), l.name, l.qty, l.unitCost, "VOID", s.number, reason, by(user));
+        Map<Long, PosStock> st = stock.lock(s.storeId, ls.stream().map(l -> l.itemId).toList(), true);
+        for (PosSaleLine l : ls) stock.move(st.get(l.itemId), l.name, l.qty, l.unitCost, "VOID", s.number, reason, by(user));
         for (PosPayment p : payments.findBySaleIdOrderByIdAsc(s.id)) { PosPayment r = payment(shift.id, p.method, p.amount.negate(), p.reference); r.saleId = s.id; payments.save(r); }
         shiftService.requireDrawer(shift, BigDecimal.ZERO);
         s.status = "VOID"; s.voidReason = PosFmt.cut(reason, 200); s.voidedBy = approvedBy;
@@ -231,7 +222,7 @@ public class PosSaleService {
             // the last piece takes what is left, so a full return gives back exactly what was paid
             BigDecimal amount = q.compareTo(l.getLeft()) == 0 ? l.amount.subtract(l.returnedAmount) : r2(l.amount.multiply(q).divide(l.qty, 6, RoundingMode.HALF_UP)).min(l.amount.subtract(l.returnedAmount));
             l.returnedQty = l.returnedQty.add(q); l.returnedAmount = l.returnedAmount.add(amount); lines.save(l);
-            PosReturnLine x = new PosReturnLine(); x.saleLineId = l.id; x.materialId = l.materialId; x.name = l.name; x.qty = q; x.amount = amount; x.unitCost = l.unitCost;
+            PosReturnLine x = new PosReturnLine(); x.saleLineId = l.id; x.itemId = l.itemId; x.name = l.name; x.qty = q; x.amount = amount; x.unitCost = l.unitCost;
             back.add(x);
             r.total = r.total.add(amount); r.cost = r.cost.add(r2(l.unitCost.multiply(q)));
             if (l.vatExempt || s.vat.signum() == 0) exempt = exempt.add(amount);
@@ -258,8 +249,8 @@ public class PosSaleService {
         }
         for (PosReturnLine x : back) { x.returnId = r.id; returnLines.save(x); }
         if (restock) {
-            Map<Long, PosStock> st = stock.lock(s.storeId, back.stream().map(x -> x.materialId).toList(), true);
-            for (PosReturnLine x : back) stock.move(st.get(x.materialId), x.name, x.qty, x.unitCost, "RETURN", r.number, "From " + s.number, by(user));
+            Map<Long, PosStock> st = stock.lock(s.storeId, back.stream().map(x -> x.itemId).toList(), true);
+            for (PosReturnLine x : back) stock.move(st.get(x.itemId), x.name, x.qty, x.unitCost, "RETURN", r.number, "From " + s.number, by(user));
         }
         s.returned = s.returned.add(r.total); sales.save(s);
         return r;

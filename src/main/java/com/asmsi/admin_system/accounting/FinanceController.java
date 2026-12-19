@@ -272,17 +272,13 @@ public class FinanceController {
 
     // ================================================================== inventory reports
 
-    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.pos.PosStockService storeStock;
-
     @GetMapping("/Reports/InventorySummary")
     @Transactional(readOnly = true)
     public String inventorySummary(Model model) {
         List<Material> ms = materials.findAllByOrderByNameAsc();
         BigDecimal value = ms.stream().map(Material::getStockValue).reduce(BigDecimal.ZERO, BigDecimal::add);
-        // Account 1200 holds the warehouse and the stores; this report lists the warehouse, so the stores' part is taken out.
-        BigDecimal stores = storeStock.ledgerValue();
-        model.addAttribute("materials", ms); model.addAttribute("value", value); model.addAttribute("storeValue", stores);
-        model.addAttribute("ledgerValue", ledger.balanceOf(ledger.id(Acct.INVENTORY), LocalDate.now()).subtract(stores));
+        model.addAttribute("materials", ms); model.addAttribute("value", value);
+        model.addAttribute("ledgerValue", ledger.balanceOf(ledger.id(Acct.INVENTORY), LocalDate.now()));
         model.addAttribute("low", ms.stream().filter(Material::isLow).count());
         model.addAttribute("categoryMap", lookups.categoryMap());
         model.addAttribute("activePage", "report-inventory-summary");

@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
-/** One cashier's turn at the counter, from the opening cash to the cash count. Posted to the ledger when closed. */
+/** One cashier's turn at the counter, from the opening cash to the cash count. */
 @Entity @Table(name = "pos_shift", indexes = @Index(name = "ix_pos_shift_cashier", columnList = "cashier_id, status"))
 public class PosShift {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
@@ -23,7 +23,7 @@ public class PosShift {
     /** Bills and coins counted, e.g. "1000 x 3, 500 x 2". */
     @Column(length = 300) public String denominations;
     @Column(length = 300) public String note;
-    @Column(name = "journal_no", length = 30) public String journalNo;
+
     public boolean isOpen() { return "OPEN".equals(status); }
     public BigDecimal getDifference() { return countedCash == null || expectedCash == null ? BigDecimal.ZERO : countedCash.subtract(expectedCash); }
 }

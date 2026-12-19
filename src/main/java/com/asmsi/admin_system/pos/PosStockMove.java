@@ -9,9 +9,9 @@ import java.time.LocalDateTime;
 public class PosStockMove {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
     @Column(name = "store_id", nullable = false) public Long storeId;
-    @Column(name = "material_id", nullable = false) public Long materialId;
+    @Column(name = "material_id", nullable = false) public Long itemId;
     @Column(name = "moved_at", nullable = false) public LocalDateTime movedAt = LocalDateTime.now();
-    /** TRANSFER, SALE, VOID, RETURN, ADJUST */
+    /** DELIVERY, SALE, VOID, RETURN, TRANSFER, COUNT, OPENING, DAMAGED, LOST, CANCEL (of a delivery); ADJUST in old rows */
     @Column(nullable = false, length = 12) public String kind;
     @Column(nullable = false, precision = 14, scale = 3) public BigDecimal qty;
     @Column(name = "unit_cost", nullable = false, precision = 14, scale = 4) public BigDecimal unitCost;

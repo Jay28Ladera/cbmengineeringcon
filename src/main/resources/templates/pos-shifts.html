@@ -7,7 +7,7 @@
   <div class="main-content">
     <div th:replace="~{fragments/header :: header(${username})}"></div>
     <main class="content-area" th:fragment="page" data-section="Store POS" data-title="Shifts">
-      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Shifts</h1><p class="page-sub">Each shift is one cashier's day at the counter. Closing it posts the sales to Accounting.</p></div><div class="page-actions"><a class="btn btn-primary" th:href="@{/POS}"><i class="bi bi-cart-plus"></i>Sell</a></div></div>
+      <div class="page-header"><div><div class="page-eyebrow">Store POS</div><h1 class="page-title">Shifts</h1><p class="page-sub">Each shift is one cashier's day at the counter. After closing, it can't be changed.</p></div><div class="page-actions"><a class="btn btn-primary" th:href="@{/POS}"><i class="bi bi-cart-plus"></i>Sell</a></div></div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
       <section class="panel">

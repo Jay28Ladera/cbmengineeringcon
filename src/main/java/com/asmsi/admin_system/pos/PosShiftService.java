@@ -1,10 +1,5 @@
 package com.asmsi.admin_system.pos;
 
-import com.asmsi.admin_system.accounting.Acct;
-import com.asmsi.admin_system.accounting.BankAccountRepository;
-import com.asmsi.admin_system.accounting.JournalEntry;
-import com.asmsi.admin_system.accounting.JournalLine;
-import com.asmsi.admin_system.accounting.Ledger;
 import com.asmsi.admin_system.entity.User;
 import com.asmsi.admin_system.inventory.InventoryService;
 import java.math.BigDecimal;
@@ -15,13 +10,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Opening and closing the drawer. Closing posts one journal entry for the whole shift:
- * <pre>
- *  Dr Cash, Dr E-wallet and card collections, Dr Receivable from store customers    Cr Store sales, Cr Output VAT
- *  Dr Cost of store sales (and Inventory losses for damaged returns)                Cr Inventory
- *  Dr Expenses paid from the drawer                                                 Cr Cash
- *  Dr/Cr Store cash over and short                                                  Cr/Dr Cash
- * </pre>
+ * Opening and closing the drawer. A closed shift is final: its sales, expenses and cash difference are in the store's
+ * own income report. Nothing is posted to the accounting module, because the store is a separate business.
  */
 @Service
 public class PosShiftService {
@@ -31,14 +21,12 @@ public class PosShiftService {
     private final PosPaymentRepository payments;
     private final PosReturnRepository returns;
     private final PosCashMoveRepository cashMoves;
-    private final BankAccountRepository banks;
-    private final Ledger ledger;
     private final InventoryService numbers;
 
     public PosShiftService(PosShiftRepository shifts, PosStoreRepository stores, PosSaleRepository sales, PosPaymentRepository payments, PosReturnRepository returns,
-                           PosCashMoveRepository cashMoves, BankAccountRepository banks, Ledger ledger, InventoryService numbers) {
+                           PosCashMoveRepository cashMoves, InventoryService numbers) {
         this.shifts = shifts; this.stores = stores; this.sales = sales; this.payments = payments; this.returns = returns;
-        this.cashMoves = cashMoves; this.banks = banks; this.ledger = ledger; this.numbers = numbers;
+        this.cashMoves = cashMoves; this.numbers = numbers;
     }
 
     public static final int[] BILLS = {1000, 500, 200, 100, 50, 20, 10, 5, 1};
@@ -68,7 +56,7 @@ public class PosShiftService {
     }
 
     @Transactional
-    public PosCashMove cashMove(User u, String kind, BigDecimal amount, String reason, Long accountId, String approvedBy) {
+    public PosCashMove cashMove(User u, String kind, BigDecimal amount, String reason, String category, String approvedBy) {
         if (kind == null || !List.of("IN", "OUT", "EXPENSE").contains(kind)) throw new PosException("Choose what the cash is for.");
         if (!"IN".equals(kind) && approvedBy == null) throw new PosException("Taking cash out needs a supervisor.", true);
         PosShift s = openFor(u);
@@ -76,10 +64,10 @@ public class PosShiftService {
         BigDecimal a = amount == null ? BigDecimal.ZERO : PosFmt.r2(amount);
         if (a.signum() <= 0) throw new PosException("Enter the amount.");
         if (PosFmt.blank(reason)) throw new PosException("Enter what it is for.");
-        if ("EXPENSE".equals(kind) && accountId == null) throw new PosException("Choose the kind of expense.");
+        if ("EXPENSE".equals(kind) && PosFmt.blank(category)) throw new PosException("Choose the kind of expense.");
         if (!"IN".equals(kind)) requireDrawer(s, a);
         PosCashMove m = new PosCashMove();
-        m.shiftId = s.id; m.kind = kind; m.amount = a; m.reason = PosFmt.cut(reason, 200); m.accountId = "EXPENSE".equals(kind) ? accountId : null; m.approvedBy = approvedBy; m.createdBy = PosApprovalService.nameOf(u);
+        m.shiftId = s.id; m.kind = kind; m.amount = a; m.reason = PosFmt.cut(reason, 200); m.category = "EXPENSE".equals(kind) ? PosFmt.cut(category, 60) : null; m.approvedBy = approvedBy; m.createdBy = PosApprovalService.nameOf(u);
         return cashMoves.save(m);
     }
 
@@ -123,45 +111,9 @@ public class PosShiftService {
         if (!s.isOpen()) throw new PosException(s.number + " is already closed.");
         if (!supervisor && !s.cashierId.equals(u.getId())) throw new PosException("Only a supervisor can close someone else's shift.");
         if (counted == null || counted.signum() < 0) throw new PosException("Count the cash in the drawer first.");
-        PosStore store = stores.findById(s.storeId).orElseThrow();
         Summary x = summary(s);
         s.countedCash = PosFmt.r2(counted); s.expectedCash = PosFmt.r2(x.expected()); s.denominations = PosFmt.cut(denominations, 300); s.note = PosFmt.cut(note, 300);
         s.status = "CLOSED"; s.closedAt = LocalDateTime.now(); s.closedBy = PosApprovalService.nameOf(u);
-
-        String memo = store.name + " · shift " + s.number + " · " + s.cashierName;
-        Long cash = bank(store.cashBankId), other = bank(store.otherBankId), ar = ledger.id(Acct.AR_STORE), inv = ledger.id(Acct.INVENTORY);
-        List<JournalLine> l = new ArrayList<>();
-        BigDecimal zero = BigDecimal.ZERO, nonCash = zero;
-        for (var e : x.byMethod().entrySet()) if (!PosMethod.CASH.equals(e.getKey()) && !PosMethod.ACCOUNT.equals(e.getKey())) nonCash = nonCash.add(e.getValue());
-        add(l, cash, x.method(PosMethod.CASH), "Cash received · " + memo, null);
-        add(l, other, nonCash, "E-wallet, card, bank and cheque payments · " + memo, null);
-        add(l, ar, x.method(PosMethod.ACCOUNT).subtract(x.collections()), "Store customers' accounts · " + memo, null);
-        add(l, ledger.id(Acct.STORE_SALES), x.net().subtract(x.vat()).negate(), "Store sales · " + memo, store.officeId);
-        add(l, ledger.id(Acct.OUTPUT_VAT), x.vat().negate(), "Output VAT · " + memo, null);
-        add(l, ledger.id(Acct.STORE_COST), x.cost().subtract(x.restocked()).subtract(x.damaged()), "Cost of items sold · " + memo, store.officeId);
-        add(l, ledger.id(Acct.INVENTORY_LOSSES), x.damaged(), "Damaged returns · " + memo, store.officeId);
-        add(l, inv, x.restocked().subtract(x.cost()), "Items sold less returns · " + memo, null);
-        for (PosCashMove m : cashMoves.findByShiftIdOrderByIdAsc(s.id)) if ("EXPENSE".equals(m.kind)) {
-            add(l, m.accountId, m.amount, m.reason + " · " + memo, store.officeId);
-            add(l, cash, m.amount.negate(), m.reason + " · " + memo, null);
-        }
-        BigDecimal diff = s.getDifference();
-        add(l, cash, diff, (diff.signum() < 0 ? "Cash short · " : "Cash over · ") + memo, null);
-        add(l, ledger.id(Acct.STORE_OVER_SHORT), diff.negate(), (diff.signum() < 0 ? "Cash short · " : "Cash over · ") + memo, store.officeId);
-        if (!l.isEmpty()) {
-            JournalEntry e;
-            try { e = ledger.post(s.openedAt.toLocalDate(), "Store sales · " + memo, "POS_SHIFT", s.id, s.number, l, s.closedBy); }
-            catch (IllegalStateException | IllegalArgumentException ex) { throw new PosException(ex.getMessage()); }
-            s.journalNo = e.number;
-        }
         return shifts.save(s);
-    }
-
-    private Long bank(Long id) { return banks.findById(id).orElseThrow(() -> new PosException("Set the store's money accounts in Store POS › Settings.")).accountId; }
-    /** Positive = debit, negative = credit. */
-    private static void add(List<JournalLine> l, Long account, BigDecimal v, String memo, Long office) {
-        if (v == null || v.signum() == 0) return;
-        String m = memo.length() > 300 ? memo.substring(0, 300) : memo;
-        l.add((v.signum() > 0 ? JournalLine.dr(account, v, m) : JournalLine.cr(account, v.negate(), m)).office(office));
     }
 }

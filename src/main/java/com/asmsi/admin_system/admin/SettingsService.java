@@ -30,6 +30,7 @@ public class SettingsService {
             new Series("ST", "pos_transfer", "Store stock transfer", "Store POS"),
             new Series("RT", "pos_return", "Store return", "Store POS"),
             new Series("SCR", "pos_collection", "Store customer payment", "Store POS"),
+            new Series("SRR", "pos_delivery", "Store delivery received", "Store POS"),
             new Series("JV", "acc_journal", "Journal entry", "Accounting"),
             new Series("BL", "acc_bill", "Supplier bill", "Accounting"),
             new Series("DV", "acc_voucher", "Payment (disbursement) voucher", "Accounting"),

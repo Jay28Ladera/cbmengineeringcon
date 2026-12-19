@@ -1,11 +1,6 @@
 package com.asmsi.admin_system.pos;
 
-import com.asmsi.admin_system.accounting.AccountRepository;
 import com.asmsi.admin_system.entity.User;
-import com.asmsi.admin_system.inventory.Material;
-import com.asmsi.admin_system.inventory.MaterialCategory;
-import com.asmsi.admin_system.inventory.MaterialCategoryRepository;
-import com.asmsi.admin_system.inventory.MaterialRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
@@ -27,7 +22,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 @RequestMapping("/POS")
 public class PosTillController {
     private final PosStoreRepository stores;
-    private final PosProductRepository products;
+    private final PosItemRepository items;
     private final PosStockRepository stocks;
     private final PosCustomerRepository customers;
     private final PosShiftRepository shifts;
@@ -39,20 +34,16 @@ public class PosTillController {
     private final PosCashMoveRepository cashMoves;
     private final PosCollectionRepository collections;
     private final PosHoldRepository holds;
-    private final MaterialRepository materials;
-    private final MaterialCategoryRepository categories;
-    private final AccountRepository accounts;
     private final PosSaleService saleService;
     private final PosShiftService shiftService;
     private final PosApprovalService approvals;
 
-    public PosTillController(PosStoreRepository stores, PosProductRepository products, PosStockRepository stocks, PosCustomerRepository customers, PosShiftRepository shifts,
+    public PosTillController(PosStoreRepository stores, PosItemRepository items, PosStockRepository stocks, PosCustomerRepository customers, PosShiftRepository shifts,
                              PosSaleRepository sales, PosSaleLineRepository lines, PosPaymentRepository payments, PosReturnRepository returns, PosReturnLineRepository returnLines,
-                             PosCashMoveRepository cashMoves, PosCollectionRepository collections, PosHoldRepository holds, MaterialRepository materials,
-                             MaterialCategoryRepository categories, AccountRepository accounts, PosSaleService saleService, PosShiftService shiftService, PosApprovalService approvals) {
-        this.stores = stores; this.products = products; this.stocks = stocks; this.customers = customers; this.shifts = shifts; this.sales = sales; this.lines = lines;
+                             PosCashMoveRepository cashMoves, PosCollectionRepository collections, PosHoldRepository holds, PosSaleService saleService, PosShiftService shiftService, PosApprovalService approvals) {
+        this.stores = stores; this.items = items; this.stocks = stocks; this.customers = customers; this.shifts = shifts; this.sales = sales; this.lines = lines;
         this.payments = payments; this.returns = returns; this.returnLines = returnLines; this.cashMoves = cashMoves; this.collections = collections; this.holds = holds;
-        this.materials = materials; this.categories = categories; this.accounts = accounts; this.saleService = saleService; this.shiftService = shiftService; this.approvals = approvals;
+        this.saleService = saleService; this.shiftService = shiftService; this.approvals = approvals;
     }
 
     private static ResponseStatusException missing() { return new ResponseStatusException(HttpStatus.NOT_FOUND); }
@@ -87,9 +78,9 @@ public class PosTillController {
         return "pos-sell";
     }
 
-    public record ItemRow(Long id, String code, String barcode, String name, String unit, Long category, BigDecimal price, BigDecimal contractorPrice, boolean decimal, BigDecimal stock) {}
+    public record ItemRow(Long id, String code, String barcode, String name, String unit, String category, BigDecimal price, BigDecimal contractorPrice, boolean decimal, BigDecimal stock) {}
     public record CustomerRow(Long id, String name, String phone, boolean contractor, BigDecimal limit, BigDecimal balance) {}
-    public record Catalog(List<ItemRow> items, List<CustomerRow> customers, Map<Long, String> categories, long held) {}
+    public record Catalog(List<ItemRow> items, List<CustomerRow> customers, long held) {}
 
     /** Everything the till needs to search and price without asking the server for each item. Costs are never sent. */
     @GetMapping("/api/catalog")
@@ -97,17 +88,11 @@ public class PosTillController {
     public ResponseEntity<?> catalog(@AuthenticationPrincipal User u) {
         PosShift s = shiftService.current(u).orElse(null);
         if (s == null) return error("Open your shift first.", false);
-        Map<Long, PosProduct> prod = new HashMap<>(); products.findAll().forEach(p -> prod.put(p.materialId, p));
-        Map<Long, BigDecimal> onHand = new HashMap<>(); stocks.findByStoreId(s.storeId).forEach(k -> onHand.put(k.materialId, k.onHand));
-        List<ItemRow> items = new ArrayList<>();
-        for (Material m : materials.findByActiveTrueOrderByNameAsc()) {
-            PosProduct p = prod.get(m.id);
-            if (p == null || !p.active || p.price.signum() <= 0) continue;
-            items.add(new ItemRow(m.id, m.code, p.barcode, m.name, m.unit, m.categoryId, p.price, p.priceFor(true), p.allowDecimal, onHand.getOrDefault(m.id, BigDecimal.ZERO)));
-        }
-        Map<Long, String> cat = new LinkedHashMap<>();
-        for (MaterialCategory c : categories.findAllByOrderByNameAsc()) cat.put(c.id, c.name);
-        return ResponseEntity.ok(new Catalog(items, customers.findByActiveTrueOrderByNameAsc().stream().map(PosTillController::row).toList(), cat, holds.countByStoreId(s.storeId)));
+        Map<Long, BigDecimal> onHand = new HashMap<>(); stocks.findByStoreId(s.storeId).forEach(k -> onHand.put(k.itemId, k.onHand));
+        List<ItemRow> list = new ArrayList<>();
+        for (PosItem p : items.findByActiveTrueOrderByNameAsc())
+            if (p.isPriced()) list.add(new ItemRow(p.id, p.code, p.barcode, p.name, p.unit, p.category, p.price, p.priceFor(true), p.allowDecimal, onHand.getOrDefault(p.id, BigDecimal.ZERO)));
+        return ResponseEntity.ok(new Catalog(list, customers.findByActiveTrueOrderByNameAsc().stream().map(PosTillController::row).toList(), holds.countByStoreId(s.storeId)));
     }
     private static CustomerRow row(PosCustomer c) { return new CustomerRow(c.id, c.name, c.phone, c.contractor, c.creditLimit, c.balance); }
 
@@ -185,18 +170,12 @@ public class PosTillController {
 
     @PostMapping("/cash")
     public String cash(@AuthenticationPrincipal User u, @RequestParam(required = false) String kind, @RequestParam(required = false) String amount, @RequestParam(required = false) String reason,
-                       @RequestParam(required = false) String accountId, @RequestParam(required = false) String approverId, @RequestParam(required = false) String pin,
+                       @RequestParam(required = false) String category, @RequestParam(required = false) String approverId, @RequestParam(required = false) String pin,
                        @RequestParam(required = false) Long shiftId, RedirectAttributes ra) {
         return act(ra, shiftId == null ? "/POS/Shifts" : "/POS/Shifts/" + shiftId, () -> {
-            Long account = PosFmt.id(accountId);
-            if ("EXPENSE".equals(kind) && expenseAccounts().stream().noneMatch(a -> a.id.equals(account))) throw new PosException("Choose the kind of expense.");
-            PosCashMove m = shiftService.cashMove(u, kind, PosFmt.num(amount), reason, account, approvals.authorize(u, PosFmt.id(approverId), pin));
+            PosCashMove m = shiftService.cashMove(u, kind, PosFmt.num(amount), reason, category, approvals.authorize(u, PosFmt.id(approverId), pin));
             return ("IN".equals(m.kind) ? "Cash added: ₱" : "Cash taken out: ₱") + new PosFmt().m(m.amount) + ".";
         });
-    }
-
-    private List<com.asmsi.admin_system.accounting.Account> expenseAccounts() {
-        return accounts.findByActiveTrueOrderByCodeAsc().stream().filter(a -> "EXPENSE".equals(a.type) && a.code.startsWith("6") && !a.systemAccount || com.asmsi.admin_system.accounting.Acct.MISC_EXPENSE.equals(a.code)).toList();
     }
 
     @GetMapping("/Shifts")
@@ -230,7 +209,7 @@ public class PosTillController {
         model.addAttribute("sales", sales.findByShiftIdOrderByIdDesc(id));
         model.addAttribute("returns", returns.findByShiftIdOrderByIdAsc(id));
         model.addAttribute("bills", PosShiftService.BILLS);
-        model.addAttribute("expenseAccounts", expenseAccounts());
+        model.addAttribute("kinds", PosExpense.KINDS);
         return "pos-shift";
     }
 
@@ -283,8 +262,8 @@ public class PosTillController {
         model.addAttribute("sale", s); model.addAttribute("lines", lines.findBySaleIdOrderByIdAsc(id));
         List<PosPayment> all = payments.findBySaleIdOrderByIdAsc(id);
         model.addAttribute("payments", all.stream().filter(p -> p.amount.signum() > 0).toList());
-        model.addAttribute("store", stores.findById(s.storeId).orElseThrow());
-        model.addAttribute("vatRegistered", saleService.isVatRegistered());
+        PosStore store = stores.findById(s.storeId).orElseThrow();
+        model.addAttribute("store", store); model.addAttribute("vatRegistered", store.isVat());
         return s;
     }
 

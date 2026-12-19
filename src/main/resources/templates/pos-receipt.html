@@ -8,9 +8,9 @@
 <body onload="window.print()">
 <div class="bar"><button type="button" onclick="window.print()">Print</button></div>
 <div class="slip">
-  <div class="c"><h1 th:text="${company?.name ?: 'CBM Engineering &amp; Construction'}"></h1><div class="b" th:text="${store.name}"></div>
-    <div class="s" th:text="${store.address ?: company?.address}"></div><div class="s" th:if="${store.phone}" th:text="${store.phone}"></div>
-    <div class="s" th:if="${company?.tin}" th:text="${(vatRegistered ? 'VAT Reg. TIN ' : 'TIN ') + company.tin}"></div></div>
+  <div class="c"><h1 th:text="${store.businessName ?: store.name}"></h1><div class="b" th:if="${store.businessName}" th:text="${store.name}"></div>
+    <div class="s" th:text="${store.address}"></div><div class="s" th:if="${store.phone}" th:text="${store.phone}"></div>
+    <div class="s" th:if="${store.tin}" th:text="${(vatRegistered ? 'VAT Reg. TIN ' : 'Non-VAT Reg. TIN ') + store.tin}"></div></div>
   <hr />
 
   <th:block th:if="${ret == null}">

@@ -19,7 +19,7 @@
           </form>
         </div></section>
         <section class="panel" th:if="${#lists.isEmpty(stores)}"><div class="empty-state"><div class="empty-icon"><i class="bi bi-shop"></i></div><h3>No store yet</h3>
-          <p>An administrator adds the store in <a th:href="@{/POS/Settings}">Store POS › Settings</a>. Then set the prices and transfer stock to the store.</p></div></section>
+          <p>An administrator adds the store in <a th:href="@{/POS/Settings}">Store POS › Settings</a>. Then add the items and receive the stock.</p></div></section>
       </th:block>
       <th:block th:if="${shift != null}">
         <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>

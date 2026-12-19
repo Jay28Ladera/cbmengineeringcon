@@ -165,7 +165,7 @@ public class ImportService {
         return out;
     }
 
-    static List<List<String>> readCsv(InputStream in) throws IOException {
+    public static List<List<String>> readCsv(InputStream in) throws IOException {
         String text = new String(in.readAllBytes(), StandardCharsets.UTF_8);
         if (text.startsWith("﻿")) text = text.substring(1);
         char sep = text.lines().findFirst().map(l -> l.chars().filter(ch -> ch == ';').count() > l.chars().filter(ch -> ch == ',').count() ? ';' : ',').orElse(',');
@@ -189,7 +189,7 @@ public class ImportService {
         return rows;
     }
 
-    static List<List<String>> readExcel(InputStream in) throws IOException {
+    public static List<List<String>> readExcel(InputStream in) throws IOException {
         List<List<String>> rows = new ArrayList<>();
         try (Workbook wb = WorkbookFactory.create(in)) {
             Sheet sh = wb.getSheetAt(0);

@@ -50,7 +50,7 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
     /** Logged as a count per save. */
     private static final Set<String> SUMMARY = Set.of("TimeEntry", "TimesheetRow", "PayrollResult", "JournalLine",
             "StockMovement", "AttendanceLog", "MarketPrice", "BiometricUser", "StatementLine", "PayLine", "DepreciationLine",
-            "PosSaleLine", "PosPayment", "PosStock", "PosStockMove", "PosTransferLine", "PosReturnLine");
+            "PosSaleLine", "PosPayment", "PosStock", "PosStockMove", "PosTransferLine", "PosReturnLine", "PosDeliveryLine");
     /** Fields whose value is never shown. */
     private static final Set<String> SECRET = Set.of("password", "resetToken", "token", "tokenHash", "apiKey", "secret", "pendingSecret", "signToken", "publicToken", "pinHash", "clientKey");
     /** Bookkeeping fields that change on their own. */
