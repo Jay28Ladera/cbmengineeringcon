@@ -33,7 +33,7 @@
       <section class="panel" th:if="${period != null}">
         <form th:action="@{/HR/OtApprovals/{id}(id=${period.id})}" method="post">
           <div class="panel-header">
-            <h2 class="panel-title"><i class="bi bi-clock-history"></i><span th:text="${period.label}"></span> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+            <h2 class="panel-title"><i class="bi bi-clock-history"></i><span th:text="${period.label}"></span> <span class="count-badge" th:text="${pager.total}">0</span></h2>
             <div class="d-flex gap-2 align-items-center" th:unless="${period.locked or #lists.isEmpty(rows) or !canApprove}">
               <span class="small text-muted" th:text="${'Pending ' + pendingHours.stripTrailingZeros().toPlainString() + ' h · approved ' + approvedHours.stripTrailingZeros().toPlainString() + ' h'}"></span>
               <button class="btn btn-sm btn-outline" type="submit" name="action" value="reject">Reject ticked</button>
@@ -65,6 +65,7 @@
               </tbody>
             </table>
           </div>
+          <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
           <div class="empty-state" th:if="${#lists.isEmpty(rows)}">
             <div class="empty-icon"><i class="bi bi-clock"></i></div>
             <h3>No overtime for this period</h3>

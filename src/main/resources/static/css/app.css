@@ -1258,3 +1258,14 @@ dialog.lightbox[open] { display: flex; align-items: center; justify-content: cen
 .receipt-link.missing { color: #9a5b00; }
 .receipt-link.has { color: var(--green, #17803d); }
 .data-table .file-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; vertical-align: middle; margin-right: 4px; background: var(--steel-100); }
+
+/* Pager under long lists (fragments/pager.html) */
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 16px; border-top: 1px solid var(--steel-100); font-size: .85rem; color: var(--steel-600); }
+.pager-links { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.pager-btn { min-width: 32px; height: 32px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--steel-200); border-radius: 6px; background: #fff; color: var(--navy-800); text-decoration: none; font-weight: 600; }
+.pager-btn:hover { border-color: var(--steel-400); }
+.pager-btn.current { background: var(--navy-900); border-color: var(--navy-900); color: #fff; }
+.pager-btn.disabled { opacity: .4; pointer-events: none; }
+.pager-gap { padding: 0 4px; color: var(--steel-400); }
+.list-search { display: flex; gap: 6px; align-items: center; }
+.list-search .form-control { min-width: 220px; }

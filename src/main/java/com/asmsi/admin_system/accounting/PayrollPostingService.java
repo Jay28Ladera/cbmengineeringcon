@@ -69,6 +69,17 @@ public class PayrollPostingService {
         };
     }
 
+    /**
+     * What posting payroll remembers as the person's job order for the next period, or null to leave the record as it is:
+     * someone put on a crew from the job order page stays there, whatever job an older payroll was charged to.
+     */
+    public static EmployeeJob remember(EmployeeJob was, Long employeeId, Long job) {
+        if (was == null) return new EmployeeJob(employeeId, job);
+        if (was.isOnCrew() || Objects.equals(was.jobOrderId, job)) return null;
+        was.jobOrderId = job;
+        return was;
+    }
+
     public Optional<PayrollPosting> posting(Long periodId) { return postings.findFirstByPeriodIdAndStatusNot(periodId, "VOID"); }
 
     @Transactional
@@ -80,6 +91,8 @@ public class PayrollPostingService {
         List<JournalLine> j = new ArrayList<>();
         Map<String, BigDecimal> credits = new LinkedHashMap<>();
         BigDecimal earned = BigDecimal.ZERO, toJobs = BigDecimal.ZERO, net = BigDecimal.ZERO;
+        Map<Long, EmployeeJob> current = new HashMap<>();
+        employeeJobs.findAll().forEach(e -> current.put(e.employeeId, e));
         Long labor = ledger.id(Acct.DIRECT_LABOR), office = ledger.id(Acct.SALARIES_OFFICE), erOffice = ledger.id(Acct.EMPLOYER_CONTRIBUTIONS);
         Map<Long, BigDecimal[]> er = employerShares(lines);
         BigDecimal erTotal = BigDecimal.ZERO;
@@ -101,7 +114,10 @@ public class PayrollPostingService {
             for (PayLine.Item it : l.deductions) credits.merge(accountFor(it.kind), it.amount, BigDecimal::add);
             earned = earned.add(e); net = net.add(l.netPay);
             if (job != null) toJobs = toJobs.add(e);
-            employeeJobs.save(new EmployeeJob(l.employeeId, job));
+            // remembered for the next period, but a crew assignment made on the job order page is kept:
+            // posting an older period must not move the person back to the job they were on then
+            EmployeeJob keep = remember(current.get(l.employeeId), l.employeeId, job);
+            if (keep != null) employeeJobs.save(keep);
         }
         credits.forEach((key, amt) -> {
             if (amt.signum() == 0) return;

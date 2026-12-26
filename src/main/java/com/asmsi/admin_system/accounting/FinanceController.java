@@ -74,7 +74,8 @@ public class FinanceController {
                 .filter(j -> j.revenue().signum() != 0 || j.getCost().signum() != 0).toList();
         List<FinanceService.JobProfit> watch = jobs.stream().filter(j -> !"OK".equals(j.getFlag())).toList();
         int unposted = 0;
-        for (var p : periods.findAllByOrderByStartDateDesc()) if (p.isLocked() && postings.findFirstByPeriodIdAndStatusNot(p.getId(), "VOID").isEmpty()) unposted++;
+        Set<Long> posted = new HashSet<>(postings.postedPeriodIds()); // one query, not one per period
+        for (var p : periods.findAllByOrderByStartDateDesc()) if (p.isLocked() && !posted.contains(p.getId())) unposted++;
         BigDecimal owed = remit.owed().values().stream().filter(v -> v.signum() > 0).reduce(BigDecimal.ZERO, BigDecimal::add);
         model.addAttribute("cash", cash); model.addAttribute("cashTotal", cashTotal);
         model.addAttribute("ar", ar); model.addAttribute("retention", ret); model.addAttribute("ap", ap);

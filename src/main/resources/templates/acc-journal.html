@@ -32,6 +32,7 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(entries)}"><div class="empty-icon"><i class="bi bi-journal"></i></div><h3>No entries yet</h3><p>Receiving stock, recording a bill or releasing a payment posts here automatically.</p></div>
       </section>
     </main>

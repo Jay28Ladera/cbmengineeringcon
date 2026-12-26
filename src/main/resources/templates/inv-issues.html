@@ -27,6 +27,7 @@
             </tr></tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-box-arrow-up-right"></i></div><h3>Nothing issued yet</h3><p>Issue materials to a job order when they leave the warehouse.</p></div>
       </section>
     </main>

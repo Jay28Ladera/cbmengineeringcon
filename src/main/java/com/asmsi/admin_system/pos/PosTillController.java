@@ -325,10 +325,19 @@ public class PosTillController {
     // ================================================================== customers
 
     @GetMapping("/Customers")
-    public String customers(@AuthenticationPrincipal User u, Model model) {
+    public String customers(@AuthenticationPrincipal User u, @RequestParam(required = false) String q, @RequestParam(required = false) String page,
+                            jakarta.servlet.http.HttpServletRequest request, Model model) {
         common(model, u, "pos-customers");
         List<PosCustomer> all = customers.findAllByOrderByNameAsc();
-        model.addAttribute("rows", all);
+        // the total owed covers everyone; the table shows the matches a page at a time
+        String text = q == null ? "" : q.trim().toLowerCase(java.util.Locale.ROOT);
+        List<PosCustomer> matching = text.isEmpty() ? all : all.stream().filter(c -> java.util.stream.Stream.of(c.name, c.phone, c.tin)
+                .anyMatch(f -> f != null && f.toLowerCase(java.util.Locale.ROOT).contains(text))).toList();
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, matching.size());
+        model.addAttribute("pager", pager);
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("customerCount", all.size());
+        model.addAttribute("rows", pager.slice(matching));
         model.addAttribute("owed", all.stream().map(c -> c.balance).reduce(BigDecimal.ZERO, BigDecimal::add));
         return "pos-customers";
     }

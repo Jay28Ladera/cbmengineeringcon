@@ -29,12 +29,13 @@ public class BirService {
     private final JournalLineRepository lines;
     private final JournalEntryRepository entries;
     private final Ledger ledger;
+    private final com.asmsi.admin_system.inventory.Lookups lookups;
 
     public BirService(PaymentVoucherRepository vouchers, VoucherLineRepository voucherLines, BillRepository bills, SupplierRepository suppliers,
                       ClientCollectionRepository collections, JobContractRepository contracts, ClientBillingService billing, JournalLineRepository lines,
-                      JournalEntryRepository entries, Ledger ledger) {
+                      JournalEntryRepository entries, Ledger ledger, com.asmsi.admin_system.inventory.Lookups lookups) {
         this.vouchers = vouchers; this.voucherLines = voucherLines; this.bills = bills; this.suppliers = suppliers; this.collections = collections;
-        this.contracts = contracts; this.billing = billing; this.lines = lines; this.entries = entries; this.ledger = ledger;
+        this.contracts = contracts; this.billing = billing; this.lines = lines; this.entries = entries; this.ledger = ledger; this.lookups = lookups;
     }
 
     public record Quarter(int year, int q) {
@@ -102,12 +103,21 @@ public class BirService {
     @Transactional(readOnly = true)
     public List<Payee> withheld(Quarter q) {
         Map<String, Payee> m = new LinkedHashMap<>();
-        for (PaymentVoucher v : vouchers.findByStatusInOrderByIdDesc(List.of("RELEASED"))) {
-            if (v.releaseDate == null || v.releaseDate.isBefore(q.from()) || v.releaseDate.isAfter(q.to())) continue;
-            Supplier s = suppliers.findById(v.supplierId).orElse(null);
-            for (VoucherLine l : voucherLines.findByVoucherId(v.id)) {
+        // a few queries for the whole quarter, not three per voucher
+        List<PaymentVoucher> vs = new ArrayList<>(vouchers.findByStatusAndReleaseDateBetween("RELEASED", q.from(), q.to()));
+        vs.sort(Comparator.comparing((PaymentVoucher v) -> v.id).reversed());
+        Map<Long, List<VoucherLine>> linesOf = new HashMap<>();
+        if (!vs.isEmpty()) for (VoucherLine l : voucherLines.findByVoucherIdIn(vs.stream().map(v -> v.id).toList()))
+            linesOf.computeIfAbsent(l.voucherId, k -> new ArrayList<>()).add(l);
+        Map<Long, Supplier> sups = new HashMap<>();
+        suppliers.findAllById(vs.stream().map(v -> v.supplierId).filter(Objects::nonNull).distinct().toList()).forEach(s -> sups.put(s.id, s));
+        Map<Long, Bill> billMap = new HashMap<>();
+        bills.findAllById(linesOf.values().stream().flatMap(List::stream).filter(l -> l.ewt.signum() > 0 && l.billId != null).map(l -> l.billId).distinct().toList()).forEach(b -> billMap.put(b.id, b));
+        for (PaymentVoucher v : vs) {
+            Supplier s = v.supplierId == null ? null : sups.get(v.supplierId);
+            for (VoucherLine l : linesOf.getOrDefault(v.id, List.of())) {
                 if (l.ewt.signum() <= 0) continue;
-                Bill b = bills.findById(l.billId).orElse(null);
+                Bill b = l.billId == null ? null : billMap.get(l.billId);
                 BigDecimal base = b == null || b.gross.signum() == 0 ? l.gross
                         : r2(l.gross.multiply(b.getNetOfVat()).divide(b.gross, 8, RoundingMode.HALF_UP));
                 String a = atc(s, l.ewtRate);
@@ -146,19 +156,24 @@ public class BirService {
     @Transactional(readOnly = true)
     public List<ClientCwt> clientCwt(Quarter q) {
         Map<Long, List<ClientCollection>> byJob = new LinkedHashMap<>();
-        for (ClientCollection x : collections.findAll()) {
-            if (!x.isPosted() || x.cwt.signum() <= 0 || x.receivedDate.isBefore(q.from()) || x.receivedDate.isAfter(q.to())) continue;
+        List<ClientCollection> inQuarter = new ArrayList<>(collections.findByReceivedDateBetween(q.from(), q.to()));
+        inQuarter.sort(Comparator.comparing((ClientCollection x) -> x.id));
+        for (ClientCollection x : inQuarter) {
+            if (!x.isPosted() || x.cwt.signum() <= 0) continue;
             byJob.computeIfAbsent(x.jobOrderId, k -> new ArrayList<>()).add(x);
         }
+        Map<Long, JobContract> cs = new HashMap<>();
+        contracts.findAllById(byJob.keySet()).forEach(c -> cs.put(c.jobOrderId, c));
+        var jobRefs = lookups.jobMap();   // every job's label in one query, not three queries per job
         List<ClientCwt> out = new ArrayList<>();
         byJob.forEach((job, xs) -> {
-            JobContract c = contracts.findById(job).orElse(null);
+            JobContract c = cs.get(job);
             BigDecimal base = BigDecimal.ZERO, tax = BigDecimal.ZERO;
             for (ClientCollection x : xs) { base = base.add(c != null && c.isVat() ? x.applied.subtract(vatIn(x.applied)) : x.applied); tax = tax.add(x.cwt); }
             BigDecimal rate = c == null ? BigDecimal.valueOf(2) : c.cwtRate;
             int r = rate.intValue();
             String a = r == 1 ? "WC158" : r == 5 ? "WC100" : "WC120";
-            String name = c == null || c.billTo == null ? billing.jobLabel(job) : c.billTo.split(" · Attn")[0];
+            String name = c == null || c.billTo == null ? (jobRefs.get(job) != null ? jobRefs.get(job).label() : billing.jobLabel(job)) : c.billTo.split(" · Attn")[0];
             out.add(new ClientCwt(job, name, c == null ? null : c.clientTin, a, rate, r2(base), tax, xs, xs.stream().allMatch(x -> x.form2307)));
         });
         return out;
@@ -177,10 +192,14 @@ public class BirService {
     public List<VatMonth> vat(Quarter q) {
         Long out = ledger.id(Acct.OUTPUT_VAT), in = ledger.id(Acct.INPUT_VAT);
         BigDecimal[] o = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO}, i = {BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO};
-        for (Object[] r : lines.onAccounts(List.of(out, in), q.from(), q.to())) {
+        List<Object[]> rows = lines.onAccounts(List.of(out, in), q.from(), q.to());
+        Map<Long, String> reversed = new HashMap<>();   // sources of the reversed entries, in one query
+        entries.findAllById(rows.stream().map(r -> (JournalEntry) r[1]).filter(e -> "REVERSAL".equals(e.source) && e.reversesId != null).map(e -> e.reversesId).distinct().toList())
+                .forEach(x -> reversed.put(x.id, x.source));
+        for (Object[] r : rows) {
             JournalLine l = (JournalLine) r[0]; JournalEntry e = (JournalEntry) r[1];
             String src = e.source;
-            if ("REVERSAL".equals(src)) src = entries.findById(e.reversesId == null ? -1L : e.reversesId).map(x -> x.source).orElse("");
+            if ("REVERSAL".equals(src)) src = e.reversesId == null ? "" : reversed.getOrDefault(e.reversesId, "");
             if ("REMITTANCE".equals(src)) continue;
             int m = q.monthOf(e.entryDate);
             if (l.accountId.equals(out)) o[m] = o[m].add(l.credit.subtract(l.debit));

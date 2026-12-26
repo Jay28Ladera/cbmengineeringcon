@@ -89,11 +89,24 @@ public class InventoryController {
 
     @GetMapping("/Materials")
     @Transactional(readOnly = true)
-    public String materials(Model model) {
+    public String materials(@RequestParam(required = false) String q, @RequestParam(required = false) String low,
+                            @RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
         List<Material> all = materials.findAllByOrderByNameAsc();
         BigDecimal value = BigDecimal.ZERO;
         for (Material m : all) if (m.active) value = value.add(m.getStockValue());
-        model.addAttribute("materials", all);
+        // the totals cover every material; the table shows the matches a page at a time
+        String text = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        boolean lowOnly = "1".equals(low);
+        List<Material> shown = all.stream()
+                .filter(m -> !lowOnly || (m.active && m.isLow()))
+                .filter(m -> text.isEmpty() || (m.code != null && m.code.toLowerCase(Locale.ROOT).contains(text)) || (m.name != null && m.name.toLowerCase(Locale.ROOT).contains(text)))
+                .toList();
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, shown.size());
+        model.addAttribute("materials", pager.slice(shown));
+        model.addAttribute("pager", pager);
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("lowOnly", lowOnly);
+        model.addAttribute("materialCount", all.size());
         model.addAttribute("categories", categories.findAllByOrderByNameAsc());
         model.addAttribute("categoryMap", lookups.categoryMap());
         model.addAttribute("stockValue", value);
@@ -155,13 +168,16 @@ public class InventoryController {
 
     @GetMapping("/StockReceiving")
     @Transactional(readOnly = true)
-    public String receiving(Model model) {
-        List<StockReceipt> all = receipts.findAllByOrderByIdDesc();
+    public String receiving(@RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
+        // newest first, a page at a time; lines and orders only for that page
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"), receipts::findAll);
+        List<StockReceipt> all = loaded.getContent();
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
         Map<Long, List<StockReceiptLine>> ls = new HashMap<>();
-        for (StockReceiptLine l : receiptLines.findByReceiptIdIn(all.stream().map(r -> r.id).toList())) ls.computeIfAbsent(l.receiptId, k -> new ArrayList<>()).add(l);
+        if (!all.isEmpty()) for (StockReceiptLine l : receiptLines.findByReceiptIdIn(all.stream().map(r -> r.id).toList())) ls.computeIfAbsent(l.receiptId, k -> new ArrayList<>()).add(l);
         Map<Long, Supplier> sup = lookups.supplierMap();
         Map<Long, PurchaseOrder> pos = new HashMap<>();
-        for (PurchaseOrder p : orders.findAll()) pos.put(p.id, p);
+        orders.findAllById(all.stream().map(r -> r.poId).filter(Objects::nonNull).distinct().toList()).forEach(p -> pos.put(p.id, p));
         List<ReceiptRow> rows = new ArrayList<>();
         for (StockReceipt r : all) {
             BigDecimal t = BigDecimal.ZERO;
@@ -265,10 +281,12 @@ public class InventoryController {
 
     @GetMapping("/StockIssuance")
     @Transactional(readOnly = true)
-    public String issuance(Model model) {
-        List<StockIssue> all = issues.findAllByOrderByIdDesc();
+    public String issuance(@RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"), issues::findAll);
+        List<StockIssue> all = loaded.getContent();
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
         Map<Long, List<StockIssueLine>> ls = new HashMap<>();
-        for (StockIssueLine l : issueLines.findByIssueIdIn(all.stream().map(i -> i.id).toList())) ls.computeIfAbsent(l.issueId, k -> new ArrayList<>()).add(l);
+        if (!all.isEmpty()) for (StockIssueLine l : issueLines.findByIssueIdIn(all.stream().map(i -> i.id).toList())) ls.computeIfAbsent(l.issueId, k -> new ArrayList<>()).add(l);
         Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
         List<IssueRow> rows = new ArrayList<>();
         for (StockIssue i : all) {

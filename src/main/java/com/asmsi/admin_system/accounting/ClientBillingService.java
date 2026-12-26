@@ -138,12 +138,31 @@ public class ClientBillingService {
     /** Totals from issued billings (drafts don't count). */
     @Transactional(readOnly = true)
     public Summary summary(Long jobId) {
-        JobContract c = contracts.findById(jobId).orElse(null);
+        return summarize(contracts.findById(jobId).orElse(null), billings.findByJobOrderIdOrderByIdAsc(jobId), collections.findByJobOrderIdOrderByIdAsc(jobId));
+    }
+
+    /** The summaries of many jobs with three queries in all (lists and dashboards). */
+    @Transactional(readOnly = true)
+    public Map<Long, Summary> summaries(Collection<Long> jobIds) {
+        Map<Long, Summary> out = new HashMap<>();
+        if (jobIds == null || jobIds.isEmpty()) return out;
+        Map<Long, JobContract> cs = new HashMap<>();
+        contracts.findAllById(jobIds).forEach(c -> cs.put(c.jobOrderId, c));
+        Map<Long, List<ClientBilling>> bs = new HashMap<>();
+        for (ClientBilling b : billings.findByJobOrderIdIn(jobIds)) bs.computeIfAbsent(b.jobOrderId, k -> new ArrayList<>()).add(b);
+        bs.values().forEach(l -> l.sort(Comparator.comparing(b -> b.id)));
+        Map<Long, List<ClientCollection>> xs = new HashMap<>();
+        for (ClientCollection x : collections.findByJobOrderIdIn(jobIds)) xs.computeIfAbsent(x.jobOrderId, k -> new ArrayList<>()).add(x);
+        for (Long id : jobIds) out.put(id, summarize(cs.get(id), bs.getOrDefault(id, List.of()), xs.getOrDefault(id, List.of())));
+        return out;
+    }
+
+    private static Summary summarize(JobContract c, List<ClientBilling> jobBillings, List<ClientCollection> jobCollections) {
         BigDecimal contract = c == null ? BigDecimal.ZERO : c.contractAmount;
         BigDecimal dp = BigDecimal.ZERO, rec = BigDecimal.ZERO, acc = BigDecimal.ZERO, pct = BigDecimal.ZERO, held = BigDecimal.ZERO, relB = BigDecimal.ZERO,
                 billed = BigDecimal.ZERO, coll = BigDecimal.ZERO;
         int open = 0;
-        for (ClientBilling b : billings.findByJobOrderIdOrderByIdAsc(jobId)) {
+        for (ClientBilling b : jobBillings) {
             if (!b.isIssued()) continue;
             switch (b.kind) {
                 case "DOWNPAYMENT" -> dp = dp.add(b.gross);
@@ -154,7 +173,7 @@ public class ClientBillingService {
             if (b.isOpen()) open++;
         }
         BigDecimal cwt = BigDecimal.ZERO;
-        for (ClientCollection x : collections.findByJobOrderIdOrderByIdAsc(jobId)) if (x.isPosted()) cwt = cwt.add(x.cwt);
+        for (ClientCollection x : jobCollections) if (x.isPosted()) cwt = cwt.add(x.cwt);
         return new Summary(contract, dp, rec, acc, pct, held, relB, billed, coll, cwt, open);
     }
 

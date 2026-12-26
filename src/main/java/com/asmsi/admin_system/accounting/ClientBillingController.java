@@ -58,16 +58,18 @@ public class ClientBillingController {
 
     @GetMapping("/Billing")
     @Transactional(readOnly = true)
-    public String billing(Model model) {
+    public String billing(@RequestParam(required = false) String page, @RequestParam(required = false) String jobPage,
+                          jakarta.servlet.http.HttpServletRequest request, Model model) {
         Map<Long, JobContract> cm = new HashMap<>();
         contracts.findAll().forEach(c -> cm.put(c.jobOrderId, c));
+        Map<Long, ClientBillingService.Summary> sums = service.summaries(cm.keySet()); // three queries for every job
         List<JobRow> rows = new ArrayList<>(), unset = new ArrayList<>();
         BigDecimal ar = BigDecimal.ZERO, held = BigDecimal.ZERO, unbilled = BigDecimal.ZERO;
         for (Lookups.JobRef j : lookups.jobOrders()) {
             if ("CANCELLED".equals(j.status())) continue;
             JobContract c = cm.get(j.id());
             if (c == null) { unset.add(new JobRow(j, null, null)); continue; }
-            var s = service.summary(j.id());
+            var s = sums.get(j.id());
             rows.add(new JobRow(j, c, s));
             ar = ar.add(s.getBalance()); held = held.add(s.getRetentionUnbilled()); unbilled = unbilled.add(s.getUnbilled());
         }
@@ -80,9 +82,16 @@ public class ClientBillingController {
             a[k] = a[k].add(b.getBalance());
             if (k > 0) overdue = overdue.add(b.getBalance());
         }
-        model.addAttribute("rows", rows);
-        model.addAttribute("unset", unset);
-        model.addAttribute("open", open);
+        // long lists come a page at a time; the totals above still cover everything
+        List<JobRow> all = new ArrayList<>(rows); all.addAll(unset);
+        var jobPager = com.asmsi.admin_system.service.Pager.of(request, "jobPage", jobPage, all.size(), com.asmsi.admin_system.service.Pager.SIZE);
+        List<JobRow> shown = jobPager.slice(all);
+        var openPager = com.asmsi.admin_system.service.Pager.of(request, "page", page, open.size(), com.asmsi.admin_system.service.Pager.SIZE);
+        model.addAttribute("rows", shown.stream().filter(r -> r.contract() != null).toList());
+        model.addAttribute("unset", shown.stream().filter(r -> r.contract() == null).toList());
+        model.addAttribute("jobPager", jobPager);
+        model.addAttribute("open", openPager.slice(open));
+        model.addAttribute("openPager", openPager);
         model.addAttribute("pending", billings.findByStatusInOrderByDueDateAscIdAsc(ClientBillingService.PENDING));
         model.addAttribute("aging", new Aging(a[0], a[1], a[2], a[3], a[4]));
         model.addAttribute("ar", ar); model.addAttribute("overdue", overdue); model.addAttribute("held", held); model.addAttribute("unbilled", unbilled);

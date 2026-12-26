@@ -46,7 +46,7 @@
               <option th:each="j : ${jobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${e.jobId() == j.id()}"></option></select></td></tr></tbody>
         </table></div>
         <div class="panel-body border-top d-flex justify-content-between align-items-center" th:if="${x == null}">
-          <span class="small text-muted">The choice per employee is remembered for the next period. Employer shares of SSS, PhilHealth and Pag-IBIG are posted with the payroll: to direct labor of the job, or 6020 for office staff.</span>
+          <span class="small text-muted">Each person starts on the job order whose crew they are on (Job order › Crew). A choice made here is remembered for the next period, but never moves someone off a crew. Employer shares of SSS, PhilHealth and Pag-IBIG are posted with the payroll: to direct labor of the job, or 6020 for office staff.</span>
           <div class="d-flex gap-2 align-items-end">
             <div><label class="form-label small mb-0" for="pd">Post on</label><input id="pd" type="date" name="date" class="form-control form-control-sm" th:value="${p.endDate}" /></div>
             <button class="btn btn-primary" type="submit" th:disabled="${!p.locked or #lists.isEmpty(lines)}"><i class="bi bi-check2-circle"></i>Post payroll</button></div>

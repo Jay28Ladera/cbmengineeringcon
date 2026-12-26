@@ -19,7 +19,7 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
       <section class="panel">
-        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>All canvasses <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2></div>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>All canvasses <span class="count-badge" th:text="${pager.total}">0</span></h2></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
           <table class="data-table">
             <thead><tr><th>Seq #</th><th>MRF #</th><th>For</th><th>Job order</th><th class="num">Items</th><th class="num">Suppliers</th><th>Needed by</th><th>Status</th></tr></thead>
@@ -37,6 +37,7 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><h3>No canvasses yet</h3><p>Start one when you need prices for a list of materials.</p></div>
       </section>
 

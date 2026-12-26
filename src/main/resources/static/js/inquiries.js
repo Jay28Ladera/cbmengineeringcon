@@ -84,7 +84,7 @@
     rows.prepend(tr);
     var wrap = byId('inquiryTableWrap'); if (wrap) wrap.hidden = false;
     var empty = byId('inquiryEmptyState'); if (empty) empty.hidden = true;
-    var count = byId('inquiryCount'); if (count) count.textContent = String(rows.querySelectorAll('tr').length);
+    var count = byId('inquiryCount'); if (count) count.textContent = String((parseInt(count.textContent, 10) || 0) + 1);
     filterRows();
   }
 

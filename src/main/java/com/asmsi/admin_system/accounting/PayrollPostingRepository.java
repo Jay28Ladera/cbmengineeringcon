@@ -7,4 +7,6 @@ import java.util.Optional;
 public interface PayrollPostingRepository extends JpaRepository<PayrollPosting, Long> {
     Optional<PayrollPosting> findFirstByPeriodIdAndStatusNot(Long periodId, String status);
     List<PayrollPosting> findTop100ByOrderByIdDesc();
+    @org.springframework.data.jpa.repository.Query("select distinct p.periodId from PayrollPosting p where p.status <> 'VOID'")
+    List<Long> postedPeriodIds();
 }

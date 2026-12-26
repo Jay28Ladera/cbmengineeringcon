@@ -7,6 +7,7 @@ import java.util.Optional;
 
 public interface ClientBillingRepository extends JpaRepository<ClientBilling, Long> {
     List<ClientBilling> findByJobOrderIdOrderByIdAsc(Long jobOrderId);
+    List<ClientBilling> findByJobOrderIdIn(Collection<Long> jobOrderIds);
     List<ClientBilling> findByStatusInOrderByDueDateAscIdAsc(Collection<String> statuses);
     List<ClientBilling> findByStatusOrderByIdAsc(String status);
     List<ClientBilling> findTop100ByOrderByIdDesc();

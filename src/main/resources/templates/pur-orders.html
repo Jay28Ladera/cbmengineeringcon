@@ -46,6 +46,7 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-bag"></i></div><h3>Nothing here</h3><p>Create a purchase order directly, or from an approved canvass.</p></div>
       </section>
     </main>

@@ -24,8 +24,19 @@
 
       <section class="panel">
         <div class="panel-header">
-          <h2 class="panel-title"><i class="bi bi-file-earmark-text"></i>All quotations <span class="count-badge" th:text="${#lists.size(quotations)}">0</span></h2>
+          <h2 class="panel-title"><i class="bi bi-file-earmark-text"></i>All quotations <span class="count-badge" th:text="${pager.total}">0</span></h2>
+          <div class="table-toolbar">
+            <form class="search-input" method="get" th:action="@{/Quotations}" role="search">
+              <input type="hidden" name="status" th:value="${status}" th:if="${status != null}" />
+              <i class="bi bi-search"></i><input type="search" name="q" th:value="${q}" class="form-control" placeholder="Search number, client, project… (Enter)" aria-label="Search quotations" />
+            </form>
+          </div>
         </div>
+        <nav class="seg-links px-3 pt-3" aria-label="Filter by status">
+          <a th:href="@{/Quotations(q=${#strings.isEmpty(q) ? null : q})}" th:classappend="${status == null} ? 'on'">All</a>
+          <a th:each="sc : ${statusCounts}" th:href="@{/Quotations(status=${sc[0]},q=${#strings.isEmpty(q) ? null : q})}" th:classappend="${status == sc[0]} ? 'on'"
+             th:text="${#strings.capitalize(#strings.toLowerCase(#strings.replace(sc[0], '_', ' '))) + ' (' + sc[1] + ')'}"></a>
+        </nav>
         <div class="table-wrap" th:unless="${#lists.isEmpty(quotations)}">
           <table class="data-table">
             <thead><tr><th>Quotation no.</th><th>Client</th><th>Project</th><th>Created</th><th class="money">Total</th><th>Status</th><th class="actions"></th></tr></thead>
@@ -42,11 +53,13 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(quotations)}">
           <div class="empty-icon"><i class="bi bi-file-earmark-text"></i></div>
-          <h3>No quotations yet</h3>
+          <th:block th:if="${!#strings.isEmpty(q) or status != null}"><h3>No matches</h3><p>No quotation matches this search or filter. <a th:href="@{/Quotations}">Show all</a></p></th:block>
+          <th:block th:if="${#strings.isEmpty(q) and status == null}"><h3>No quotations yet</h3>
           <p>Open a client inquiry and choose “Create quotation” to start one.</p>
-          <a class="btn btn-primary mt-3" th:href="@{/Clients}">Go to inquiries</a>
+          <a class="btn btn-primary mt-3" th:href="@{/Clients}">Go to inquiries</a></th:block>
         </div>
       </section>
     </main>

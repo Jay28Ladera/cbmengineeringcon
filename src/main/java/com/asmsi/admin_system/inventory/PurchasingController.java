@@ -108,14 +108,20 @@ public class PurchasingController {
 
     @GetMapping("/Canvasses")
     @Transactional(readOnly = true)
-    public String canvasses(Model model) {
+    public String canvasses(@RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
         Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
+        // newest first, a page at a time; items and suppliers are counted for that page only
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"), canvasses::findAll);
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
+        List<Long> ids = loaded.getContent().stream().map(c -> c.id).toList();
         Map<Long, Integer> itemCount = new HashMap<>();
-        for (CanvassItem it : canvassItems.findAll()) itemCount.merge(it.canvassId, 1, Integer::sum);
         Map<Long, Long> supCount = new HashMap<>();
-        for (CanvassSupplier s : canvassSuppliers.findAll()) supCount.merge(s.canvassId, 1L, Long::sum);
+        if (!ids.isEmpty()) {
+            for (Object[] r : canvassItems.countByCanvass(ids)) itemCount.put((Long) r[0], ((Number) r[1]).intValue());
+            for (Object[] r : canvassSuppliers.countByCanvass(ids)) supCount.put((Long) r[0], ((Number) r[1]).longValue());
+        }
         List<CanvassRow> rows = new ArrayList<>();
-        for (Canvass c : canvasses.findAllByOrderByIdDesc())
+        for (Canvass c : loaded.getContent())
             rows.add(new CanvassRow(c, jobs.get(c.jobOrderId), itemCount.getOrDefault(c.id, 0), supCount.getOrDefault(c.id, 0L)));
         model.addAttribute("rows", rows);
         model.addAttribute("jobOrders", lookups.openJobOrders());
@@ -372,19 +378,28 @@ public class PurchasingController {
 
     @GetMapping("/Procurements")
     @Transactional(readOnly = true)
-    public String procurements(@RequestParam(defaultValue = "open") String show, Model model) {
+    public String procurements(@RequestParam(defaultValue = "open") String show, @RequestParam(required = false) String page,
+                               jakarta.servlet.http.HttpServletRequest request, Model model) {
         List<PurchaseOrder> all = orders.findAllByOrderByIdDesc();
-        Map<Long, List<PurchaseOrderLine>> lines = new HashMap<>();
-        for (PurchaseOrderLine l : orderLines.findAll()) lines.computeIfAbsent(l.poId, k -> new ArrayList<>()).add(l);
-        Map<Long, Supplier> sup = lookups.supplierMap();
-        Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
-        List<PoRow> rows = new ArrayList<>();
         Map<String, Integer> counts = new HashMap<>();
+        List<PurchaseOrder> matching = new ArrayList<>();
         for (PurchaseOrder p : all) {
             counts.merge(p.status, 1, Integer::sum);
             boolean open = List.of("DRAFT", "ORDERED", "PARTIAL").contains(p.status);
             if ("open".equals(show) && !open) continue;
             if (!"open".equals(show) && !"all".equals(show) && !show.equalsIgnoreCase(p.status)) continue;
+            matching.add(p);
+        }
+        // a page at a time; the lines are loaded for that page only
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, matching.size());
+        List<PurchaseOrder> shown = pager.slice(matching);
+        model.addAttribute("pager", pager);
+        Map<Long, List<PurchaseOrderLine>> lines = new HashMap<>();
+        if (!shown.isEmpty()) for (PurchaseOrderLine l : orderLines.findByPoIdIn(shown.stream().map(p -> p.id).toList())) lines.computeIfAbsent(l.poId, k -> new ArrayList<>()).add(l);
+        Map<Long, Supplier> sup = lookups.supplierMap();
+        Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
+        List<PoRow> rows = new ArrayList<>();
+        for (PurchaseOrder p : shown) {
             List<PurchaseOrderLine> ls = lines.getOrDefault(p.id, List.of());
             BigDecimal q = BigDecimal.ZERO, r = BigDecimal.ZERO;
             for (PurchaseOrderLine l : ls) { q = q.add(l.qty); r = r.add(l.receivedQty.min(l.qty)); }
@@ -527,7 +542,9 @@ public class PurchasingController {
 
     @GetMapping("/MarketPrices")
     @Transactional(readOnly = true)
-    public String marketPrices(@RequestParam(required = false) Long material, @RequestParam(defaultValue = "365") int days, Model model) {
+    public String marketPrices(@RequestParam(required = false) Long material, @RequestParam(defaultValue = "365") int days,
+                               @RequestParam(required = false) String q, @RequestParam(required = false) String page,
+                               jakarta.servlet.http.HttpServletRequest request, Model model) {
         Map<Long, Supplier> sup = lookups.supplierMap();
         Map<Long, Material> mats = lookups.materialMap();
         List<MarketPrice> all = material != null ? prices.findByMaterialIdOrderByPriceDateDescIdDesc(material) : prices.since(LocalDate.now().minusDays(Math.max(1, days)));
@@ -545,7 +562,12 @@ public class PurchasingController {
             rows.add(new PriceSummary(e.getKey(), m, m != null ? m.name : latest.description, latest.unit, latest, low.unitPrice, high.unitPrice, l.size(), sup.get(low.supplierId)));
         }
         rows.sort(Comparator.comparing(r -> r.description().toLowerCase()));
-        model.addAttribute("rows", rows);
+        String text = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        if (!text.isEmpty()) rows = rows.stream().filter(r -> r.description() != null && r.description().toLowerCase(Locale.ROOT).contains(text)).toList();
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, rows.size());
+        model.addAttribute("pager", pager);
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("rows", pager.slice(rows));
         model.addAttribute("history", material == null ? List.of() : all);
         model.addAttribute("selected", material == null ? null : mats.get(material));
         model.addAttribute("supplierMap", sup);

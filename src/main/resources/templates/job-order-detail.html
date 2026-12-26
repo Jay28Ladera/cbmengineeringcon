@@ -92,6 +92,55 @@
         </div>
       </section>
 
+      <section class="panel mb-4 no-print" id="crew">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-people"></i>Crew <span class="count-badge" th:text="${#lists.size(crew)}">0</span></h2>
+          <div class="table-toolbar">
+            <button type="button" class="btn btn-sm btn-outline" data-open-dialog="crewDialog" th:unless="${#lists.isEmpty(crewCandidates)}"><i class="bi bi-person-plus"></i>Add people</button>
+          </div>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(crew)}">
+          <table class="data-table">
+            <tbody>
+              <tr th:each="m : ${crew}" th:with="e=${m.employee()}">
+                <td><div class="cell-main" th:text="${e.fullName}"></div>
+                  <div class="cell-sub" th:text="${(e.position ?: '') + (e.driver ? ' · driver' : '')}"></div></td>
+                <td class="small text-muted" th:text="${m.assignedBy() != null ? 'Added by ' + m.assignedBy() + ', ' + #temporals.format(m.assignedAt(), 'MMM d, yyyy') : 'Charged here in the last payroll'}"></td>
+                <td class="actions"><form th:action="@{/JobOrders/{id}/crew/{e}/remove(id=${jobOrder.id},e=${e.id})}" method="post"
+                      th:attr="data-confirm=${'Take ' + e.fullName + ' off this crew? Their pay will go to the office until they are put on another job order.'}" data-confirm-ok="Take off" data-confirm-tone="danger">
+                  <button class="btn btn-sm btn-ghost btn-icon" type="submit" th:attr="aria-label=${'Take ' + e.fullName + ' off the crew'}"><i class="bi bi-x-lg"></i></button></form></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel-body">
+          <p class="small text-muted mb-0" th:if="${#lists.isEmpty(crew)}">No one is on this job order yet. Add the people who work on it.</p>
+          <p class="small text-muted mb-0" th:unless="${#lists.isEmpty(crew)}">Their pay is charged to this job order when payroll is posted (Accounting › Payroll). A person is on one job order at a time.</p>
+        </div>
+      </section>
+
+      <dialog class="app-dialog" id="crewDialog" aria-labelledby="crewTitle" th:unless="${#lists.isEmpty(crewCandidates)}">
+        <form th:action="@{/JobOrders/{id}/crew(id=${jobOrder.id})}" method="post">
+          <header class="dialog-header"><div><h2 id="crewTitle">Add to the crew</h2><p>Tick the people. Anyone on another job order is moved here.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="crewDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <div class="search-input mb-2"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search name or position…" data-filter-table="crewPick" aria-label="Search employees" /></div>
+            <div class="table-wrap" style="max-height:50vh;overflow:auto">
+              <table class="data-table" id="crewPick">
+                <tbody>
+                  <tr th:each="c : ${crewCandidates}" th:with="e=${c.employee()}">
+                    <td style="width:36px"><input type="checkbox" name="employeeIds" th:value="${e.id}" th:id="${'cp' + e.id}" /></td>
+                    <td><label th:for="${'cp' + e.id}" class="cell-main mb-0" th:text="${e.fullName}"></label>
+                      <div class="cell-sub" th:text="${(e.position ?: '') + (e.department != null ? ' · ' + e.department : '')}"></div></td>
+                    <td class="small"><span th:if="${c.jobLabel() != null}" class="status status-sent" th:text="${'On ' + c.jobLabel()}"></span><span th:if="${c.jobLabel() == null}" class="text-muted">Free</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="crewDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-person-plus"></i>Add to crew</button></footer>
+        </form>
+      </dialog>
+
       <section class="panel mb-4" id="site-reports" th:with="latest=${#lists.isEmpty(siteReports) ? null : siteReports[0].report()}">
         <div class="panel-header">
           <h2 class="panel-title"><i class="bi bi-camera"></i>Site reports <span class="count-badge" th:text="${siteReportCount}">0</span></h2>

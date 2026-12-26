@@ -64,7 +64,8 @@ public class HrLeaveController {
     @GetMapping("/Leave")
     @Transactional(readOnly = true)
     public String leavePage(@RequestParam(required = false) Integer year,
-                            @RequestParam(defaultValue = "all") String show, Model model) {
+                            @RequestParam(defaultValue = "all") String show, @RequestParam(required = false) String page,
+                            jakarta.servlet.http.HttpServletRequest request, Model model) {
         int y = year == null ? LocalDate.now().getYear() : year;
         Map<Long, Employee> emp = new HashMap<>();
         for (Employee e : employees.findAll()) emp.put(e.getId(), e);
@@ -91,7 +92,9 @@ public class HrLeaveController {
 
         model.addAttribute("year", y);
         model.addAttribute("show", show);
-        model.addAttribute("rows", rows);
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, rows.size());
+        model.addAttribute("pager", pager);
+        model.addAttribute("rows", pager.slice(rows));
         model.addAttribute("pendingCount", rows.stream().filter(r -> r.leave().isPending()).count());
         model.addAttribute("employees", active);
         model.addAttribute("kinds", LeaveService.activeKinds());
@@ -211,14 +214,16 @@ public class HrLeaveController {
 
     @GetMapping("/OtApprovals")
     @Transactional(readOnly = true)
-    public String otPage(@RequestParam(required = false) Long period, Model model) {
+    public String otPage(@RequestParam(required = false) Long period, @RequestParam(required = false) String page,
+                         jakarta.servlet.http.HttpServletRequest request, Model model) {
         List<PayrollPeriod> list = periods.findAllByOrderByStartDateDesc();
         PayrollPeriod p = null;
         if (period != null) p = list.stream().filter(x -> x.getId().equals(period)).findFirst().orElse(null);
         if (p == null) p = list.stream().filter(x -> !x.isLocked()).findFirst().orElse(list.isEmpty() ? null : list.get(0));
 
         Map<Long, Long> pendingBy = new HashMap<>();
-        for (PayrollPeriod x : list) pendingBy.put(x.getId(), otRequests.countByPeriodIdAndStatus(x.getId(), "PENDING"));
+        for (PayrollPeriod x : list) pendingBy.put(x.getId(), 0L);
+        for (Object[] r : otRequests.countByPeriodForStatus("PENDING")) pendingBy.put((Long) r[0], ((Number) r[1]).longValue()); // one query, not one per period
 
         List<OtRow> rows = new ArrayList<>();
         BigDecimal pendingHours = BigDecimal.ZERO, approvedHours = BigDecimal.ZERO;
@@ -234,7 +239,10 @@ public class HrLeaveController {
         model.addAttribute("periods", list);
         model.addAttribute("period", p);
         model.addAttribute("pendingBy", pendingBy);
-        model.addAttribute("rows", rows);
+        // a long period is shown 100 rows at a time; the hours above cover the whole period
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, rows.size(), 100);
+        model.addAttribute("pager", pager);
+        model.addAttribute("rows", pager.slice(rows));
         model.addAttribute("pendingHours", pendingHours);
         model.addAttribute("approvedHours", approvedHours);
         List<Employee> active = new ArrayList<>();

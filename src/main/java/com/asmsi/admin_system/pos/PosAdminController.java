@@ -69,9 +69,13 @@ public class PosAdminController {
     private static BigDecimal net(BigDecimal price, boolean vat) { return vat ? price.multiply(new BigDecimal("100")).divide(new BigDecimal("112"), 4, RoundingMode.HALF_UP) : price; }
 
     @GetMapping("/Products")
-    public String products(@AuthenticationPrincipal User u, Model model) {
+    public String products(@AuthenticationPrincipal User u, @RequestParam(required = false) String q, @RequestParam(required = false) String unpriced,
+                           @RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
         supervisorOnly(u);
         List<PosItem> all = items.findAllByOrderByNameAsc(); Map<Long, BigDecimal> cost = catalog.costs(all); boolean vat = catalog.vat();
+        String text = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        boolean unpricedOnly = "1".equals(unpriced);
+        // the counts cover every item; the table shows the matches a page at a time
         List<ProductRow> rows = new ArrayList<>(); int priced = 0, below = 0; Set<String> cats = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         for (PosItem i : all) {
             BigDecimal c = cost.get(i.id), margin = null;
@@ -81,13 +85,20 @@ public class PosAdminController {
                 BigDecimal n = net(i.price, vat && !i.vatExempt);
                 if (c.signum() > 0) { margin = n.subtract(c).multiply(new BigDecimal("100")).divide(n, 1, RoundingMode.HALF_UP); if (margin.signum() < 0 && i.active) below++; }
             }
+            if (unpricedOnly && i.isPriced()) continue;
+            if (!text.isEmpty() && !has(i.code, text) && !has(i.name, text) && !has(i.barcode, text)) continue;
             rows.add(new ProductRow(i, c, margin));
         }
-        model.addAttribute("rows", rows); model.addAttribute("priced", priced); model.addAttribute("below", below);
+        var pager = com.asmsi.admin_system.service.Pager.of(request, page, rows.size());
+        model.addAttribute("pager", pager); model.addAttribute("q", q == null ? "" : q.trim()); model.addAttribute("unpricedOnly", unpricedOnly);
+        model.addAttribute("itemCount", all.size());
+        model.addAttribute("rows", pager.slice(rows)); model.addAttribute("priced", priced); model.addAttribute("below", below);
         model.addAttribute("categories", cats); model.addAttribute("vat", vat); model.addAttribute("stores", stores.findByActiveTrueOrderByNameAsc());
         model.addAttribute("activePage", "pos-products");
         return "pos-products";
     }
+
+    private static boolean has(String field, String text) { return field != null && field.toLowerCase(Locale.ROOT).contains(text); }
 
     @PostMapping("/Products")
     public String saveProduct(@AuthenticationPrincipal User u, @RequestParam(required = false) String id, @RequestParam(required = false) String code, @RequestParam(required = false) String name, @RequestParam(required = false) String unit,

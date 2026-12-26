@@ -34,8 +34,19 @@ public class QuotationController {
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("quotations", quotations.findAllByOrderByCreatedAtDesc());
+    public String list(@RequestParam(required = false) String q, @RequestParam(required = false) String status, @RequestParam(required = false) String page,
+                       jakarta.servlet.http.HttpServletRequest request, Model model) {
+        String st = status == null || status.isBlank() ? null : status.trim().toUpperCase(java.util.Locale.ROOT);
+        String like = com.asmsi.admin_system.service.Pager.like(q);
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt", "id"),
+                r -> quotations.pageIds(like, st, r));
+        var pager = com.asmsi.admin_system.service.Pager.of(request, loaded);
+        var ids = loaded.getContent();
+        model.addAttribute("quotations", ids.isEmpty() ? List.of() : com.asmsi.admin_system.service.Pager.inOrder(ids, quotations.findByIdIn(ids), com.asmsi.admin_system.entity.Quotation::getId));
+        model.addAttribute("pager", pager);
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("status", st);
+        model.addAttribute("statusCounts", quotations.countByStatusGrouped());
         model.addAttribute("activePage", "quotations");
         return "quotations";
     }

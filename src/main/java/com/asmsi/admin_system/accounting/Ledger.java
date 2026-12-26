@@ -27,7 +27,25 @@ public class Ledger {
     }
 
     public Long id(String code) {
+        if (isGet()) for (Account a : chart()) if (code != null && code.equals(a.code)) return a.id;
         return accounts.findByCode(code).orElseThrow(() -> new IllegalStateException("Account " + code + " is missing from the chart of accounts.")).id;
+    }
+
+    private static boolean isGet() {
+        return org.springframework.web.context.request.RequestContextHolder.getRequestAttributes() instanceof org.springframework.web.context.request.ServletRequestAttributes s
+                && "GET".equals(s.getRequest().getMethod());
+    }
+
+    /** The chart of accounts by code. A page (GET) reads it once however many totals it shows; other requests read it fresh. */
+    @SuppressWarnings("unchecked")
+    public List<Account> chart() {
+        if (!isGet()) return accounts.findAllByOrderByCodeAsc();
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        Object held = attrs.getAttribute("ledger.chart", org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        if (held != null) return (List<Account>) held;
+        List<Account> all = accounts.findAllByOrderByCodeAsc();
+        attrs.setAttribute("ledger.chart", all, org.springframework.web.context.request.RequestAttributes.SCOPE_REQUEST);
+        return all;
     }
 
     public static BigDecimal r2(BigDecimal v) { return v == null ? BigDecimal.ZERO : v.setScale(2, RoundingMode.HALF_UP); }
@@ -125,7 +143,7 @@ public class Ledger {
         Map<Long, BigDecimal[]> t = new HashMap<>();
         for (Object[] r : rows) t.put((Long) r[0], new BigDecimal[]{(BigDecimal) r[1], (BigDecimal) r[2]});
         List<Balance> out = new ArrayList<>();
-        for (Account a : accounts.findAllByOrderByCodeAsc()) {
+        for (Account a : chart()) {
             BigDecimal[] v = t.getOrDefault(a.id, new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO});
             out.add(new Balance(a, v[0], v[1]));
         }
@@ -135,7 +153,7 @@ public class Ledger {
     /** Balances of every account up to and including a date, in one query (sign as in {@link #balanceOf}). */
     public Balances balancesAsOf(LocalDate asOf) {
         Map<Long, Account> byId = new HashMap<>(); Map<String, Long> ids = new HashMap<>();
-        for (Account a : accounts.findAll()) { byId.put(a.id, a); if (a.code != null) ids.put(a.code, a.id); }
+        for (Account a : chart()) { byId.put(a.id, a); if (a.code != null) ids.put(a.code, a.id); }
         Map<Long, BigDecimal> out = new HashMap<>();
         for (Object[] r : lines.totalsAsOf(asOf)) {
             Account a = byId.get((Long) r[0]); if (a == null) continue;

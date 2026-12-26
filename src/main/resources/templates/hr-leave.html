@@ -29,7 +29,7 @@
         <div class="col-lg-8">
           <section class="panel h-100">
             <div class="panel-header">
-              <h2 class="panel-title"><i class="bi bi-calendar2-check"></i><span th:text="${'Leave in ' + year}"></span> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+              <h2 class="panel-title"><i class="bi bi-calendar2-check"></i><span th:text="${'Leave in ' + year}"></span> <span class="count-badge" th:text="${pager.total}">0</span></h2>
               <div class="seg seg-sm">
                 <a th:href="@{/HR/Leave(year=${year},show='all')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-ghost' : ' btn-outline'">All</a>
                 <a th:href="@{/HR/Leave(year=${year},show='pending')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-outline' : ' btn-ghost'" th:text="${'Pending (' + pendingCount + ')'}">Pending</a>
@@ -75,6 +75,7 @@
                 </tbody>
               </table>
             </div>
+            <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
             <div class="empty-state" th:if="${#lists.isEmpty(rows)}">
               <div class="empty-icon"><i class="bi bi-calendar2"></i></div>
               <h3 th:text="${show == 'pending' ? 'Nothing waiting for approval' : 'No leave filed for ' + year}">No leave</h3>

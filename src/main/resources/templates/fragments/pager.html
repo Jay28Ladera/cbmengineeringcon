@@ -1,0 +1,15 @@
+<!--
+  Pager under a long list. The controller adds a Pager (service/Pager.java):
+    <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
+-->
+<nav class="pager no-print" xmlns:th="http://www.thymeleaf.org" th:fragment="pager(p)" th:if="${p != null and p.total > 0}" aria-label="Pages">
+  <span class="pager-count" th:text="${'Showing ' + #numbers.formatInteger(p.from, 1, 'COMMA') + '–' + #numbers.formatInteger(p.to, 1, 'COMMA') + ' of ' + #numbers.formatInteger(p.total, 1, 'COMMA')}">Showing 1–50 of 200</span>
+  <span class="pager-links" th:if="${p.needed}">
+    <a class="pager-btn" th:classappend="${!p.hasPrev} ? ' disabled'" th:href="${p.hasPrev} ? @{${p.href(p.page - 1)}} : null" th:attr="aria-disabled=${!p.hasPrev}" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a>
+    <th:block th:each="n : ${p.window}">
+      <span class="pager-gap" th:if="${n == 0}">…</span>
+      <a th:if="${n != 0}" class="pager-btn" th:classappend="${n == p.page} ? ' current'" th:href="@{${p.href(n)}}" th:text="${n}" th:attr="aria-current=${n == p.page ? 'page' : null}"></a>
+    </th:block>
+    <a class="pager-btn" th:classappend="${!p.hasNext} ? ' disabled'" th:href="${p.hasNext} ? @{${p.href(p.page + 1)}} : null" th:attr="aria-disabled=${!p.hasNext}" aria-label="Next page"><i class="bi bi-chevron-right"></i></a>
+  </span>
+</nav>

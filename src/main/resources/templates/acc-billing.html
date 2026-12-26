@@ -35,7 +35,7 @@
       </section>
 
       <section class="panel mb-4">
-        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Open billings <span class="count-badge" th:text="${#lists.size(open)}"></span></h2>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Open billings <span class="count-badge" th:text="${openPager.total}"></span></h2>
           <div class="small text-muted" th:text="${'Current ₱' + #numbers.formatDecimal(aging.current, 1, 'COMMA', 2, 'POINT') + ' · 1–30 days ₱' + #numbers.formatDecimal(aging.d30, 1, 'COMMA', 2, 'POINT') + ' · 31–60 ₱' + #numbers.formatDecimal(aging.d60, 1, 'COMMA', 2, 'POINT') + ' · 61–90 ₱' + #numbers.formatDecimal(aging.d90, 1, 'COMMA', 2, 'POINT') + ' · over 90 ₱' + #numbers.formatDecimal(aging.over90, 1, 'COMMA', 2, 'POINT')}"></div></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(open)}"><table class="data-table">
           <thead><tr><th>Billing</th><th>Job order</th><th>Due</th><th class="money">Amount due</th><th class="money">Collected</th><th class="money">Balance</th><th class="actions"></th></tr></thead>
@@ -48,6 +48,7 @@
             <td class="money fw-semibold" th:text="${#numbers.formatDecimal(b.balance, 1, 'COMMA', 2, 'POINT')}"></td>
             <td class="actions"><a class="btn btn-sm btn-outline" th:href="@{/Accounting/Collections/new(billing=${b.id})}">Collect</a></td></tr></tbody>
         </table></div>
+        <nav th:replace="~{fragments/pager :: pager(${openPager})}"></nav>
         <div class="panel-body text-muted small" th:if="${#lists.isEmpty(open)}">No unpaid billings.</div>
       </section>
 
@@ -74,6 +75,7 @@
             </tr>
           </tbody>
         </table></div>
+        <nav th:replace="~{fragments/pager :: pager(${jobPager})}"></nav>
         <div class="panel-body text-muted small" th:if="${#lists.isEmpty(rows) and #lists.isEmpty(unset)}">No job orders yet. A job order is created when a client accepts a quotation.</div>
       </section>
     </main>

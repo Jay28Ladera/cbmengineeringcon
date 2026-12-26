@@ -17,6 +17,22 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
     @EntityGraph(attributePaths = {"inquiry", "lineItems"})
     Optional<Quotation> findWithDetailsById(Long id);
 
+    /** The quotations of these inquiries (the Clients list links each row to its quotation). */
+    @Query("select q from Quotation q join fetch q.inquiry i where i.id in :ids")
+    List<Quotation> findByInquiryIds(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
+
+    /** One page of quotation ids for the list (sorted by the pageable); q is a lower-case "%text%" or null. */
+    @Query(value = "select q.id from Quotation q left join q.inquiry i where (:st is null or q.status = :st) and (:q is null or lower(concat(coalesce(q.quotationNumber,''),' ',"
+            + "coalesce(i.fullName,''),' ',coalesce(i.company,''),' ',coalesce(i.projectName,''),' ',coalesce(i.projectLocation,''))) like :q)",
+           countQuery = "select count(q) from Quotation q left join q.inquiry i where (:st is null or q.status = :st) and (:q is null or lower(concat(coalesce(q.quotationNumber,''),' ',"
+            + "coalesce(i.fullName,''),' ',coalesce(i.company,''),' ',coalesce(i.projectName,''),' ',coalesce(i.projectLocation,''))) like :q)")
+    org.springframework.data.domain.Page<Long> pageIds(@org.springframework.data.repository.query.Param("q") String q, @org.springframework.data.repository.query.Param("st") String status,
+                                                       org.springframework.data.domain.Pageable page);
+
+    /** These quotations with client and line items (for totals), in one query. */
+    @EntityGraph(attributePaths = {"inquiry", "lineItems"})
+    List<Quotation> findByIdIn(java.util.Collection<Long> ids);
+
     /** All quotations with their inquiry loaded (used to link inquiries to their quotation). */
     @Query("select q from Quotation q join fetch q.inquiry")
     List<Quotation> findAllWithInquiryId();

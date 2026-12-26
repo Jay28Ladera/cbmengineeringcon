@@ -151,8 +151,18 @@ public class ApprovalsController {
         }
         model.addAttribute("voucherPending", vp);
         List<BillingPending> bp = new ArrayList<>();
-        if (clientBills) for (var b : clientBillings.findByStatusOrderByIdAsc("FOR_APPROVAL"))
-            bp.add(new BillingPending(b, billingService.jobLabel(b.jobOrderId), billingService.contract(b.jobOrderId), billingService.summary(b.jobOrderId)));
+        if (clientBills) {
+            var waiting = clientBillings.findByStatusOrderByIdAsc("FOR_APPROVAL");
+            if (!waiting.isEmpty()) {
+                // summaries of all their jobs in three queries, not three per billing
+                var sums = billingService.summaries(waiting.stream().map(b -> b.jobOrderId).collect(java.util.stream.Collectors.toSet()));
+                var jobs = lookups.jobMap();
+                for (var b : waiting) {
+                    var j = jobs.get(b.jobOrderId);
+                    bp.add(new BillingPending(b, j != null ? j.label() : billingService.jobLabel(b.jobOrderId), billingService.contract(b.jobOrderId), sums.get(b.jobOrderId)));
+                }
+            }
+        }
         model.addAttribute("billingPending", bp);
         model.addAttribute("isPaymentApprover", pays);
         model.addAttribute("isQuoteApprover", quotes);

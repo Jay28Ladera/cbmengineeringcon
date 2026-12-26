@@ -22,14 +22,14 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
       <div class="kpi-grid">
-        <div class="kpi"><div class="kpi-label">Owed to suppliers<i class="bi bi-receipt"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${'₱' + #numbers.formatDecimal(totalOpen, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note" th:text="${#lists.size(open) + ' open bill(s)'}"></div></div>
+        <div class="kpi"><div class="kpi-label">Owed to suppliers<i class="bi bi-receipt"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${'₱' + #numbers.formatDecimal(totalOpen, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note" th:text="${openPager.total + ' open bill(s)'}"></div></div>
         <div class="kpi accent"><div class="kpi-label">Overdue<i class="bi bi-exclamation-triangle"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${'₱' + #numbers.formatDecimal(overdue, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">Past the due date</div></div>
         <div class="kpi"><div class="kpi-label">Due in 7 days<i class="bi bi-calendar-week"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${'₱' + #numbers.formatDecimal(dueWeek, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">Plan the cheques</div></div>
-        <div class="kpi"><div class="kpi-label">Waiting to be billed<i class="bi bi-hourglass-split"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${#lists.size(toBill)}"></div><div class="kpi-note">Purchase orders</div></div>
+        <div class="kpi"><div class="kpi-label">Waiting to be billed<i class="bi bi-hourglass-split"></i></div><div class="kpi-value" style="font-size:1.7rem" th:text="${toBillPager.total}"></div><div class="kpi-note">Purchase orders</div></div>
       </div>
 
       <section class="panel mb-4" th:unless="${#lists.isEmpty(toBill)}">
-        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-hourglass-split"></i>Purchase orders to bill <span class="count-badge" th:text="${#lists.size(toBill)}"></span></h2></div>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-hourglass-split"></i>Purchase orders to bill <span class="count-badge" th:text="${toBillPager.total}"></span></h2></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>PO</th><th>Supplier</th><th>Why</th><th class="money">Amount</th><th class="actions"></th></tr></thead>
@@ -44,11 +44,12 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${toBillPager})}"></nav>
       </section>
 
       <section class="panel mb-4">
         <div class="panel-header">
-          <h2 class="panel-title"><i class="bi bi-receipt"></i>Open bills <span class="count-badge" th:text="${#lists.size(open)}"></span></h2>
+          <h2 class="panel-title"><i class="bi bi-receipt"></i>Open bills <span class="count-badge" th:text="${openPager.total}"></span></h2>
           <div class="table-toolbar"><div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="billTable" aria-label="Search bills" /></div></div>
         </div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(open)}">
@@ -69,6 +70,7 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${openPager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(open)}"><div class="empty-icon"><i class="bi bi-check2-circle"></i></div><h3>No open bills</h3><p>Bills appear here when a purchase order is billed or an expense is entered.</p></div>
       </section>
 

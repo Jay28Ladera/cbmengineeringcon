@@ -76,7 +76,7 @@ public class FinanceService {
         } else pf = pt.minusDays(days - 1);
         Map<Long, BigDecimal> cur = net(ledger.operating(from, to)), pri = net(ledger.operating(pf, pt));
         List<Line> rev = new ArrayList<>(), dir = new ArrayList<>(), op = new ArrayList<>(), oth = new ArrayList<>();
-        for (Account a : accounts.findAllByOrderByCodeAsc()) {
+        for (Account a : ledger.chart()) {
             if (!"INCOME".equals(a.type) && !"EXPENSE".equals(a.type)) continue;
             BigDecimal c = z(cur.get(a.id)), p = z(pri.get(a.id));
             if (c.signum() == 0 && p.signum() == 0) continue;
@@ -247,9 +247,11 @@ public class FinanceService {
     public List<JobProfit> jobs(LocalDate from, LocalDate to) {
         Map<Long, Map<String, BigDecimal>> m = jobCodes(lines.byJob(from, to));
         List<JobProfit> out = new ArrayList<>();
-        for (JobOrder j : jobs.findAll()) {
+        List<JobOrder> all = jobs.findAllByOrderByCreatedAtDesc();   // with quotation, client and lines in one query
+        Ctx ctx = ctx(all.stream().map(JobOrder::getId).toList(), null);
+        for (JobOrder j : all) {
             if ("CANCELLED".equalsIgnoreCase(String.valueOf(j.getStatus())) && !m.containsKey(j.getId())) continue;
-            out.add(profit(j, m.getOrDefault(j.getId(), Map.of())));
+            out.add(profit(j, m.getOrDefault(j.getId(), Map.of()), ctx));
         }
         out.sort(Comparator.comparing(JobProfit::number, Comparator.nullsLast(Comparator.naturalOrder())));
         return out;
@@ -258,12 +260,40 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public JobProfit job(Long jobId) {
         JobOrder j = jobs.findById(jobId).orElseThrow();
-        return profit(j, jobCodes(lines.byJob(LocalDate.of(2000, 1, 1), LocalDate.of(2999, 12, 31))).getOrDefault(jobId, Map.of()));
+        return profit(j, jobCodes(lines.byJob(LocalDate.of(2000, 1, 1), LocalDate.of(2999, 12, 31))).getOrDefault(jobId, Map.of()), ctx(List.of(jobId), jobId));
+    }
+
+    /** What profit() needs from other tables, loaded for all the jobs at once instead of per job. */
+    private record Ctx(Map<Long, JobContract> contracts, Map<Long, ClientBillingService.Summary> billing, Map<Long, BigDecimal> committed) {}
+
+    /** one: the single job asked for, or null for all of jobIds. */
+    private Ctx ctx(List<Long> jobIds, Long one) {
+        Map<Long, JobContract> cs = new HashMap<>();
+        contracts.findAllById(jobIds).forEach(c -> cs.put(c.jobOrderId, c));
+        Map<Long, ClientBillingService.Summary> sums = billing.summaries(cs.keySet());
+        // committed: ordered but not yet received, and subcontract work not yet billed (net of VAT)
+        Map<Long, BigDecimal> committed = new HashMap<>();
+        List<PurchaseOrder> pos = (one != null ? orders.findByJobOrderIdOrderByIdDesc(one) : orders.findByStatusInOrderByIdDesc(List.of("ORDERED", "PARTIAL"))).stream()
+                .filter(po -> po.jobOrderId != null && ("ORDERED".equals(po.status) || "PARTIAL".equals(po.status))).toList();
+        if (!pos.isEmpty()) {
+            Map<Long, PurchaseOrder> byId = new HashMap<>(); pos.forEach(po -> byId.put(po.id, po));
+            for (PurchaseOrderLine l : orderLines.findByPoIdIn(byId.keySet())) {
+                PurchaseOrder po = byId.get(l.poId);
+                BigDecimal open = l.qty.subtract(l.receivedQty).max(BigDecimal.ZERO).multiply(l.unitPrice);
+                committed.merge(po.jobOrderId, po.isVatInclusive() ? open.subtract(vatIn(open)) : open, BigDecimal::add);
+            }
+        }
+        for (SubconContract sc : one != null ? subcontracts.findByJobOrderIdOrderByIdAsc(one) : subcontracts.findAllByOrderByIdDesc()) {
+            if (!"ACTIVE".equals(sc.status) || sc.jobOrderId == null) continue;
+            BigDecimal left = subcon.summary(sc).getUnbilled();
+            committed.merge(sc.jobOrderId, sc.isVat() ? left.subtract(vatIn(left)) : left, BigDecimal::add);
+        }
+        return new Ctx(cs, sums, committed);
     }
 
     private Map<Long, Map<String, BigDecimal>> jobCodes(List<Object[]> rows) {
         Map<Long, Account> am = new HashMap<>();
-        accounts.findAll().forEach(a -> am.put(a.id, a));
+        ledger.chart().forEach(a -> am.put(a.id, a));
         Map<Long, Map<String, BigDecimal>> m = new HashMap<>();
         for (Object[] r : rows) {
             Account a = am.get((Long) r[1]);
@@ -284,32 +314,19 @@ public class FinanceService {
         };
     }
 
-    private JobProfit profit(JobOrder j, Map<String, BigDecimal> v) {
-        JobContract c = contracts.findById(j.getId()).orElse(null);
+    private JobProfit profit(JobOrder j, Map<String, BigDecimal> v, Ctx ctx) {
+        JobContract c = ctx.contracts().get(j.getId());
         Quotation q = j.getQuotation();
         BigDecimal contract = null;
         if (c != null) contract = c.isVat() ? c.contractAmount.subtract(vatIn(c.contractAmount)) : c.contractAmount;
         else if (q != null) contract = q.getNetSelling();
-        BigDecimal pctDone = c == null ? null : billing.summary(j.getId()).pct();
+        BigDecimal pctDone = c == null ? null : ctx.billing().get(j.getId()).pct();
         BigDecimal bm = null, bl = null, bs = null, bo = null, budget = null;
         if (q != null && q.getTotalCost().signum() > 0) {
             bm = q.getCostOf("MATERIAL"); bl = q.getCostOf("LABOR"); bs = q.getCostOf("SUBCON");
             bo = q.getTotalCost().subtract(bm).subtract(bl).subtract(bs); budget = q.getTotalCost();
         }
-        // committed: ordered but not yet received, and subcontract work not yet billed (net of VAT)
-        BigDecimal committed = BigDecimal.ZERO;
-        for (PurchaseOrder po : orders.findAll()) {
-            if (!j.getId().equals(po.jobOrderId) || !"ORDERED".equals(po.status) && !"PARTIAL".equals(po.status)) continue;
-            for (PurchaseOrderLine l : orderLines.findByPoIdOrderBySortOrderAscIdAsc(po.id)) {
-                BigDecimal open = l.qty.subtract(l.receivedQty).max(BigDecimal.ZERO).multiply(l.unitPrice);
-                committed = committed.add(po.isVatInclusive() ? open.subtract(vatIn(open)) : open);
-            }
-        }
-        for (SubconContract sc : subcontracts.findByJobOrderIdOrderByIdAsc(j.getId())) {
-            if (!"ACTIVE".equals(sc.status)) continue;
-            BigDecimal left = subcon.summary(sc).getUnbilled();
-            committed = committed.add(sc.isVat() ? left.subtract(vatIn(left)) : left);
-        }
+        BigDecimal committed = ctx.committed().getOrDefault(j.getId(), BigDecimal.ZERO);
         String label = (j.getJobOrderNumber() == null ? "JO #" + j.getId() : j.getJobOrderNumber())
                 + (q != null && q.getInquiry() != null ? " · " + q.getInquiry().getProjectName() : "");
         return new JobProfit(j.getId(), j.getJobOrderNumber(), label, String.valueOf(j.getStatus()), contract, pctDone,
@@ -325,7 +342,7 @@ public class FinanceService {
     @Transactional(readOnly = true)
     public List<MonthRow> monthly(LocalDate from, LocalDate to) {
         Map<Long, Account> am = new HashMap<>();
-        accounts.findAll().forEach(a -> am.put(a.id, a));
+        ledger.chart().forEach(a -> am.put(a.id, a));
         Map<String, BigDecimal[]> m = new TreeMap<>();
         for (Object[] r : lines.byJobMonth(from, to)) {
             Account a = am.get((Long) r[1]);

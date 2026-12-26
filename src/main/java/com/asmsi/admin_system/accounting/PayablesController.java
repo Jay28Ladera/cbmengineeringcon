@@ -62,15 +62,19 @@ public class PayablesController {
 
     @GetMapping("/Payables")
     @Transactional(readOnly = true)
-    public String payables(Model model) {
+    public String payables(@RequestParam(required = false) String page, @RequestParam(required = false) String billPage,
+                           jakarta.servlet.http.HttpServletRequest request, Model model) {
         Map<Long, Supplier> sup = lookups.supplierMap();
         List<ToBill> toBill = new ArrayList<>();
-        for (PurchaseOrder po : orders.findAll()) {
-            if ("CANCELLED".equals(po.status)) continue;
+        List<PurchaseOrder> candidates = orders.findAll().stream()
+                .filter(po -> !"CANCELLED".equals(po.status) && (!"DRAFT".equals(po.status) || po.isPayFirst())).toList();
+        Map<Long, List<PurchaseOrderLine>> linesByPo = new HashMap<>();   // all their lines in one query, not one per order
+        if (!candidates.isEmpty()) for (PurchaseOrderLine l : orderLines.findByPoIdIn(candidates.stream().map(po -> po.id).toList()))
+            linesByPo.computeIfAbsent(l.poId, k -> new ArrayList<>()).add(l);
+        for (PurchaseOrder po : candidates) {
             boolean payFirst = po.isPayFirst() && "DRAFT".equals(po.status);
-            if (!payFirst && "DRAFT".equals(po.status)) continue;
             BigDecimal amt = BigDecimal.ZERO;
-            for (PurchaseOrderLine l : orderLines.findByPoIdOrderBySortOrderAscIdAsc(po.id)) {
+            for (PurchaseOrderLine l : linesByPo.getOrDefault(po.id, List.of())) {
                 BigDecimal q = (payFirst || po.isPayFirst() ? l.qty : l.receivedQty).subtract(l.billed());
                 if (q.signum() > 0) amt = amt.add(q.multiply(l.unitPrice));
             }
@@ -85,8 +89,12 @@ public class PayablesController {
             if (b.isOverdue()) overdue = overdue.add(b.getBalance());
             else if (!b.dueDate.isAfter(week)) dueWeek = dueWeek.add(b.getBalance());
         }
-        model.addAttribute("toBill", toBill);
-        model.addAttribute("open", open);
+        var toBillPager = com.asmsi.admin_system.service.Pager.of(request, "page", page, toBill.size(), com.asmsi.admin_system.service.Pager.SIZE);
+        var openPager = com.asmsi.admin_system.service.Pager.of(request, "billPage", billPage, open.size(), com.asmsi.admin_system.service.Pager.SIZE);
+        model.addAttribute("toBill", toBillPager.slice(toBill));
+        model.addAttribute("toBillPager", toBillPager);
+        model.addAttribute("open", openPager.slice(open));
+        model.addAttribute("openPager", openPager);
         model.addAttribute("closed", bills.findTop50ByStatusInOrderByIdDesc(List.of("PAID", "VOID")));
         model.addAttribute("totalOpen", totalOpen);
         model.addAttribute("overdue", overdue);

@@ -36,9 +36,9 @@
 
       <section class="panel">
         <div class="panel-header">
-          <h2 class="panel-title"><i class="bi bi-graph-up-arrow"></i>Prices by item <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+          <h2 class="panel-title"><i class="bi bi-graph-up-arrow"></i>Prices by item <span class="count-badge" th:text="${pager.total}">0</span></h2>
           <div class="table-toolbar">
-            <div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="priceTable" aria-label="Search" /></div>
+            <form class="search-input" method="get" th:action="@{/Purchasing/MarketPrices}" role="search"><input type="hidden" name="days" th:value="${days}" /><i class="bi bi-search"></i><input type="search" name="q" th:value="${q}" class="form-control" placeholder="Search item… (Enter)" aria-label="Search" /></form>
             <select class="form-select form-select-sm hr-filter" data-hr-nav aria-label="Period">
               <option th:value="@{/Purchasing/MarketPrices(days=90)}" th:selected="${days == 90}">Last 3 months</option>
               <option th:value="@{/Purchasing/MarketPrices(days=365)}" th:selected="${days == 365}">Last 12 months</option>
@@ -61,6 +61,7 @@
             </tbody>
           </table>
         </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
         <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-graph-up-arrow"></i></div><h3>No prices yet</h3><p>Prices appear as you canvass, order and receive materials.</p></div>
       </section>
 

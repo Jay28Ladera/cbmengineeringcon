@@ -10,7 +10,7 @@
   <div class="table-wrap" th:unless="${#lists.isEmpty(list)}">
     <table class="data-table">
       <tbody>
-        <tr th:each="f : ${list}">
+        <tr th:each="f, s : ${list}" th:if="${s.index < 100}">
           <td><a th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load th:attr="data-lightbox=${f.image ? 'files' : null},data-caption=${f.fileName}">
               <img th:if="${f.image}" class="file-thumb" th:src="@{/Files/thumb/{id}(id=${f.id})}" loading="lazy" alt="" /><i th:unless="${f.image}" class="bi" th:classappend="${f.icon}"></i> <span th:text="${f.fileName}"></span></a>
             <div class="cell-sub" th:text="${f.sizeText + ' · ' + f.uploadedBy + ', ' + #temporals.format(f.uploadedAt, 'MMM d, yyyy')}"></div></td>
@@ -20,6 +20,7 @@
         </tr>
       </tbody>
     </table>
+    <p class="panel-body small text-muted mb-0" th:if="${#lists.size(list) > 100}" th:text="${'Showing the latest 100 of ' + #lists.size(list) + ' files.'}"></p>
   </div>
   <form class="panel-body" th:action="@{/Files/{t}/{id}(t=${type},id=${id})}" method="post" enctype="multipart/form-data" data-compress="2200">
     <div class="row g-2 align-items-end">

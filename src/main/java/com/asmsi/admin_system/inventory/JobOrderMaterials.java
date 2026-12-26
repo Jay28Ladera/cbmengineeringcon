@@ -65,9 +65,11 @@ public class JobOrderMaterials {
         List<PurchaseOrder> poList = orders.findByJobOrderIdOrderByIdDesc(jobOrderId);
         Map<Long, BigDecimal> poTotals = new HashMap<>();
         for (PurchaseOrderLine l : orderLines.findByPoIdIn(poList.stream().map(p -> p.id).toList())) poTotals.merge(l.poId, l.getAmount(), BigDecimal::add);
+        Map<Long, Supplier> sups = new HashMap<>();
+        suppliers.findAllById(poList.stream().map(p -> p.supplierId).filter(Objects::nonNull).distinct().toList()).forEach(s -> sups.put(s.id, s));
         for (PurchaseOrder p : poList) {
             BigDecimal t = poTotals.getOrDefault(p.id, BigDecimal.ZERO);
-            pos.add(new PoLine(p, p.supplierId == null ? null : suppliers.findById(p.supplierId).orElse(null), t));
+            pos.add(new PoLine(p, p.supplierId == null ? null : sups.get(p.supplierId), t));
             if (!"DRAFT".equals(p.status) && !"CANCELLED".equals(p.status)) ordered = ordered.add(t);
         }
         List<StockIssue> isList = issues.findByJobOrderIdOrderByIdDesc(jobOrderId);
@@ -77,7 +79,10 @@ public class JobOrderMaterials {
         List<IssueLine> is = new ArrayList<>();
         for (StockIssue i : isList) is.add(new IssueLine(i, isTotals.getOrDefault(i.id, BigDecimal.ZERO), isCount.getOrDefault(i.id, 0)));
         List<ToolLine> out = new ArrayList<>();
-        for (ToolIssue t : toolIssues.findByJobOrderIdOrderByIdDesc(jobOrderId)) if (t.isOut()) out.add(new ToolLine(t, tools.findById(t.toolId).orElse(null)));
+        List<ToolIssue> outIssues = toolIssues.findByJobOrderIdOrderByIdDesc(jobOrderId).stream().filter(ToolIssue::isOut).toList();
+        Map<Long, Tool> toolMap = new HashMap<>();
+        tools.findAllById(outIssues.stream().map(t -> t.toolId).filter(Objects::nonNull).distinct().toList()).forEach(t -> toolMap.put(t.id, t));
+        for (ToolIssue t : outIssues) out.add(new ToolLine(t, t.toolId == null ? null : toolMap.get(t.toolId)));
         BigDecimal cost = inventory.materialCostByJobOrder().getOrDefault(jobOrderId, BigDecimal.ZERO);
         // ---- quoted materials vs what happened
         List<BudgetLine> budget = new ArrayList<>();

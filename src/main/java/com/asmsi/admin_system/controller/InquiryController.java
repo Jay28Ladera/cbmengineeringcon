@@ -36,14 +36,21 @@ public class InquiryController {
     }
 
     @GetMapping
-    public String list(@RequestParam(required = false) String show, Model model) {
+    public String list(@RequestParam(required = false) String show, @RequestParam(required = false) String q, @RequestParam(required = false) String page,
+                       jakarta.servlet.http.HttpServletRequest request, Model model) {
         boolean archived = "archived".equals(show);
         model.addAttribute("showArchived", archived);
-        model.addAttribute("inquiries", archived ? inquiries.findByArchivedAtIsNotNullOrderByArchivedAtDesc() : inquiries.findByArchivedAtIsNullOrderByCreatedAtDesc());
-        model.addAttribute("archivedCount", inquiries.countByArchivedAtIsNotNull());
-        // inquiry id -> quotation, so rows with a quotation link straight to it
+        String like = com.asmsi.admin_system.service.Pager.like(q);
+        var sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, archived ? "archivedAt" : "createdAt", "id");
+        var result = com.asmsi.admin_system.service.Pager.load(page, sort, r -> archived ? inquiries.pageArchived(like, r) : inquiries.pageActive(like, r));
+        List<Inquiry> rows = result.getContent();
+        model.addAttribute("inquiries", rows);
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, result));
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("archivedCount", archived && like == null ? result.getTotalElements() : inquiries.countByArchivedAtIsNotNull());
+        // inquiry id -> quotation, so rows with a quotation link straight to it (only this page's)
         Map<Long, Quotation> quotesByInquiry = new HashMap<>();
-        for (Quotation q : quotations.findAllWithInquiryId()) quotesByInquiry.put(q.getInquiry().getId(), q);
+        if (!rows.isEmpty()) for (Quotation qt : quotations.findByInquiryIds(rows.stream().map(Inquiry::getId).toList())) quotesByInquiry.put(qt.getInquiry().getId(), qt);
         model.addAttribute("quotesByInquiry", quotesByInquiry);
         if (!model.containsAttribute("inquiry")) {
             model.addAttribute("inquiry", new Inquiry());

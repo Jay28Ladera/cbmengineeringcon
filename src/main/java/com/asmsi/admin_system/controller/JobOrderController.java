@@ -20,8 +20,18 @@ public class JobOrderController {
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("jobOrders", jobOrders.findAllByOrderByCreatedAtDesc());
+    public String list(@RequestParam(required = false) String q, @RequestParam(required = false) String status, @RequestParam(required = false) String page,
+                       jakarta.servlet.http.HttpServletRequest request, Model model) {
+        String st = status == null || status.isBlank() ? null : status.trim().toUpperCase(java.util.Locale.ROOT);
+        String like = com.asmsi.admin_system.service.Pager.like(q);
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt", "id"),
+                r -> jobOrders.pageIds(like, st, r));
+        var ids = loaded.getContent();
+        model.addAttribute("jobOrders", ids.isEmpty() ? List.of() : com.asmsi.admin_system.service.Pager.inOrder(ids, jobOrders.findByIdIn(ids), com.asmsi.admin_system.entity.JobOrder::getId));
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
+        model.addAttribute("q", q == null ? "" : q.trim());
+        model.addAttribute("status", st);
+        model.addAttribute("statusCounts", jobOrders.countByStatusGrouped());
         model.addAttribute("activePage", "job-orders");
         return "job-orders";
     }
@@ -34,6 +44,7 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AuthUtil auth;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.SiteReportService siteReports;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.JobCrewService crews;
     static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
@@ -65,6 +76,9 @@ public class JobOrderController {
         model.addAttribute("me", auth.getCurrentUser());
         model.addAttribute("today", java.time.LocalDate.now());
         model.addAttribute("maxPhotos", com.asmsi.admin_system.service.SiteReportService.MAX_PHOTOS);
+        model.addAttribute("crew", crews.crew(id));
+        boolean closed = "COMPLETED".equals(order.getStatus()) || "CANCELLED".equals(order.getStatus());
+        model.addAttribute("crewCandidates", closed ? List.of() : crews.candidates(id));
         model.addAttribute("activePage", "job-orders");
         return "job-order-detail";
     }
@@ -91,11 +105,34 @@ public class JobOrderController {
             order.setStatus(next);
             order.setCompletedAt("COMPLETED".equals(next) ? java.time.LocalDateTime.now() : null);
             jobOrders.save(order);
-            redirect.addFlashAttribute("success", "Job order status updated.");
+            int freed = "COMPLETED".equals(next) ? crews.release(id) : 0;
+            redirect.addFlashAttribute("success", "Job order status updated." + (freed > 0
+                    ? " " + freed + " crew member(s) were released; their pay goes to the office until they are put on another job order." : ""));
         } else {
             redirect.addFlashAttribute("error", "That job order status change is not allowed.");
         }
         return "redirect:/JobOrders/" + id;
+    }
+
+    // ------------------------------------------------------------------ crew
+
+    @PostMapping("/{id}/crew")
+    public String addCrew(@PathVariable Long id, @RequestParam(name = "employeeIds", required = false) List<Long> employeeIds, RedirectAttributes redirect) {
+        try {
+            var r = crews.add(id, employeeIds, auth.getCurrentUser().getName());
+            redirect.addFlashAttribute("success", r.added() + " added to the crew."
+                    + (r.moved().isEmpty() ? "" : " Moved from another job order: " + String.join(", ", r.moved()) + "."));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/JobOrders/" + id + "#crew";
+    }
+
+    @PostMapping("/{id}/crew/{employeeId}/remove")
+    public String removeCrew(@PathVariable Long id, @PathVariable Long employeeId, RedirectAttributes redirect) {
+        try { redirect.addFlashAttribute("success", crews.remove(id, employeeId) + " was taken off the crew."); }
+        catch (IllegalArgumentException e) { redirect.addFlashAttribute("error", e.getMessage()); }
+        return "redirect:/JobOrders/" + id + "#crew";
     }
 
     // ------------------------------------------------------------------ prerequisites and clearance

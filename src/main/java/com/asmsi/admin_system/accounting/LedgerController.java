@@ -107,9 +107,13 @@ public class LedgerController {
 
     @GetMapping("/Journal")
     @Transactional(readOnly = true)
-    public String journal(@RequestParam(required = false) String source, Model model) {
-        List<JournalEntry> es = entries.findTop300ByOrderByEntryDateDescIdDesc();
-        if (!blank(source)) es = es.stream().filter(e -> source.equals(e.source)).toList();
+    public String journal(@RequestParam(required = false) String source, @RequestParam(required = false) String page,
+                          jakarta.servlet.http.HttpServletRequest request, Model model) {
+        // every entry, newest first, a page at a time (the source filter runs in the database, so older entries are found too)
+        var sort = org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Order.desc("entryDate"), org.springframework.data.domain.Sort.Order.desc("id"));
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, sort, p -> blank(source) ? entries.findAll(p) : entries.findBySource(source, p));
+        List<JournalEntry> es = loaded.getContent();
+        model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
         Map<Long, BigDecimal> totals = new HashMap<>();
         if (!es.isEmpty()) for (JournalLine l : lines.findByJournalIdIn(es.stream().map(e -> e.id).toList())) totals.merge(l.journalId, l.debit, BigDecimal::add);
         model.addAttribute("entries", es);
