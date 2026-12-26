@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Messages')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-chat" th:fragment="page" data-section="Workspace" data-title="Messages">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Workspace</div><h1 class="page-title">Messages</h1>
+          <p class="page-sub">Chat with anyone in the portal, one-to-one or in a group. Send pictures and files up to 10 MB.</p></div>
+      </div>
+      <!-- Filled by /js/chat.js: people and groups on the left, the open chat on the right. -->
+      <section class="cw-inbox" id="cw-inbox" aria-label="Chats">
+        <div class="cw-empty">Loading…</div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

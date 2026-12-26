@@ -43,7 +43,9 @@ public class SecurityConfig {
                 .addFilterBefore(new PrincipalRefreshFilter(userRepository, accessService), AnonymousAuthenticationFilter.class)
                 // Optional second step: only the code page opens until the code is entered.
                 .addFilterBefore(new LoginStepFilter(), AnonymousAuthenticationFilter.class)
-                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/iclock/**"))
+                // The live chat connection (SockJS) posts its frames without the form token; it still needs
+                // a signed-in session, and only the portal's own pages may open it (see ChatSocketConfig).
+                .csrf(csrf -> csrf.ignoringRequestMatchers("/api/**", "/iclock/**", "/chat-ws/**"))
                 .authorizeHttpRequests(auth -> auth
                         // Public website, sign-in pages and static files
                         .requestMatchers(

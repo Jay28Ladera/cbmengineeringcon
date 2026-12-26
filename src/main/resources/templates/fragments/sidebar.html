@@ -26,6 +26,13 @@
       </li>
 
       <li>
+        <a th:href="@{/Messages}" class="sidebar-link" title="Messages" th:classappend="${activePage == 'messages'} ? ' active'">
+          <i class="bi bi-chat-dots"></i><span class="sidebar-text">Messages</span>
+          <span class="nav-count sidebar-text" id="chatNavCount" hidden></span>
+        </a>
+      </li>
+
+      <li>
         <a th:href="@{/MyHR}" class="sidebar-link" title="My HR" th:classappend="${activePage == 'my-hr'} ? ' active'">
           <i class="bi bi-person-badge"></i><span class="sidebar-text">My HR</span>
         </a>

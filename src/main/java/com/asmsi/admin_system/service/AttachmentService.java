@@ -58,6 +58,15 @@ public class AttachmentService {
             Map.entry("dwg", "application/acad"), Map.entry("dxf", "application/dxf"), Map.entry("zip", "application/zip"));
     private static final Set<String> INLINE = Set.of("application/pdf", "image/png", "image/jpeg", "image/webp", "image/gif");
 
+    /** The type of a file that may be attached, from its name (null when it may not). */
+    public static String typeOf(String fileName) {
+        int dot = fileName == null ? -1 : fileName.lastIndexOf('.');
+        return dot < 0 ? null : TYPES.get(fileName.substring(dot + 1).toLowerCase(Locale.ROOT));
+    }
+
+    /** True when a file of this type is shown in the browser rather than downloaded. */
+    public static boolean opensInBrowser(String contentType) { return INLINE.contains(contentType); }
+
     private final AttachmentRepository files;
     private final AttachmentDataRepository data;
     private final AccessService access;

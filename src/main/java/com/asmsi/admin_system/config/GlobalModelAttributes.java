@@ -53,6 +53,7 @@ public class GlobalModelAttributes {
 
         if (!model.containsAttribute("username")) model.addAttribute("username", user.getUsername());
         model.addAttribute("displayName", displayName);
+        model.addAttribute("myUserId", user.getId());
         model.addAttribute("profileImageUrl", blank(user.getProfileImageUrl()) ? null : user.getProfileImageUrl());
         model.addAttribute("role", role);
         model.addAttribute("isAdmin", "admin".equalsIgnoreCase(role) || "ceo".equalsIgnoreCase(role));
