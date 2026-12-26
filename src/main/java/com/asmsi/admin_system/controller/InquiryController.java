@@ -29,6 +29,22 @@ public class InquiryController {
 
     private final com.asmsi.admin_system.admin.SettingsService settings;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.asmsi.admin_system.service.NoticeService notices;
+
+    /** Tells everyone who handles inquiries (except whoever typed it in) through the notification bell. */
+    private void announce(Inquiry i, boolean fromWebsite) {
+        if (notices == null || i == null) return;
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        com.asmsi.admin_system.entity.User by = auth != null && auth.getPrincipal() instanceof com.asmsi.admin_system.entity.User u ? u : null;
+        String who = i.getFullName() == null ? "" : i.getFullName() + (i.getCompany() == null || i.getCompany().isBlank() ? "" : " (" + i.getCompany() + ")");
+        String what = (i.getServicesNeeded() == null ? "" : i.getServicesNeeded())
+                + (i.getProjectLocation() == null || i.getProjectLocation().isBlank() ? "" : " · " + i.getProjectLocation());
+        notices.toModule(com.asmsi.admin_system.entity.AccessModule.INQUIRY, by, "INQUIRY",
+                (fromWebsite ? "New inquiry from the website: " : "New inquiry: ") + i.getProjectName() + (who.isBlank() ? "" : " — " + who),
+                what.isBlank() ? null : what, "/Clients");
+    }
+
     public InquiryController(InquiryRepository inquiries, QuotationRepository quotations, com.asmsi.admin_system.admin.SettingsService settings) {
         this.settings = settings;
         this.inquiries = inquiries;
@@ -201,6 +217,7 @@ public class InquiryController {
         inquiry.setPlansUrl(referenceLink);
         inquiry.setStatus("NEW");
         inquiries.save(inquiry);
+        announce(inquiry, true);
         return "redirect:/?inquirySubmitted#inquiry";
     }
 
@@ -219,6 +236,7 @@ public class InquiryController {
         inquiry.setServicesNeeded(String.join(", ", services));
         inquiry.setStatus("NEW");
         inquiries.save(inquiry);
+        announce(inquiry, false);
         redirect.addFlashAttribute("success", "Inquiry saved.");
         return "redirect:/Clients";
     }
@@ -240,6 +258,7 @@ public class InquiryController {
         inquiry.setServicesNeeded(String.join(", ", services));
         inquiry.setStatus("NEW");
         Inquiry saved = inquiries.save(inquiry);
+        announce(saved, false);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", saved.getId());
         result.put("fullName", saved.getFullName());

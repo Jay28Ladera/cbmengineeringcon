@@ -62,6 +62,9 @@ public class AttachmentService {
     private final AttachmentDataRepository data;
     private final AccessService access;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private PhotoStorageService photos;
+
     public AttachmentService(AttachmentRepository files, AttachmentDataRepository data, AccessService access) {
         this.files = files; this.data = data; this.access = access;
     }
@@ -119,40 +122,125 @@ public class AttachmentService {
             a.ownerType = o.name(); a.ownerId = id; a.fileName = keepEnd(name, 200); a.contentType = type; a.size = f.getSize();
             a.category = cut(category, 60); a.note = cut(note, 300);
             a.uploadedBy = by.getName(); a.uploadedById = by.getId(); a.uploadedAt = LocalDateTime.now();
-            files.save(a);
             byte[] bytes = f.getBytes();
-            AttachmentData d = new AttachmentData(a.id, bytes);
-            d.thumb = Thumbs.of(bytes, type);
-            data.save(d);
+            // Pictures go to Cloudinary when it is set up; other files (and pictures when the upload fails) stay in the database.
+            PhotoStorageService.Upload up = a.isImage() && photos != null ? photos.upload(bytes, folderOf(o)) : null;
+            if (up != null) { a.cloudUrl = up.url(); a.cloudId = up.publicId(); }
+            files.save(a);
+            if (up == null) {
+                AttachmentData d = new AttachmentData(a.id, bytes);
+                d.thumb = Thumbs.of(bytes, type);
+                data.save(d);
+            }
             n++;
         }
         if (n == 0) throw new IllegalArgumentException("Choose a file to attach.");
         return n;
     }
 
-    public record Download(Attachment file, byte[] bytes, boolean inline) {}
+    /** A file to send: its bytes, or for a picture on Cloudinary the address to send the browser to. */
+    public record Download(Attachment file, byte[] bytes, boolean inline, String url) {}
 
     @Transactional(readOnly = true)
     public Optional<Download> open(Long id, User by) {
-        return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType)))
-                .flatMap(a -> data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType))));
+        return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType))).flatMap(a -> a.isInCloud()
+                ? Optional.of(new Download(a, null, true, a.cloudUrl))
+                : data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType), null)));
     }
 
     /** A small preview of a picture; the picture itself when no preview was made. */
     @Transactional(readOnly = true)
     public Optional<Preview> thumb(Long id, User by) {
         return files.findById(id).filter(a -> INLINE.contains(a.contentType) && isImage(a.contentType) && canOpen(by, owner(a.ownerType))).flatMap(a -> {
+            if (a.isInCloud()) return Optional.of(new Preview(null, null, PhotoStorageService.previewOf(a.cloudUrl)));
             byte[] t = data.thumbOf(a.id);
-            if (t != null) return Optional.of(new Preview(t, "image/jpeg"));
-            return data.findById(a.id).map(d -> new Preview(d.data, a.contentType));
+            if (t != null) return Optional.of(new Preview(t, "image/jpeg", null));
+            return data.findById(a.id).map(d -> new Preview(d.data, a.contentType, null));
         });
     }
-    public record Preview(byte[] bytes, String contentType) {}
+    public record Preview(byte[] bytes, String contentType, String url) {}
+
+    // ------------------------------------------------------------------ pictures on Cloudinary
+
+    /** Pictures that can be kept on Cloudinary. */
+    private static final Set<String> PICTURES = Set.of("image/jpeg", "image/png", "image/webp", "image/gif");
+
+    private static String folderOf(Owner o) { return "files/" + o.name().toLowerCase(Locale.ROOT); }
+
+    /** Pictures attached before Cloudinary was used, whose bytes are still in the database. */
+    public long picturesInDatabase() { return files.countNotInCloud(PICTURES); }
+
+    private final java.util.concurrent.atomic.AtomicBoolean moving = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile String moveNote;
+
+    public boolean isMoving() { return moving.get(); }
+    /** How the last move went, for Admin › Settings. */
+    public String getMoveNote() { return moveNote; }
+
+    /**
+     * Moves the pictures still in the database to Cloudinary, one at a time in the background.
+     * Returns false if a move is already running or Cloudinary is not set up.
+     */
+    public boolean startMoveToCloud() {
+        if (photos == null || !photos.isCloudConfigured() || !moving.compareAndSet(false, true)) return false;
+        moveNote = "Moving pictures to Cloudinary…";
+        Thread t = new Thread(() -> {
+            int moved = 0, failed = 0;
+            try {
+                Set<Long> skip = new HashSet<>();
+                while (true) {
+                    List<Long> ids = files.idsNotInCloud(PICTURES, org.springframework.data.domain.PageRequest.of(0, 20 + skip.size()));
+                    ids = ids.stream().filter(i -> !skip.contains(i)).toList();
+                    if (ids.isEmpty()) break;
+                    for (Long id : ids) {
+                        if (moveOne(id)) moved++; else { failed++; skip.add(id); }
+                        moveNote = "Moving pictures to Cloudinary… " + moved + " moved so far.";
+                    }
+                }
+                moveNote = moved + (moved == 1 ? " picture" : " pictures") + " moved to Cloudinary" + (failed > 0 ? "; " + failed + " could not be moved (they stay in the database)." : ".");
+            } catch (RuntimeException e) {
+                moveNote = "Moving stopped after " + moved + " pictures: " + e.getMessage();
+            } finally {
+                moving.set(false);
+            }
+        }, "pictures-to-cloud");
+        t.setDaemon(true);
+        t.start();
+        return true;
+    }
+
+    /** Uploads one picture and then removes its bytes from the database. */
+    private boolean moveOne(Long id) {
+        Attachment a = files.findById(id).orElse(null);
+        if (a == null || a.isInCloud()) return true;
+        AttachmentData d = data.findById(id).orElse(null);
+        if (d == null || d.data == null) return false;
+        PhotoStorageService.Upload up = photos.upload(d.data, folderOf(owner(a.ownerType)));
+        if (up == null) return false;
+        a.cloudUrl = up.url(); a.cloudId = up.publicId();
+        files.save(a);
+        data.deleteById(id);
+        return true;
+    }
+
+    /** Removes a picture from Cloudinary once the removal is saved (never for a removal that was rolled back). */
+    private void dropFromCloud(Attachment a) {
+        if (!a.isInCloud() || photos == null) return;
+        String cloudId = a.cloudId;
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override public void afterCommit() { photos.delete(cloudId); }
+                    });
+        } else {
+            photos.delete(cloudId);
+        }
+    }
 
     /** Removes every file of a record (used when the record itself is deleted). */
     @Transactional
     public void removeAll(Owner o, Long id) {
-        for (Attachment a : files.findByOwnerTypeAndOwnerIdOrderByIdDesc(o.name(), id)) { data.deleteById(a.id); files.delete(a); }
+        for (Attachment a : files.findByOwnerTypeAndOwnerIdOrderByIdDesc(o.name(), id)) { data.deleteById(a.id); files.delete(a); dropFromCloud(a); }
     }
 
     /** Whoever attached a file, or an administrator, can remove it. */
@@ -163,6 +251,7 @@ public class AttachmentService {
             throw new IllegalStateException("Only " + a.uploadedBy + " or an administrator can remove this file.");
         data.deleteById(a.id);
         files.delete(a);
+        dropFromCloud(a);
         return a;
     }
 

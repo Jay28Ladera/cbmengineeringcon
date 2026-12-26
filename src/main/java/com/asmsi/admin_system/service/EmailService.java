@@ -23,6 +23,10 @@ public class EmailService {
     @Value("${app.base-url:}")
     private String baseUrl;
 
+    /** The notification bell (looked up when needed, as it uses services that send email themselves). */
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<NoticeService> noticeService;
+
     public void sendApprovalEmail(String toEmail, String fullName) {
         String subject = "Your CBM portal account is approved";
         String body =
@@ -86,6 +90,8 @@ public class EmailService {
      */
     public boolean sendHtml(String to, java.util.List<String> cc, String replyTo, String subject, String html, String text) {
         if (to == null || to.isBlank()) return false;
+        // The same message goes to the bell of each recipient who has a portal account, even if the email fails.
+        if (noticeService != null) noticeService.ifAvailable(n -> n.fromEmail(to, cc, subject, text));
         if (resendApiKey == null || resendApiKey.isBlank()) return trySendHtml(to, cc, replyTo, subject, html, text) == null; // logs it
         java.util.List<String> ccCopy = cc == null ? null : java.util.List.copyOf(cc);
         Runnable job = () -> {

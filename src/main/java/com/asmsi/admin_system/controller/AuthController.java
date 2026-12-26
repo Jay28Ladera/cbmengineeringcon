@@ -23,6 +23,9 @@ public class AuthController {
     private static final Logger log = LoggerFactory.getLogger(AuthController.class);
 
     private final UserService userService;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.asmsi.admin_system.service.NoticeService notices;
     private final UserRepository userRepository;
     private final PasswordResetTokenRepository passwordTokenRepository;
     private final EmailService emailService;
@@ -62,6 +65,8 @@ public class AuthController {
             model.addAttribute("error", response);
         } else {
             model.addAttribute("success", response);
+            if (notices != null) notices.toAdmins("ACCOUNT", "New account request: " + name.trim(),
+                    username.trim() + " · " + email.trim() + " asked for a portal account.", "/users");
         }
         return "signup";
     }

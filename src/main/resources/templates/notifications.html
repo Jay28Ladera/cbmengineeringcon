@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Notifications')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Workspace" data-title="Notifications">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Workspace</div><h1 class="page-title">Notifications</h1>
+          <p class="page-sub">Approvals, decisions, new inquiries and other news for you, newest first. Notifications are kept for 120 days.</p></div>
+        <div class="page-actions" th:if="${unread > 0}">
+          <form th:action="@{/Notifications/read-all}" method="post" class="m-0">
+            <button class="btn btn-outline" type="submit"><i class="bi bi-check2-all"></i>Mark all as read</button>
+          </form>
+        </div>
+      </div>
+
+      <section class="panel mb-3" th:if="${!alerts.isEmpty()}">
+        <div class="panel-header"><h2 class="panel-title">Needs attention</h2></div>
+        <div class="notice-list">
+          <a th:each="a : ${alerts}" class="notice-row bell-alert" th:classappend="${a.action()} ? ' is-action'" th:href="@{${a.link()}}">
+            <span class="bell-icon"><i class="bi" th:classappend="${a.icon()}"></i></span>
+            <span class="bell-text"><span class="bell-line" th:text="${a.title()}"></span><span class="bell-sub" th:text="${a.detail()}"></span></span>
+            <i class="bi bi-chevron-right notice-go"></i>
+          </a>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title">All notifications</h2></div>
+        <div class="notice-list">
+          <a th:each="n : ${rows}" class="notice-row" th:classappend="${n.unread} ? ' is-unread'" th:href="@{${n.target}}" th:attr="data-notice=${n.unread ? n.id : null}">
+            <span class="bell-icon"><i class="bi" th:classappend="${n.icon}"></i></span>
+            <span class="bell-text">
+              <span class="bell-line" th:text="${n.title}"></span>
+              <span class="bell-sub" th:if="${n.body}" th:text="${n.body}"></span>
+            </span>
+            <span class="bell-time" th:text="${n.ago}" th:title="${#temporals.format(n.createdAt, 'MMM d, yyyy h:mm a')}"></span>
+          </a>
+          <div class="bell-empty" th:if="${rows.isEmpty()}"><i class="bi bi-bell-slash"></i>No notifications yet.</div>
+        </div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

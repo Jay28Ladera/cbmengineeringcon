@@ -1,0 +1,45 @@
+<!--
+  fragments/bell.html: the notification bell in the top bar (header.html) and what it shows when opened.
+  The panel is loaded by /js/bell.js from /Notifications/panel each time the bell is opened.
+-->
+<div class="dropdown bell" xmlns:th="http://www.thymeleaf.org" th:fragment="bell">
+  <button class="bell-button" type="button" id="bellButton" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false"
+          aria-label="Notifications" th:attr="data-count-url=@{/Notifications/count},data-panel-url=@{/Notifications/panel}">
+    <i class="bi bi-bell"></i>
+    <span class="bell-badge" id="bellBadge" hidden></span>
+    <span class="bell-dot" id="bellDot" hidden></span>
+  </button>
+  <div class="dropdown-menu dropdown-menu-end bell-menu" aria-labelledby="bellButton" id="bellMenu">
+    <div class="bell-loading">Loading…</div>
+  </div>
+</div>
+
+<th:block xmlns:th="http://www.thymeleaf.org" th:fragment="panel">
+  <div class="bell-head">
+    <span class="bell-title">Notifications</span>
+    <form th:if="${unread > 0}" th:action="@{/Notifications/read-all}" method="post" class="m-0" data-bell-read-all>
+      <button type="submit" class="bell-link">Mark all as read</button>
+    </form>
+  </div>
+  <div class="bell-scroll">
+    <th:block th:if="${!alerts.isEmpty()}">
+      <div class="bell-section">Needs attention</div>
+      <a th:each="a : ${alerts}" class="bell-item bell-alert" th:classappend="${a.action()} ? ' is-action'" th:href="@{${a.link()}}">
+        <span class="bell-icon"><i class="bi" th:classappend="${a.icon()}"></i></span>
+        <span class="bell-text"><span class="bell-line" th:text="${a.title()}"></span><span class="bell-sub" th:text="${a.detail()}"></span></span>
+      </a>
+    </th:block>
+    <div class="bell-section" th:if="${!alerts.isEmpty()}">Latest</div>
+    <a th:each="n : ${notices}" class="bell-item" th:classappend="${n.unread} ? ' is-unread'" th:href="@{${n.target}}" th:attr="data-notice=${n.unread ? n.id : null}">
+      <span class="bell-icon"><i class="bi" th:classappend="${n.icon}"></i></span>
+      <span class="bell-text">
+        <span class="bell-line" th:text="${n.title}"></span>
+        <span class="bell-sub" th:if="${n.body}" th:text="${n.body}"></span>
+        <span class="bell-time" th:text="${n.ago}"></span>
+      </span>
+    </a>
+    <div class="bell-empty" th:if="${notices.isEmpty() and alerts.isEmpty()}"><i class="bi bi-bell-slash"></i>You're all caught up.</div>
+    <div class="bell-empty small" th:if="${notices.isEmpty() and !alerts.isEmpty()}">No notifications yet.</div>
+  </div>
+  <a class="bell-foot" th:href="@{/Notifications}">See all notifications</a>
+</th:block>

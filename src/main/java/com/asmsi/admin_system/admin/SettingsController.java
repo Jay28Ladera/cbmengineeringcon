@@ -30,6 +30,9 @@ public class SettingsController {
     private final PhotoStorageService photos;
     private final JdbcTemplate jdbc;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.AttachmentService attachments;
+
     public SettingsController(SettingsService settings, AuditService audit, EmailService email, PhotoStorageService photos, JdbcTemplate jdbc) {
         this.settings = settings; this.audit = audit; this.email = email; this.photos = photos; this.jdbc = jdbc;
     }
@@ -48,6 +51,9 @@ public class SettingsController {
         model.addAttribute("mailRecent", email.getRecent().stream().limit(12).toList());
         model.addAttribute("mailQueued", email.getQueued());
         model.addAttribute("cloudOn", photos.isCloudConfigured());
+        try { model.addAttribute("picturesInDb", attachments.picturesInDatabase()); } catch (RuntimeException e) { model.addAttribute("picturesInDb", 0L); }
+        model.addAttribute("picturesMoving", attachments.isMoving());
+        model.addAttribute("picturesNote", attachments.getMoveNote());
         model.addAttribute("me", me());
         model.addAttribute("status", status());
         model.addAttribute("activePage", "settings");
@@ -103,6 +109,15 @@ public class SettingsController {
             ra.addFlashAttribute("error", e.getMessage());
         }
         return "redirect:/Admin/Settings?tab=numbering";
+    }
+
+    /** Moves attached pictures that are still in the database to Cloudinary, in the background. */
+    @PostMapping("/Admin/Settings/pictures-to-cloud")
+    public String picturesToCloud(RedirectAttributes ra) {
+        if (!photos.isCloudConfigured()) ra.addFlashAttribute("error", "Cloudinary is not set up. Set the CLOUDINARY_* variables first.");
+        else if (attachments.startMoveToCloud()) ra.addFlashAttribute("success", "Moving pictures to Cloudinary. This runs in the background: refresh this page to see how far it is.");
+        else ra.addFlashAttribute("error", "Pictures are already being moved.");
+        return "redirect:/Admin/Settings?tab=system";
     }
 
     @PostMapping("/Admin/Settings/test-email")

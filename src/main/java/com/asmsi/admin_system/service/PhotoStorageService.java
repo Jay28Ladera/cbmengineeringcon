@@ -76,5 +76,45 @@ public class PhotoStorageService {
         }
     }
 
+
+    // ------------------------------------------------------------------ attached pictures (site photos, receipts…)
+
+    /** A picture kept on Cloudinary: its address and its id there (for removing it). */
+    public record Upload(String url, String publicId) {}
+
+    private Cloudinary cloud() {
+        return new Cloudinary(ObjectUtils.asMap("cloud_name", cloudName, "api_key", apiKey, "api_secret", apiSecret, "secure", true));
+    }
+
+    /**
+     * Uploads a picture as it is (no cropping: receipts must stay readable). Returns null when
+     * Cloudinary is not set up or the upload failed, so the caller can keep the picture itself.
+     */
+    public Upload upload(byte[] bytes, String folder) {
+        if (!isCloudConfigured() || bytes == null || bytes.length == 0) return null;
+        try {
+            Map<?, ?> r = cloud().uploader().upload(bytes, ObjectUtils.asMap("folder", "cbm/" + folder, "resource_type", "image"));
+            Object url = r.get("secure_url"), id = r.get("public_id");
+            return url == null || id == null ? null : new Upload(url.toString(), id.toString());
+        } catch (Exception e) {
+            log.warn("Cloudinary upload failed, keeping the picture in the database: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    /** Removes a picture from Cloudinary. Failures are only logged: the record is already gone. */
+    public void delete(String publicId) {
+        if (!isCloudConfigured() || blank(publicId)) return;
+        try { cloud().uploader().destroy(publicId, ObjectUtils.asMap("resource_type", "image", "invalidate", true)); }
+        catch (Exception e) { log.warn("Could not remove {} from Cloudinary: {}", publicId, e.getMessage()); }
+    }
+
+    /** A small preview of a Cloudinary picture (at most 480 px), made by Cloudinary when first asked for. */
+    public static String previewOf(String url) {
+        if (url == null) return null;
+        int i = url.indexOf("/image/upload/");
+        return i < 0 ? url : url.substring(0, i + 14) + "c_limit,w_480,h_480,q_auto,f_auto/" + url.substring(i + 14);
+    }
+
     private static boolean blank(String s) { return s == null || s.isBlank(); }
 }

@@ -62,6 +62,8 @@ public class AttachmentController {
     @GetMapping("/open/{id}")
     public ResponseEntity<byte[]> open(@PathVariable Long id) {
         var d = attachments.open(id, auth.getCurrentUser()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        // Pictures on Cloudinary: send the browser there (the access check above still applies).
+        if (d.url() != null) return ResponseEntity.status(HttpStatus.FOUND).location(java.net.URI.create(d.url())).header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
         var disposition = (d.inline() ? ContentDisposition.inline() : ContentDisposition.attachment()).filename(d.file().fileName, StandardCharsets.UTF_8).build();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(d.file().contentType))
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
@@ -74,6 +76,7 @@ public class AttachmentController {
     @GetMapping("/thumb/{id}")
     public ResponseEntity<byte[]> thumb(@PathVariable Long id) {
         var d = attachments.thumb(id, auth.getCurrentUser()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (d.url() != null) return ResponseEntity.status(HttpStatus.FOUND).location(java.net.URI.create(d.url())).header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400").build();
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(d.contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
                 .header("X-Content-Type-Options", "nosniff")

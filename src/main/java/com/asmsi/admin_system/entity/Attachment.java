@@ -20,8 +20,12 @@ public class Attachment {
     @Column(name = "uploaded_by", length = 160) public String uploadedBy;
     @Column(name = "uploaded_by_id") public Long uploadedById;
     @Column(name = "uploaded_at") public LocalDateTime uploadedAt;
+    /** Pictures kept on Cloudinary: the picture's address there and its id (the bytes are then not in the database). */
+    @Column(name = "cloud_url", length = 400) public String cloudUrl;
+    @Column(name = "cloud_id", length = 200) public String cloudId;
 
     public Long getId() { return id; }
+    public boolean isInCloud() { return cloudUrl != null && !cloudUrl.isBlank(); }
     /** A picture the browser can show (and that has a preview). */
     public boolean isImage() { return "image/jpeg".equals(contentType) || "image/png".equals(contentType) || "image/webp".equals(contentType) || "image/gif".equals(contentType); }
     public String getSizeText() { return size >= 1_048_576 ? String.format("%.1f MB", size / 1_048_576.0) : Math.max(1, size / 1024) + " KB"; }

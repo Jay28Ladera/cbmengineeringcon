@@ -18,11 +18,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.io.IOException;
-import java.nio.file.*;
 import java.security.Principal;
 import java.util.Optional;
-import java.util.UUID;
 
 @Controller
 public class ProfileController {
@@ -30,8 +27,6 @@ public class ProfileController {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
 
-    // Folder where profile images will be stored on the server
-    private static final String UPLOAD_DIR = "uploads/profile";
 
     public ProfileController(UserRepository userRepository,
                              PasswordEncoder passwordEncoder) {
@@ -77,6 +72,8 @@ public class ProfileController {
         return "profile";
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.PhotoStorageService photos;
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.repository.UserSignatureRepository signatures;
     @org.springframework.beans.factory.annotation.Autowired
@@ -194,50 +191,12 @@ public class ProfileController {
             user.setPassword(passwordEncoder.encode(newPassword));
         }
 
-        // Handle profile image upload (optional)
+        // Profile picture (optional): kept on Cloudinary when it is set up, as Render clears its disk on each deploy.
         if (profileImage != null && !profileImage.isEmpty()) {
             try {
-                // Validate file size (max 2MB)
-                long maxSize = 2 * 1024 * 1024;
-                if (profileImage.getSize() > maxSize) {
-                    model.addAttribute("error", "Profile image must be 2 MB or smaller.");
-                    setCommon(model, user);
-                    return "profile";
-                }
-
-                // Validate content type (simple check)
-                String contentType = profileImage.getContentType();
-                if (contentType == null || !contentType.startsWith("image/")) {
-                    model.addAttribute("error", "Invalid image type. Please upload a valid image file.");
-                    setCommon(model, user);
-                    return "profile";
-                }
-
-                // Ensure upload directory exists
-                Path uploadPath = Paths.get(UPLOAD_DIR);
-                if (!Files.exists(uploadPath)) {
-                    Files.createDirectories(uploadPath);
-                }
-
-                // Build unique file name
-                String originalFilename = profileImage.getOriginalFilename();
-                String extension = "";
-                if (originalFilename != null && originalFilename.contains(".")) {
-                    extension = originalFilename.substring(originalFilename.lastIndexOf("."));
-                }
-
-                String fileName = "user-" + user.getId() + "-" + UUID.randomUUID() + extension;
-                Path targetPath = uploadPath.resolve(fileName);
-
-                // Save file to disk (replace existing)
-                Files.copy(profileImage.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
-
-                // Public URL path (served via WebConfig)
-                String imageUrl = "/uploads/profile/" + fileName;
-                user.setProfileImageUrl(imageUrl);
-
-            } catch (IOException e) {
-                model.addAttribute("error", "Failed to upload profile image. Please try again.");
+                user.setProfileImageUrl(photos.store(profileImage, "profile"));
+            } catch (com.asmsi.admin_system.service.PhotoStorageService.PhotoException e) {
+                model.addAttribute("error", e.getMessage());
                 setCommon(model, user);
                 return "profile";
             }

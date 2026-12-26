@@ -162,7 +162,19 @@
               <dl class="kv">
                 <th:block th:each="s : ${status}"><dt th:text="${s.key}"></dt><dd th:text="${s.value}"></dd></th:block>
                 <dt>Photo storage</dt><dd><span class="status" th:classappend="${cloudOn} ? ' status-approved' : ' status-pending'" th:text="${cloudOn ? 'Cloudinary' : 'Local folder'}"></span>
-                  <span class="small text-muted d-block mt-1" th:unless="${cloudOn}">Photos are saved on the server's disk, which Render clears on each deploy. Set the CLOUDINARY_* variables to keep them.</span></dd>
+                  <span class="small text-muted d-block mt-1" th:unless="${cloudOn}">Photos are saved on the server's disk, which Render clears on each deploy. Set the CLOUDINARY_* variables to keep them.</span>
+                  <span class="small text-muted d-block mt-1" th:if="${cloudOn}">Profile pictures, org chart photos, site photos and pictures attached to records (receipts, invoices…) are kept on Cloudinary. PDFs and other files stay in the database.</span></dd>
+                <th:block th:if="${cloudOn and (picturesInDb > 0 or picturesMoving or picturesNote != null)}">
+                  <dt>Older pictures</dt>
+                  <dd>
+                    <span th:if="${picturesInDb > 0}" th:text="${picturesInDb + (picturesInDb == 1 ? ' picture was' : ' pictures were') + ' attached before Cloudinary and are still in the database.'}"></span>
+                    <span class="small text-muted d-block mt-1" th:if="${picturesNote}" th:text="${picturesNote}"></span>
+                    <form th:if="${picturesInDb > 0 and !picturesMoving}" th:action="@{/Admin/Settings/pictures-to-cloud}" method="post" class="mt-2"
+                          data-confirm="Move the older pictures to Cloudinary? They are uploaded one at a time in the background, then removed from the database.">
+                      <button type="submit" class="btn btn-sm btn-outline"><i class="bi bi-cloud-upload"></i>Move them to Cloudinary</button>
+                    </form>
+                  </dd>
+                </th:block>
               </dl>
             </div>
           </section>
