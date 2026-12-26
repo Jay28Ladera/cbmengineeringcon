@@ -9,11 +9,7 @@ import com.asmsi.admin_system.inventory.CanvassSigner;
 import com.asmsi.admin_system.inventory.CanvassSignerRepository;
 import com.asmsi.admin_system.repository.FlowAssignmentRepository;
 import com.asmsi.admin_system.repository.QuoteApproverRepository;
-import jakarta.annotation.PostConstruct;
-import jakarta.persistence.EntityManagerFactory;
 import org.hibernate.action.spi.AfterTransactionCompletionProcess;
-import org.hibernate.engine.spi.SessionFactoryImplementor;
-import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.*;
 import org.hibernate.persister.entity.EntityPersister;
 import org.springframework.context.annotation.Lazy;
@@ -49,24 +45,16 @@ public class RosterCache implements PostInsertEventListener, PostUpdateEventList
 
     private final Map<String, Entry> kept = new ConcurrentHashMap<>();
     private final AtomicLong generation = new AtomicLong();
-    private final EntityManagerFactory emf;
     private final FlowAssignmentRepository flows;
     private final QuoteApproverRepository quoteApprovers;
     private final PaymentApproverRepository paymentApprovers;
     private final CanvassSignerRepository canvassSigners;
 
-    public RosterCache(EntityManagerFactory emf, @Lazy FlowAssignmentRepository flows, @Lazy QuoteApproverRepository quoteApprovers,
+    // Registered with Hibernate by config.HibernateListeners, while Hibernate is built.
+    public RosterCache(@Lazy FlowAssignmentRepository flows, @Lazy QuoteApproverRepository quoteApprovers,
                        @Lazy PaymentApproverRepository paymentApprovers, @Lazy CanvassSignerRepository canvassSigners) {
-        this.emf = emf; this.flows = flows; this.quoteApprovers = quoteApprovers;
+        this.flows = flows; this.quoteApprovers = quoteApprovers;
         this.paymentApprovers = paymentApprovers; this.canvassSigners = canvassSigners;
-    }
-
-    @PostConstruct
-    void register() {
-        EventListenerRegistry r = emf.unwrap(SessionFactoryImplementor.class).getServiceRegistry().getService(EventListenerRegistry.class);
-        r.appendListeners(EventType.POST_INSERT, this);
-        r.appendListeners(EventType.POST_UPDATE, this);
-        r.appendListeners(EventType.POST_DELETE, this);
     }
 
     // ---------------------------------------------------------------- the lists

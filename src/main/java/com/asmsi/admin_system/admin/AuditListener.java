@@ -1,15 +1,11 @@
 package com.asmsi.admin_system.admin;
 
 import com.asmsi.admin_system.entity.User;
-import jakarta.annotation.PostConstruct;
-import jakarta.persistence.EntityManagerFactory;
 import jakarta.servlet.http.HttpServletRequest;
 import org.hibernate.action.spi.AfterTransactionCompletionProcess;
 import org.hibernate.action.spi.BeforeTransactionCompletionProcess;
-import org.hibernate.engine.spi.SessionFactoryImplementor;
 import org.hibernate.engine.spi.SessionImplementor;
 import org.hibernate.engine.spi.SharedSessionContractImplementor;
-import org.hibernate.event.service.spi.EventListenerRegistry;
 import org.hibernate.event.spi.*;
 import org.hibernate.persister.entity.EntityPersister;
 import org.hibernate.type.Type;
@@ -58,18 +54,9 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
     private static final List<String> LABEL_FIELDS = List.of("number", "quotationNumber", "jobOrderNumber", "code", "username",
             "name", "title", "fullName", "projectName", "description", "reference", "memo", "kind");
 
-    private final EntityManagerFactory emf;
     private final ThreadLocal<IdentityHashMap<Object, Batch>> batches = ThreadLocal.withInitial(IdentityHashMap::new);
 
-    public AuditListener(EntityManagerFactory emf) { this.emf = emf; }
-
-    @PostConstruct
-    void register() {
-        EventListenerRegistry r = emf.unwrap(SessionFactoryImplementor.class).getServiceRegistry().getService(EventListenerRegistry.class);
-        r.appendListeners(EventType.POST_INSERT, this);
-        r.appendListeners(EventType.POST_UPDATE, this);
-        r.appendListeners(EventType.POST_DELETE, this);
-    }
+    // Registered with Hibernate by config.HibernateListeners, while Hibernate is built.
 
     @Override public boolean requiresPostCommitHandling(EntityPersister persister) { return false; }
 
