@@ -45,6 +45,7 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AuthUtil auth;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.SiteReportService siteReports;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.JobCrewService crews;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.Lookups lookups;
     static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
@@ -79,6 +80,7 @@ public class JobOrderController {
         model.addAttribute("crew", crews.crew(id));
         boolean closed = "COMPLETED".equals(order.getStatus()) || "CANCELLED".equals(order.getStatus());
         model.addAttribute("crewCandidates", closed ? List.of() : crews.candidates(id));
+        model.addAttribute("transferTargets", lookups.openJobOrders().stream().filter(j -> !j.id().equals(id)).toList());
         model.addAttribute("activePage", "job-orders");
         return "job-order-detail";
     }
@@ -125,6 +127,13 @@ public class JobOrderController {
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }
+        return "redirect:/JobOrders/" + id + "#crew";
+    }
+
+    @PostMapping("/{id}/crew/transfer")
+    public String transferCrew(@PathVariable Long id, @RequestParam(required = false) Long employeeId, @RequestParam(required = false) Long to, RedirectAttributes redirect) {
+        try { redirect.addFlashAttribute("success", crews.transfer(id, employeeId, to, auth.getCurrentUser().getName())); }
+        catch (IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/JobOrders/" + id + "#crew";
     }
 

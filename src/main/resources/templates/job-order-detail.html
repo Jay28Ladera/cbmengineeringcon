@@ -106,7 +106,9 @@
                 <td><div class="cell-main" th:text="${e.fullName}"></div>
                   <div class="cell-sub" th:text="${(e.position ?: '') + (e.driver ? ' · driver' : '')}"></div></td>
                 <td class="small text-muted" th:text="${m.assignedBy() != null ? 'Added by ' + m.assignedBy() + ', ' + #temporals.format(m.assignedAt(), 'MMM d, yyyy') : 'Charged here in the last payroll'}"></td>
-                <td class="actions"><form th:action="@{/JobOrders/{id}/crew/{e}/remove(id=${jobOrder.id},e=${e.id})}" method="post"
+                <td class="actions text-nowrap"><button type="button" class="btn btn-sm btn-outline" data-fill="crewMove" th:unless="${#lists.isEmpty(transferTargets)}"
+                        th:attr="data-f-employee-id=${e.id},data-title=${'Transfer ' + e.fullName}"><i class="bi bi-arrow-left-right"></i>Transfer</button>
+                  <form class="d-inline" th:action="@{/JobOrders/{id}/crew/{e}/remove(id=${jobOrder.id},e=${e.id})}" method="post"
                       th:attr="data-confirm=${'Take ' + e.fullName + ' off this crew? Their pay will go to the office until they are put on another job order.'}" data-confirm-ok="Take off" data-confirm-tone="danger">
                   <button class="btn btn-sm btn-ghost btn-icon" type="submit" th:attr="aria-label=${'Take ' + e.fullName + ' off the crew'}"><i class="bi bi-x-lg"></i></button></form></td>
               </tr>
@@ -138,6 +140,18 @@
             </div>
           </div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="crewDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-person-plus"></i>Add to crew</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog app-dialog-sm" id="crewMove" aria-labelledby="crewMoveTitle" th:unless="${#lists.isEmpty(crew) or #lists.isEmpty(transferTargets)}">
+        <form th:action="@{/JobOrders/{id}/crew/transfer(id=${jobOrder.id})}" method="post"><input type="hidden" name="employeeId" />
+          <header class="dialog-header"><div><h2 id="crewMoveTitle" data-dialog-title>Transfer</h2><p>They leave this crew and join the other job order. Their pay follows from the next payroll.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="crewMove"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <label class="form-label" for="crewMoveTo">Move to <span class="req">*</span></label>
+            <select id="crewMoveTo" name="to" class="form-select" required><option value="">Choose a job order…</option>
+              <option th:each="j : ${transferTargets}" th:value="${j.id()}" th:text="${j.label()}"></option></select>
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="crewMove">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-arrow-left-right"></i>Transfer</button></footer>
         </form>
       </dialog>
 

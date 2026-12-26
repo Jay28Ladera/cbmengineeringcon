@@ -97,6 +97,21 @@ public class JobCrewService {
         return new Result(added, moved);
     }
 
+    /** Moves someone on this crew to another job order's crew. Returns a sentence for the page. */
+    @Transactional
+    public String transfer(Long fromJob, Long employeeId, Long toJob, String by) {
+        EmployeeJob l = employeeId == null ? null : links.findById(employeeId).filter(x -> fromJob.equals(x.jobOrderId)).orElse(null);
+        if (l == null) throw new IllegalArgumentException("That person is not on this crew.");
+        if (toJob == null) throw new IllegalArgumentException("Choose the job order to move them to.");
+        if (toJob.equals(fromJob)) throw new IllegalArgumentException("They are already on this job order.");
+        JobOrder to = jobOrders.findById(toJob).orElseThrow(() -> new IllegalArgumentException("That job order no longer exists."));
+        if (closed(to)) throw new IllegalStateException(to.getJobOrderNumber() + " is " + to.getStatus().toLowerCase(Locale.ROOT) + ", so no one can be moved there.");
+        l.jobOrderId = toJob; l.assignedAt = LocalDateTime.now(); l.assignedBy = by;
+        links.save(l);
+        String name = employees.findById(employeeId).map(Employee::getFullName).orElse("The employee");
+        return name + " was moved to " + (to.getJobOrderNumber() == null ? "JO #" + to.getId() : to.getJobOrderNumber()) + ".";
+    }
+
     /** Takes an employee off the crew; their pay is then charged to the office until they are put on a job order. */
     @Transactional
     public String remove(Long jobId, Long employeeId) {
