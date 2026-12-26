@@ -37,10 +37,10 @@ public class RemittanceService {
     /** What is owed now per kind (VAT: output VAT less input VAT, never below zero). */
     public Map<String, BigDecimal> owed() {
         Map<String, BigDecimal> m = new LinkedHashMap<>();
-        LocalDate today = LocalDate.now();
+        var bal = ledger.balancesAsOf(LocalDate.now()); // one query for every account
         for (Kind k : KINDS) {
-            BigDecimal v = ledger.balanceOf(ledger.id(k.code()), today);
-            if ("VAT".equals(k.key())) v = v.subtract(ledger.balanceOf(ledger.id(Acct.INPUT_VAT), today));
+            BigDecimal v = bal.of(k.code());
+            if ("VAT".equals(k.key())) v = v.subtract(bal.of(Acct.INPUT_VAT));
             m.put(k.key(), v);
         }
         return m;

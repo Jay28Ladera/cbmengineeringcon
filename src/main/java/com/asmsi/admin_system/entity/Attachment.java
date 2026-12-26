@@ -22,6 +22,8 @@ public class Attachment {
     @Column(name = "uploaded_at") public LocalDateTime uploadedAt;
 
     public Long getId() { return id; }
+    /** A picture the browser can show (and that has a preview). */
+    public boolean isImage() { return "image/jpeg".equals(contentType) || "image/png".equals(contentType) || "image/webp".equals(contentType) || "image/gif".equals(contentType); }
     public String getSizeText() { return size >= 1_048_576 ? String.format("%.1f MB", size / 1_048_576.0) : Math.max(1, size / 1024) + " KB"; }
     public String getIcon() {
         if (contentType == null) return "bi-file-earmark";

@@ -58,7 +58,7 @@ public class AccessInterceptor implements HandlerInterceptor {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof User user)) return true; // Spring Security handles sign-in
         // Public quote form posts here without signing in; it's matched by /Clients/public.
-        if (path.equalsIgnoreCase("/Clients/public")) return true;
+        if (path.equalsIgnoreCase("/Clients/public") || path.equalsIgnoreCase("/inquiries/public")) return true;
 
         if (adminOnly(path) && !AccessService.isAdminRole(user.getRole())) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN, "Rates, pay sheets and payroll approvals are for administrators only.");

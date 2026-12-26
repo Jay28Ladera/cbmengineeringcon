@@ -92,6 +92,58 @@
         </div>
       </section>
 
+      <section class="panel mb-4" id="site-reports" th:with="latest=${#lists.isEmpty(siteReports) ? null : siteReports[0].report()}">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-camera"></i>Site reports <span class="count-badge" th:text="${siteReportCount}">0</span></h2>
+          <div class="table-toolbar">
+            <span class="small text-muted" th:if="${latest != null}" th:text="${'Last report ' + #temporals.format(latest.reportDate, 'MMM d')}"></span>
+            <a class="btn btn-sm btn-ghost" th:if="${siteReportCount > 0}" th:href="@{/JobOrders/SiteReports(job=${jobOrder.id},from=${jobOrder.createdAt.toLocalDate()})}">See all</a>
+          </div>
+        </div>
+        <div class="sr-progress" th:if="${lastProgress != null}">
+          <div class="d-flex justify-content-between small"><span>Progress (last reported)</span><b th:text="${lastProgress + '%'}"></b></div>
+          <div class="jo-bar"><i th:style="${'width:' + lastProgress + '%'}"></i></div>
+        </div>
+
+        <details class="sr-form no-print" th:if="${st != 'COMPLETED' and st != 'CANCELLED'}" th:open="${reportDraft != null or #lists.isEmpty(siteReports)}">
+          <summary><i class="bi bi-plus-circle"></i>Post today's site report</summary>
+          <form th:action="@{/JobOrders/{id}/reports(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="1600">
+            <div class="row g-2">
+              <div class="col-6 col-md-3"><label class="form-label" for="srDate">Date</label>
+                <input id="srDate" type="date" name="reportDate" class="form-control form-control-sm" th:value="${today}" th:max="${today}" required /></div>
+              <div class="col-6 col-md-3"><label class="form-label" for="srPct">Progress of the job (%)</label>
+                <input id="srPct" type="number" name="progressPct" min="0" max="100" step="1" class="form-control form-control-sm" inputmode="numeric"
+                       th:value="${reportDraft != null ? reportDraft.progressPct : ''}" placeholder="e.g. 40" /></div>
+              <div class="col-6 col-md-3"><label class="form-label" for="srMen">Workers on site</label>
+                <input id="srMen" type="number" name="manpower" min="0" max="2000" step="1" class="form-control form-control-sm" inputmode="numeric"
+                       th:value="${reportDraft != null ? reportDraft.manpower : ''}" /></div>
+              <div class="col-12"><label class="form-label" for="srWork">What was done today <span class="text-danger">*</span></label>
+                <textarea id="srWork" name="workDone" class="form-control form-control-sm" rows="3" maxlength="2000" required
+                          placeholder="e.g. Installed 12 m of cable tray on 2F; pulled wires for panel LP-2." th:text="${reportDraft != null ? reportDraft.workDone : ''}"></textarea></div>
+              <div class="col-md-6"><label class="form-label" for="srIssues">Issues or delays</label>
+                <textarea id="srIssues" name="issues" class="form-control form-control-sm" rows="2" maxlength="1000" placeholder="None" th:text="${reportDraft != null ? reportDraft.issues : ''}"></textarea></div>
+              <div class="col-md-6"><label class="form-label" for="srNext">Plan for next work day</label>
+                <textarea id="srNext" name="nextPlan" class="form-control form-control-sm" rows="2" maxlength="1000" th:text="${reportDraft != null ? reportDraft.nextPlan : ''}"></textarea></div>
+              <div class="col-12"><label class="form-label" for="srPhotos">Site photos <span class="text-danger">*</span></label>
+                <input id="srPhotos" type="file" name="photos" class="form-control form-control-sm" accept="image/*" multiple required
+                       data-photo-preview="srPreviews" th:attr="data-max=${maxPhotos}" />
+                <div class="form-hint" th:text="${'At least 1 photo, up to ' + maxPhotos + '. Take them with the phone camera or choose from the gallery. Photos are made smaller before sending.'}"></div>
+                <div class="form-hint text-danger" th:if="${reportDraft != null}">Choose the photos again before posting.</div>
+                <div class="sr-previews" id="srPreviews"></div></div>
+            </div>
+            <div class="d-flex align-items-center gap-2 mt-2">
+              <button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-send"></i>Post report</button>
+              <span class="small text-muted" data-compress-status hidden></span>
+            </div>
+          </form>
+        </details>
+
+        <div class="sr-list">
+          <th:block th:each="e : ${siteReports}"><article th:replace="~{fragments/site-report :: card(${e}, null, '')}"></article></th:block>
+          <p class="small text-muted px-3 py-2 mb-0" th:if="${#lists.isEmpty(siteReports)}">No site reports yet. Post one each work day with photos, so the office can follow the work.</p>
+        </div>
+      </section>
+
       <section th:replace="~{fragments/files :: panel('JOB', ${jobOrder.id})}"></section>
 
       <article class="doc">

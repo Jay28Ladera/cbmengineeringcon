@@ -39,18 +39,7 @@
           <div class="col-md-4"><label class="form-label">Preferred contact method</label><select class="form-select" th:field="*{preferredContactMethod}"><option value="">Select an option</option><option>Email</option><option>Phone call</option><option>SMS</option><option>Messaging app</option></select></div>
         </div></fieldset>
         <fieldset><legend>2. Services needed *</legend><p class="form-text mb-3">Select all that apply.</p><div class="services-grid">
-          <label class="service-option"><input type="checkbox" name="services" value="Engineering & construction">Engineering &amp; construction</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Civil & structural works">Civil &amp; structural works</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Architectural & fit-out works">Architectural &amp; fit-out works</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Electrical & technical services">Electrical &amp; technical services</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Mechanical systems">Mechanical systems</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Air conditioning & ventilation (HVAC)">Air conditioning &amp; ventilation (HVAC)</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Plumbing & sanitary works">Plumbing &amp; sanitary works</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Fire protection systems">Fire protection systems</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Auxiliary & low-voltage systems">Auxiliary &amp; low-voltage systems</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Facilities maintenance & repair">Facilities maintenance &amp; repair</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Design, estimates & technical consultation">Design, estimates &amp; technical consultation</label>
-          <label class="service-option"><input type="checkbox" name="services" value="Other / Need help choosing">Other / Need help choosing</label>
+          <label class="service-option" th:each="s : ${@webContent.services()}"><input type="checkbox" name="services" th:value="${s}"><span th:text="${s}">Service</span></label>
         </div></fieldset>
         <fieldset><legend>3. Project details</legend><div class="row g-3">
           <div class="col-md-4"><label class="form-label">Project name *</label><input class="form-control" th:field="*{projectName}" required maxlength="200"></div>

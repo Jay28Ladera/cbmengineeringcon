@@ -28,6 +28,9 @@ public class Inquiry {
     @Column(length = 2000) private String plansUrl;
     @Column(nullable = false) private String status = "NEW";
     @Column(nullable = false, updatable = false) private LocalDateTime createdAt;
+    /** Set when someone archives it (spam, duplicates, not a real request). Archived inquiries are hidden and can be restored. */
+    @Column(name = "archived_at") private LocalDateTime archivedAt;
+    @Column(name = "archived_by", length = 120) private String archivedBy;
 
     @PrePersist
     void onCreate() { createdAt = LocalDateTime.now(); }
@@ -68,6 +71,11 @@ public class Inquiry {
     public void setProjectDetails(String projectDetails) { this.projectDetails = projectDetails; }
     public String getPlansUrl() { return plansUrl; }
     public void setPlansUrl(String plansUrl) { this.plansUrl = plansUrl; }
+    public LocalDateTime getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(LocalDateTime archivedAt) { this.archivedAt = archivedAt; }
+    public String getArchivedBy() { return archivedBy; }
+    public void setArchivedBy(String archivedBy) { this.archivedBy = archivedBy; }
+    public boolean isArchived() { return archivedAt != null; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public LocalDateTime getCreatedAt() { return createdAt; }

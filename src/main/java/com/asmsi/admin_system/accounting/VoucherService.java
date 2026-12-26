@@ -54,11 +54,12 @@ public class VoucherService {
 
     // ------------------------------------------------------------------ who approves
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.RosterCache roster;
+
     public List<User> approvers() {
-        Set<Long> ids = new HashSet<>();
-        approvers.findAll().forEach(a -> ids.add(a.userId));
+        Set<Long> ids = roster.paymentApproverIds();
         List<User> out = new ArrayList<>();
-        for (User u : users.findByIsApprovedTrueOrderByNameAsc())
+        for (User u : roster.approvedUsers(users::findByIsApprovedTrueOrderByNameAsc))
             if (ids.isEmpty() ? AccessService.isAdminRole(u.getRole()) : ids.contains(u.getId())) out.add(u);
         return out;
     }

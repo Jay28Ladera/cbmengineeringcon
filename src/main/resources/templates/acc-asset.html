@@ -95,6 +95,7 @@
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="faDispose">Cancel</button><button class="btn btn-primary" type="submit">Record</button></footer>
         </form>
       </dialog>
+      <section th:replace="~{fragments/files :: panel('ASSET', ${a.id})}"></section>
     </main>
   </div>
 </div>

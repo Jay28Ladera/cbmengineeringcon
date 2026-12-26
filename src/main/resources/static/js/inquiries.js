@@ -62,6 +62,9 @@
     if (!rows) return;
     var tr = el('tr', 'row-link');
     tr.setAttribute('data-inquiry-id', item.id);
+    var check = el('td', 'check-col'); var box = document.createElement('input');
+    box.type = 'checkbox'; box.className = 'form-check-input row-check'; box.name = 'ids'; box.value = item.id; box.setAttribute('form', 'bulkForm');
+    check.appendChild(box); tr.appendChild(check);
 
     tr.appendChild(el('td', 'text-nowrap text-muted', item.createdAt));
     var contact = el('td'); contact.appendChild(el('div', 'cell-main', item.fullName)); contact.appendChild(el('div', 'cell-sub', item.email)); tr.appendChild(contact);
@@ -136,6 +139,7 @@
     byId('inquiryDetailContent').hidden = true;
     byId('inquiryDetailError').hidden = true;
     dialog.setAttribute('data-inquiry-id', id);
+    var archiveId = byId('detArchiveId'); if (archiveId) archiveId.value = id;
     dialog.showModal();
 
     jsonGet('/Clients/' + encodeURIComponent(id) + '/details').then(function (d) {
@@ -224,7 +228,7 @@
     var create = t.closest('.js-create-quotation');
     if (create) { event.preventDefault(); createQuotation(create.getAttribute('data-inquiry-id'), create); return; }
     var row = t.closest('#inquiryRows tr[data-inquiry-id]');
-    if (row && !t.closest('a, button, form')) openDetails(row.getAttribute('data-inquiry-id'));
+    if (row && !t.closest('a, button, form, input, label, .check-col')) openDetails(row.getAttribute('data-inquiry-id'));
   });
 
   // The quotation dialog's "Open quotation" link closes the dialog before navigating.
@@ -250,4 +254,26 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   document.addEventListener('app:navigated', init);
+})();
+
+// ---------- ticking rows to archive, restore or delete ----------
+(function () {
+  function shownChecks() {
+    return Array.prototype.filter.call(document.querySelectorAll('#inquiryRows .row-check'), function (c) { return !c.closest('tr').hidden; });
+  }
+  function update() {
+    var bar = document.getElementById('bulkActions'); if (!bar) return;
+    var n = document.querySelectorAll('#inquiryRows .row-check:checked').length;
+    bar.hidden = n === 0;
+    var label = document.getElementById('bulkCount'); if (label) label.textContent = n + ' selected';
+    var all = document.getElementById('checkAll');
+    if (all) { var shown = shownChecks(); all.checked = shown.length > 0 && shown.every(function (c) { return c.checked; }); }
+  }
+  document.addEventListener('change', function (e) {
+    var t = e.target; if (!t) return;
+    if (t.id === 'checkAll') { shownChecks().forEach(function (c) { c.checked = t.checked; }); update(); }
+    else if (t.classList && t.classList.contains('row-check')) update();
+  });
+  document.addEventListener('DOMContentLoaded', update);
+  update();
 })();

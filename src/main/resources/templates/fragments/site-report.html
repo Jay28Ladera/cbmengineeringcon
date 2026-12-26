@@ -1,0 +1,38 @@
+<!--
+  One site report with its photos.
+    e    : SiteReportService.Entry
+    job  : Lookups.JobRef to show the job order (on the all-jobs page), or null
+    back : 'feed' when deleting should return to the all-jobs page, else ''
+-->
+<article class="sr-card" xmlns:th="http://www.thymeleaf.org" th:fragment="card(e, job, back)" th:with="r=${e.report()}"
+         th:id="${'report-' + r.id}" th:classappend="${postedReport != null and postedReport == r.id} ? ' sr-new-post'">
+  <header class="sr-head">
+    <div class="sr-when">
+      <span class="sr-date" th:text="${#temporals.format(r.reportDate, 'EEE, MMM d, yyyy')}"></span>
+      <a th:if="${job != null}" class="sr-job" th:href="@{/JobOrders/{id}(id=${job.id()})} + '#site-reports'"><span class="mono" th:text="${job.number()}"></span><span th:if="${job.project()}" th:text="${' · ' + job.project()}"></span></a>
+    </div>
+    <div class="sr-facts">
+      <span class="sr-pill" th:if="${r.progressPct != null}" title="Progress of the whole job"><i class="bi bi-bar-chart-steps"></i><span th:text="${r.progressPct + '%'}"></span></span>
+      <span class="sr-pill" th:if="${r.manpower != null}" title="Workers on site"><i class="bi bi-people"></i><span th:text="${r.manpower}"></span></span>
+      <span class="sr-pill sr-pill-warn" th:if="${r.hasIssues()}"><i class="bi bi-exclamation-triangle"></i>Issue</span>
+      <form th:if="${me != null and (me.id == r.createdById or isAdmin)}" th:action="@{/JobOrders/reports/{rid}/delete(rid=${r.id})}" method="post"
+            th:attr="data-confirm=${'Delete the site report of ' + #temporals.format(r.reportDate, 'MMM d') + ' and its ' + e.getPhotoCount() + ' photo(s)? This cannot be undone.'}"
+            data-confirm-ok="Delete" data-confirm-tone="danger" class="no-print">
+        <input type="hidden" name="back" th:value="${back}" />
+        <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Delete report"><i class="bi bi-trash"></i></button>
+      </form>
+    </div>
+  </header>
+  <div class="sr-body">
+    <p class="sr-work pre-line" th:text="${r.workDone}"></p>
+    <p class="sr-issue pre-line" th:if="${r.hasIssues()}"><b>Issues / delays:</b> <span th:text="${r.issues}"></span></p>
+    <p class="sr-next pre-line" th:if="${r.nextPlan}"><b>Next:</b> <span th:text="${r.nextPlan}"></span></p>
+  </div>
+  <div class="sr-photos" th:unless="${#lists.isEmpty(e.photos())}">
+    <a th:each="p, s : ${e.photos()}" th:href="@{/Files/open/{id}(id=${p.id})}" target="_blank" rel="noopener" data-full-load
+       th:attr="data-lightbox=${'r' + r.id},data-caption=${#temporals.format(r.reportDate, 'MMM d') + ' · ' + r.createdBy}">
+      <img th:src="@{/Files/thumb/{id}(id=${p.id})}" loading="lazy" th:alt="${'Site photo ' + s.count}" />
+    </a>
+  </div>
+  <footer class="sr-by" th:text="${'Posted by ' + r.createdBy + ' · ' + #temporals.format(r.createdAt, 'MMM d, h:mm a') + ' · ' + e.getPhotoCount() + (e.getPhotoCount() == 1 ? ' photo' : ' photos')}"></footer>
+</article>

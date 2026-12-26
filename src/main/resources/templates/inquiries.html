@@ -23,10 +23,26 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
       <div id="inquiryPageAlert" class="alert alert-success mb-3" role="status" hidden></div>
 
+      <nav class="seg-links mb-3" aria-label="Inquiry lists">
+        <a th:href="@{/Clients}" th:classappend="${!showArchived} ? 'on'"><i class="bi bi-inboxes me-1"></i>Active</a>
+        <a th:href="@{/Clients(show='archived')}" th:classappend="${showArchived} ? 'on'"><i class="bi bi-archive me-1"></i>Archived <span class="text-muted" th:text="'(' + ${archivedCount} + ')'"></span></a>
+      </nav>
+
+      <!-- The ticked rows are sent with this form; each row's checkbox points to it with form="bulkForm". -->
+      <form id="bulkForm" method="post" th:action="@{/Clients/archive}"></form>
+
       <section class="panel">
         <div class="panel-header">
-          <h2 class="panel-title"><i class="bi bi-inboxes"></i>All inquiries <span class="count-badge" id="inquiryCount" th:text="${#lists.size(inquiries)}">0</span></h2>
+          <h2 class="panel-title"><i class="bi" th:classappend="${showArchived} ? 'bi-archive' : 'bi-inboxes'"></i><span th:text="${showArchived} ? 'Archived inquiries' : 'All inquiries'">All inquiries</span> <span class="count-badge" id="inquiryCount" th:text="${#lists.size(inquiries)}">0</span></h2>
           <div class="table-toolbar">
+            <div class="bulk-actions" id="bulkActions" hidden>
+              <span class="small text-muted me-1" id="bulkCount">0 selected</span>
+              <button th:unless="${showArchived}" type="submit" form="bulkForm" class="btn btn-sm btn-outline"
+                      onclick="return confirm('Archive the selected inquiries? They move to Archived, where you can restore them.')"><i class="bi bi-archive"></i>Archive</button>
+              <button th:if="${showArchived}" type="submit" form="bulkForm" th:formaction="@{/Clients/restore}" class="btn btn-sm btn-outline"><i class="bi bi-arrow-counterclockwise"></i>Restore</button>
+              <button th:if="${showArchived}" type="submit" form="bulkForm" th:formaction="@{/Clients/delete}" class="btn btn-sm btn-danger"
+                      onclick="return confirm('Delete the selected inquiries for good? This cannot be undone. Inquiries with a quotation stay archived.')"><i class="bi bi-trash"></i>Delete forever</button>
+            </div>
             <div class="search-input">
               <i class="bi bi-search"></i>
               <input id="inquirySearch" type="search" class="form-control" placeholder="Search client, project, service…" aria-label="Search inquiries" />
@@ -37,11 +53,13 @@
         <div id="inquiryTableWrap" class="table-wrap" th:hidden="${#lists.isEmpty(inquiries)}">
           <table class="data-table">
             <thead>
-              <tr><th>Received</th><th>Client</th><th>Project</th><th>Services needed</th><th>Status</th><th class="actions">Quotation</th></tr>
+              <tr><th class="check-col"><input type="checkbox" class="form-check-input" id="checkAll" aria-label="Select all shown" /></th><th>Received</th><th>Client</th><th>Project</th><th>Services needed</th><th>Status</th><th class="actions">Quotation</th></tr>
             </thead>
             <tbody id="inquiryRows">
               <tr th:each="item : ${inquiries}" class="row-link" th:attr="data-inquiry-id=${item.id}" title="View details">
-                <td class="text-nowrap text-muted" th:text="${#temporals.format(item.createdAt, 'MMM d, yyyy')}"></td>
+                <td class="check-col"><input type="checkbox" class="form-check-input row-check" name="ids" form="bulkForm" th:value="${item.id}" th:attr="aria-label='Select ' + ${item.fullName}" /></td>
+                <td class="text-nowrap text-muted"><span th:text="${#temporals.format(item.createdAt, 'MMM d, yyyy')}"></span>
+                  <div class="cell-sub" th:if="${showArchived}" th:text="'Archived ' + ${#temporals.format(item.archivedAt, 'MMM d')} + (${item.archivedBy} != null ? ' by ' + ${item.archivedBy} : '')"></div></td>
                 <td><div class="cell-main" th:text="${item.fullName}"></div><div class="cell-sub" th:text="${item.company ?: item.email}"></div></td>
                 <td><div class="cell-main" th:text="${item.projectName}"></div><div class="cell-sub" th:text="${item.projectLocation}"></div></td>
                 <td class="cell-wrap" th:text="${item.servicesNeeded}"></td>
@@ -58,8 +76,9 @@
 
         <div id="inquiryEmptyState" class="empty-state" th:hidden="${!#lists.isEmpty(inquiries)}">
           <div class="empty-icon"><i class="bi bi-inbox"></i></div>
-          <h3>No inquiries yet</h3>
-          <p>Quote requests from the public website land here automatically. You can also record one with “Add inquiry”.</p>
+          <h3 th:text="${showArchived} ? 'Nothing archived' : 'No inquiries yet'">No inquiries yet</h3>
+          <p th:if="${showArchived}">Inquiries you archive (spam, duplicates) wait here, so you can restore one archived by mistake.</p>
+          <p th:unless="${showArchived}">Quote requests from the public website land here automatically. You can also record one with “Add inquiry”.</p>
         </div>
       </section>
 
@@ -87,18 +106,7 @@
             <section class="form-section">
               <h3 class="form-section-title"><span class="no">02</span>Services needed <span class="req">*</span></h3>
               <div class="check-grid">
-                <label class="check-tile"><input type="checkbox" name="services" value="Engineering &amp; construction" />Engineering &amp; construction</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Civil &amp; structural works" />Civil &amp; structural works</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Architectural &amp; fit-out works" />Architectural &amp; fit-out works</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Electrical &amp; technical services" />Electrical &amp; technical services</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Mechanical systems" />Mechanical systems</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Air conditioning &amp; ventilation (HVAC)" />Air conditioning &amp; ventilation (HVAC)</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Plumbing &amp; sanitary works" />Plumbing &amp; sanitary works</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Fire protection systems" />Fire protection systems</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Auxiliary &amp; low-voltage systems" />Auxiliary &amp; low-voltage systems</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Facilities maintenance &amp; repair" />Facilities maintenance &amp; repair</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Design, estimates &amp; technical consultation" />Design, estimates &amp; technical consultation</label>
-                <label class="check-tile"><input type="checkbox" name="services" value="Other / Need help choosing" />Other / Need help choosing</label>
+                <label class="check-tile" th:each="s : ${@webContent.services()}"><input type="checkbox" name="services" th:value="${s}" /><span th:text="${s}">Service</span></label>
               </div>
             </section>
 
@@ -181,6 +189,11 @@
         </div>
         <footer class="dialog-footer">
           <button class="btn btn-ghost" type="button" data-close-dialog="inquiryDetailDialog">Close</button>
+          <form method="post" th:action="${showArchived} ? @{/Clients/restore} : @{/Clients/archive}" class="d-inline me-auto order-first">
+            <input type="hidden" name="ids" id="detArchiveId" />
+            <button th:unless="${showArchived}" class="btn btn-ghost text-danger" type="submit" onclick="return confirm('Archive this inquiry? You can restore it from Archived.')"><i class="bi bi-archive"></i>Archive</button>
+            <button th:if="${showArchived}" class="btn btn-ghost" type="submit"><i class="bi bi-arrow-counterclockwise"></i>Restore</button>
+          </form>
           <a id="detOpenQuotation" class="btn btn-outline" href="#" hidden><i class="bi bi-file-earmark-text"></i>Open quotation</a>
           <button id="detCreateQuotation" class="btn btn-dark js-create-quotation" type="button" hidden><i class="bi bi-file-earmark-plus"></i>Create quotation</button>
         </footer>

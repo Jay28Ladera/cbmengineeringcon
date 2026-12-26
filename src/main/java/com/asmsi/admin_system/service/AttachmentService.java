@@ -26,7 +26,14 @@ public class AttachmentService {
         RECEIPT("Stock receiving", AccessModule.INVENTORY, "/Inventory/StockReceiving/%d", "Delivery receipt", "Invoice", "Photo", "Other"),
         BILLING("Client billing", AccessModule.ACCOUNTING, "/Accounting/Billing/%d", "Report to client", "Accomplishment report", "Signed copy", "Other"),
         VOUCHER("Payment voucher", AccessModule.ACCOUNTING, "/Accounting/Payments/%d", "Invoice", "Official receipt", "Signed 2307", "Other"),
-        MRF("Material request", null, "/MaterialRequests/%d", "Signed form", "Drawing / plan", "Photo", "Other");
+        MRF("Material request", null, "/MaterialRequests/%d", "Signed form", "Drawing / plan", "Photo", "Other"),
+        SITE_REPORT("Site report", AccessModule.IMPLEMENTATION, "/JobOrders/SiteReports", "Site photo"),
+        BILL("Supplier bill", AccessModule.ACCOUNTING, "/Accounting/Payables/%d", "Invoice", "Official receipt", "Delivery receipt", "Other"),
+        PETTY("Petty cash voucher", AccessModule.ACCOUNTING, "/Accounting/PettyCash", "Official receipt", "Cash receipt / acknowledgment", "Other"),
+        ADVANCE("Cash advance", AccessModule.ACCOUNTING, "/Accounting/PettyCash/advance/%d", "Official receipt", "Liquidation form", "Other"),
+        COLLECTION("Collection", AccessModule.ACCOUNTING, "/Accounting/Collections/%d", "Official receipt issued", "Deposit slip", "Cheque copy", "Signed 2307", "Other"),
+        JOURNAL("Journal entry", AccessModule.ACCOUNTING, "/Accounting/Journal/%d", "Supporting document", "Official receipt", "Other"),
+        ASSET("Fixed asset", AccessModule.ACCOUNTING, "/Accounting/FixedAssets/%d", "Invoice / OR", "Registration / title", "Photo", "Other");
 
         private final String label, path;
         private final AccessModule module;
@@ -71,6 +78,27 @@ public class AttachmentService {
     }
     public List<String> categories(String type) { return owner(type).getCategories(); }
 
+    /** How many files each of these records has (records with none are left out). */
+    public Map<Long, Long> counts(String type, Collection<Long> ids) {
+        Map<Long, Long> m = new HashMap<>();
+        if (ids == null || ids.isEmpty()) return m;
+        for (Object[] r : files.countByOwner(owner(type).name(), ids)) m.put(((Number) r[0]).longValue(), ((Number) r[1]).longValue());
+        return m;
+    }
+
+    /** The files of many records at once, oldest first within each record. */
+    public Map<Long, List<Attachment>> listMany(String type, Collection<Long> ids) {
+        Map<Long, List<Attachment>> m = new HashMap<>();
+        if (ids == null || ids.isEmpty()) return m;
+        for (Attachment a : files.findByOwnerTypeAndOwnerIdInOrderByIdAsc(owner(type).name(), ids)) m.computeIfAbsent(a.ownerId, k -> new ArrayList<>()).add(a);
+        return m;
+    }
+
+    public static boolean isImage(String contentType) { return contentType != null && contentType.startsWith("image/"); }
+
+    /** Accounting records: their files are receipts and proofs. */
+    public boolean isAccounting(String type) { return owner(type).getModule() == AccessModule.ACCOUNTING; }
+
     public boolean canOpen(User u, Owner o) {
         return u != null && (o.getModule() == null || access.forUser(u).can(o.getModule()));
     }
@@ -92,7 +120,10 @@ public class AttachmentService {
             a.category = cut(category, 60); a.note = cut(note, 300);
             a.uploadedBy = by.getName(); a.uploadedById = by.getId(); a.uploadedAt = LocalDateTime.now();
             files.save(a);
-            data.save(new AttachmentData(a.id, f.getBytes()));
+            byte[] bytes = f.getBytes();
+            AttachmentData d = new AttachmentData(a.id, bytes);
+            d.thumb = Thumbs.of(bytes, type);
+            data.save(d);
             n++;
         }
         if (n == 0) throw new IllegalArgumentException("Choose a file to attach.");
@@ -105,6 +136,23 @@ public class AttachmentService {
     public Optional<Download> open(Long id, User by) {
         return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType)))
                 .flatMap(a -> data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType))));
+    }
+
+    /** A small preview of a picture; the picture itself when no preview was made. */
+    @Transactional(readOnly = true)
+    public Optional<Preview> thumb(Long id, User by) {
+        return files.findById(id).filter(a -> INLINE.contains(a.contentType) && isImage(a.contentType) && canOpen(by, owner(a.ownerType))).flatMap(a -> {
+            byte[] t = data.thumbOf(a.id);
+            if (t != null) return Optional.of(new Preview(t, "image/jpeg"));
+            return data.findById(a.id).map(d -> new Preview(d.data, a.contentType));
+        });
+    }
+    public record Preview(byte[] bytes, String contentType) {}
+
+    /** Removes every file of a record (used when the record itself is deleted). */
+    @Transactional
+    public void removeAll(Owner o, Long id) {
+        for (Attachment a : files.findByOwnerTypeAndOwnerIdOrderByIdDesc(o.name(), id)) { data.deleteById(a.id); files.delete(a); }
     }
 
     /** Whoever attached a file, or an administrator, can remove it. */

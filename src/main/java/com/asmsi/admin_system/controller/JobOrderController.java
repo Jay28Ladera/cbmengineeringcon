@@ -33,6 +33,8 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobPrerequisiteRepository prerequisites;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AuthUtil auth;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.SiteReportService siteReports;
+    static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
     /** Common documents needed before site work starts; the list of each job order can be changed freely. */
@@ -56,6 +58,13 @@ public class JobOrderController {
         model.addAttribute("billingSet", billingTerms.existsById(id));
         model.addAttribute("billing", billingTerms.existsById(id) ? billingService.summary(id) : null);
         model.addAttribute("profit", finance.job(id));
+        var reports = siteReports.forJob(id, SITE_REPORTS_SHOWN);
+        model.addAttribute("siteReports", reports);
+        model.addAttribute("lastProgress", reports.stream().map(e -> e.report().progressPct).filter(java.util.Objects::nonNull).findFirst().orElse(null));
+        model.addAttribute("siteReportCount", siteReports.countForJob(id));
+        model.addAttribute("me", auth.getCurrentUser());
+        model.addAttribute("today", java.time.LocalDate.now());
+        model.addAttribute("maxPhotos", com.asmsi.admin_system.service.SiteReportService.MAX_PHOTOS);
         model.addAttribute("activePage", "job-orders");
         return "job-order-detail";
     }

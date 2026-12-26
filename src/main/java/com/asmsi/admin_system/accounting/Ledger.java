@@ -132,6 +132,28 @@ public class Ledger {
         return out;
     }
 
+    /** Balances of every account up to and including a date, in one query (sign as in {@link #balanceOf}). */
+    public Balances balancesAsOf(LocalDate asOf) {
+        Map<Long, Account> byId = new HashMap<>(); Map<String, Long> ids = new HashMap<>();
+        for (Account a : accounts.findAll()) { byId.put(a.id, a); if (a.code != null) ids.put(a.code, a.id); }
+        Map<Long, BigDecimal> out = new HashMap<>();
+        for (Object[] r : lines.totalsAsOf(asOf)) {
+            Account a = byId.get((Long) r[0]); if (a == null) continue;
+            BigDecimal net = (r[1] == null ? BigDecimal.ZERO : (BigDecimal) r[1]).subtract(r[2] == null ? BigDecimal.ZERO : (BigDecimal) r[2]);
+            out.put(a.id, a.isDebitNormal() ? net : net.negate());
+        }
+        return new Balances(out, ids);
+    }
+
+    public record Balances(Map<Long, BigDecimal> byId, Map<String, Long> ids) {
+        public BigDecimal of(Long accountId) { return byId.getOrDefault(accountId, BigDecimal.ZERO); }
+        public BigDecimal of(String code) {
+            Long id = ids.get(code);
+            if (id == null) throw new IllegalStateException("Account " + code + " is missing from the chart of accounts.");
+            return of(id);
+        }
+    }
+
     /** Balance of one account (normal direction) as of a date. */
     public BigDecimal balanceOf(Long accountId, LocalDate asOf) {
         Account a = accounts.findById(accountId).orElseThrow();
@@ -141,6 +163,20 @@ public class Ledger {
     }
 
     public record LedgerRow(JournalLine line, JournalEntry entry, BigDecimal running) {}
+
+    /** The movements of several accounts between two dates in one query, per account (no running balance), oldest first. */
+    @Transactional(readOnly = true)
+    public Map<Long, List<LedgerRow>> movements(Collection<Long> accountIds, LocalDate from, LocalDate to) {
+        Map<Long, List<LedgerRow>> out = new HashMap<>();
+        if (accountIds.isEmpty()) return out;
+        for (Object[] r : lines.onAccounts(accountIds, from, to)) {
+            JournalLine l = (JournalLine) r[0];
+            out.computeIfAbsent(l.accountId, k -> new ArrayList<>()).add(new LedgerRow(l, (JournalEntry) r[1], null));
+        }
+        Comparator<LedgerRow> order = Comparator.comparing((LedgerRow x) -> x.entry().entryDate).thenComparing(x -> x.entry().id).thenComparing(x -> x.line().id);
+        out.values().forEach(rows -> rows.sort(order));
+        return out;
+    }
 
     /** One account's movements between two dates with a running balance (normal direction), and the opening balance. */
     @Transactional(readOnly = true)

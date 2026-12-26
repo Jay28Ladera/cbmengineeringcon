@@ -34,13 +34,14 @@
       <li class="sidebar-group" th:if="${access.contains('INQUIRY')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmInquiry"
                 title="Inquiry" aria-controls="cbmInquiry"
-                th:attr="aria-expanded=${#arrays.contains({'clients','quotations'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'clients','quotations','services'}, activePage)}">
           <i class="bi bi-inboxes"></i><span class="sidebar-text">Inquiry</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmInquiry" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'clients','quotations'}, activePage)} ? ' show'">
+        <div id="cbmInquiry" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'clients','quotations','services'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/Clients}" class="sidebar-link" th:classappend="${activePage == 'clients'} ? ' active'"><span class="sidebar-text">Clients</span></a></li>
             <li><a th:href="@{/Quotations}" class="sidebar-link" th:classappend="${activePage == 'quotations'} ? ' active'"><span class="sidebar-text">Quotations</span></a></li>
+            <li><a th:href="@{/Clients/Services}" class="sidebar-link" th:classappend="${activePage == 'services'} ? ' active'"><span class="sidebar-text">Services</span></a></li>
           </ul>
         </div>
       </li>
@@ -48,12 +49,13 @@
       <li class="sidebar-group" th:if="${access.contains('IMPLEMENTATION')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmImplementation"
                 title="Implementation" aria-controls="cbmImplementation"
-                th:attr="aria-expanded=${#arrays.contains({'job-orders','subcontractors'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'job-orders','site-reports','subcontractors'}, activePage)}">
           <i class="bi bi-diagram-3"></i><span class="sidebar-text">Implementation</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmImplementation" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'job-orders','subcontractors'}, activePage)} ? ' show'">
+        <div id="cbmImplementation" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'job-orders','site-reports','subcontractors'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/JobOrders}" class="sidebar-link" th:classappend="${activePage == 'job-orders'} ? ' active'"><span class="sidebar-text">Job Orders</span></a></li>
+            <li><a th:href="@{/JobOrders/SiteReports}" class="sidebar-link" th:classappend="${activePage == 'site-reports'} ? ' active'"><span class="sidebar-text">Site Reports</span></a></li>
             <li><a th:href="@{/Subcontractors}" class="sidebar-link" th:classappend="${activePage == 'subcontractors'} ? ' active'"><span class="sidebar-text">Subcontractors</span></a></li>
           </ul>
         </div>
@@ -125,10 +127,10 @@
       <li class="sidebar-group" th:if="${access.contains('ACCOUNTING')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmAccounting"
                 title="Accounting" aria-controls="cbmAccounting"
-                th:attr="aria-expanded=${#arrays.contains({'acc-dashboard','acc-income','acc-balance-sheet','acc-cash-flow','acc-closing','client-billing','collections','payables','payments','acc-banks','acc-journal','acc-accounts','acc-trial-balance','acc-opening','subcon-billings','admin-expenses','petty-cash','acc-payroll','acc-payroll-taxes','acc-assets','remittances','bir','bank-recon'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'acc-dashboard','acc-income','acc-balance-sheet','acc-cash-flow','acc-closing','client-billing','collections','payables','payments','acc-banks','acc-journal','acc-accounts','acc-trial-balance','acc-opening','subcon-billings','admin-expenses','petty-cash','acc-payroll','acc-payroll-taxes','acc-assets','remittances','bir','bank-recon','acc-receipts'}, activePage)}">
           <i class="bi bi-calculator"></i><span class="sidebar-text">Accounting</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmAccounting" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'acc-dashboard','acc-income','acc-balance-sheet','acc-cash-flow','acc-closing','client-billing','collections','payables','payments','acc-banks','acc-journal','acc-accounts','acc-trial-balance','acc-opening','subcon-billings','admin-expenses','petty-cash','acc-payroll','acc-payroll-taxes','acc-assets','remittances','bir','bank-recon'}, activePage)} ? ' show'">
+        <div id="cbmAccounting" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'acc-dashboard','acc-income','acc-balance-sheet','acc-cash-flow','acc-closing','client-billing','collections','payables','payments','acc-banks','acc-journal','acc-accounts','acc-trial-balance','acc-opening','subcon-billings','admin-expenses','petty-cash','acc-payroll','acc-payroll-taxes','acc-assets','remittances','bir','bank-recon','acc-receipts'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/Accounting/Dashboard}" class="sidebar-link" th:classappend="${activePage == 'acc-dashboard'} ? ' active'"><span class="sidebar-text">Dashboard</span></a></li>
             <li><a th:href="@{/Accounting/Billing}" class="sidebar-link" th:classappend="${activePage == 'client-billing'} ? ' active'"><span class="sidebar-text">Client Billing</span></a></li>
@@ -138,6 +140,7 @@
             <li><a th:href="@{/Accounting/SubconBillings}" class="sidebar-link" th:classappend="${activePage == 'subcon-billings'} ? ' active'"><span class="sidebar-text">Subcon Billings</span></a></li>
             <li><a th:href="@{/Accounting/AdminExpenses}" class="sidebar-link" th:classappend="${activePage == 'admin-expenses'} ? ' active'"><span class="sidebar-text">Admin Expenses</span></a></li>
             <li><a th:href="@{/Accounting/PettyCash}" class="sidebar-link" th:classappend="${activePage == 'petty-cash'} ? ' active'"><span class="sidebar-text">Petty Cash</span></a></li>
+            <li><a th:href="@{/Accounting/Receipts}" class="sidebar-link" th:classappend="${activePage == 'acc-receipts'} ? ' active'"><span class="sidebar-text">Missing Receipts</span></a></li>
             <li><a th:href="@{/Accounting/Payroll}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll'} ? ' active'"><span class="sidebar-text">Payroll Posting</span></a></li>
             <li><a th:href="@{/Accounting/PayrollTaxes}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll-taxes'} ? ' active'"><span class="sidebar-text">Payroll Taxes</span></a></li>
             <li><a th:href="@{/Accounting/FixedAssets}" class="sidebar-link" th:classappend="${activePage == 'acc-assets'} ? ' active'"><span class="sidebar-text">Fixed Assets</span></a></li>
@@ -161,10 +164,10 @@
       <li class="sidebar-group">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmHr"
                 title="Human Resources" aria-controls="cbmHr"
-                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)}">
           <i class="bi bi-people"></i><span class="sidebar-text">Human Resources</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)} ? ' show'">
+        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/organization-chart}" class="sidebar-link" th:classappend="${activePage == 'organization-chart'} ? ' active'"><span class="sidebar-text">Organizational Chart</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Employees}" class="sidebar-link" th:classappend="${activePage == 'employees'} ? ' active'"><span class="sidebar-text">Employees</span></a></li>
@@ -177,6 +180,7 @@
             <li th:if="${isAdmin}"><a th:href="@{/HR/PaySheets}" class="sidebar-link" th:classappend="${activePage == 'paysheets'} ? ' active'"><span class="sidebar-text">Pay Sheets</span></a></li>
             <li th:if="${isAdmin}"><a th:href="@{/HR/Loans}" class="sidebar-link" th:classappend="${activePage == 'loans'} ? ' active'"><span class="sidebar-text">Loans &amp; Deductions</span></a></li>
             <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Holidays}" class="sidebar-link" th:classappend="${activePage == 'holidays'} ? ' active'"><span class="sidebar-text">Holidays</span></a></li>
+            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Jobs}" class="sidebar-link" th:classappend="${activePage == 'job-openings'} ? ' active'"><span class="sidebar-text">Job Openings</span></a></li>
           </ul>
         </div>
       </li>

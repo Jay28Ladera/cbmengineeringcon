@@ -59,9 +59,10 @@ public class FinanceController {
         LocalDate today = LocalDate.now();
         List<Cash> cash = new ArrayList<>();
         BigDecimal cashTotal = BigDecimal.ZERO;
-        for (BankAccount b : banks.findByActiveTrueOrderByKindAscNameAsc()) { BigDecimal v = ledger.balanceOf(b.accountId, today); cash.add(new Cash(b, v)); cashTotal = cashTotal.add(v); }
-        BigDecimal ar = ledger.balanceOf(ledger.id(Acct.AR_CLIENTS), today), ret = ledger.balanceOf(ledger.id(Acct.RETENTION_RECEIVABLE), today);
-        BigDecimal ap = ledger.balanceOf(ledger.id(Acct.AP_SUPPLIERS), today).add(ledger.balanceOf(ledger.id(Acct.AP_SUBCONTRACTORS), today));
+        var bal = ledger.balancesAsOf(today); // every balance in one query, not one per account
+        for (BankAccount b : banks.findByActiveTrueOrderByKindAscNameAsc()) { BigDecimal v = bal.of(b.accountId); cash.add(new Cash(b, v)); cashTotal = cashTotal.add(v); }
+        BigDecimal ar = bal.of(Acct.AR_CLIENTS), ret = bal.of(Acct.RETENTION_RECEIVABLE);
+        BigDecimal ap = bal.of(Acct.AP_SUPPLIERS).add(bal.of(Acct.AP_SUBCONTRACTORS));
         List<Bill> openBills = bills.findByStatusInOrderByDueDateAscIdAsc(PayablesService.OPEN);
         List<Bill> dueSoon = openBills.stream().filter(b -> !b.dueDate.isAfter(today.plusDays(7))).limit(8).toList();
         BigDecimal dueSoonTotal = openBills.stream().filter(b -> !b.dueDate.isAfter(today.plusDays(7))).map(Bill::getBalance).reduce(BigDecimal.ZERO, BigDecimal::add);

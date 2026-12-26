@@ -58,12 +58,13 @@ public class CanvassApprovalService {
     // ------------------------------------------------------------------ who signs
 
     /** People who sign a step: those set in Users, or every administrator while nobody is set for that step. */
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.RosterCache roster;
+
     @Transactional(readOnly = true)
     public List<User> signersOf(String step) {
-        Set<Long> ids = new HashSet<>();
-        signers.findByStep(step).forEach(s -> ids.add(s.userId));
+        Set<Long> ids = roster.canvassSteps().getOrDefault(step, Set.of());
         List<User> out = new ArrayList<>();
-        for (User u : users.findByIsApprovedTrueOrderByNameAsc())
+        for (User u : roster.approvedUsers(users::findByIsApprovedTrueOrderByNameAsc))
             if (ids.isEmpty() ? AccessService.isAdminRole(u.getRole()) : ids.contains(u.getId())) out.add(u);
         return out;
     }
@@ -81,6 +82,14 @@ public class CanvassApprovalService {
 
     public CanvassSignoff signoff(Long canvassId) {
         return signoffs.findById(canvassId).orElseGet(() -> new CanvassSignoff(canvassId));
+    }
+
+    /** The sign-offs of several canvasses at once (one query); a canvass with none gets an empty one. */
+    public Map<Long, CanvassSignoff> signoffs(Collection<Long> canvassIds) {
+        Map<Long, CanvassSignoff> out = new HashMap<>();
+        if (!canvassIds.isEmpty()) signoffs.findAllById(canvassIds).forEach(s -> out.put(s.canvassId, s));
+        for (Long id : canvassIds) out.computeIfAbsent(id, CanvassSignoff::new);
+        return out;
     }
 
     /** The step waiting for a signature, or null: APPROVE / NOTE while for approval, PROCESS once approved or ordered. */

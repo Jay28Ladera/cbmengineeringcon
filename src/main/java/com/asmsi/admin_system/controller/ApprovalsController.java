@@ -104,28 +104,49 @@ public class ApprovalsController {
         }
         // Canvass sheets waiting for a signature this user can give
         List<CanvassPending> cv = new ArrayList<>();
+        var supplierMap = lookups.supplierMap();
         if (!steps.isEmpty()) {
-            var jobs = lookups.jobMap();
-            for (var c : canvasses.findByStatusInOrderByIdAsc(List.of("FOR_APPROVAL", "APPROVED", "ORDERED"))) {
-                var cso = canvassApprovals.signoff(c.id);
-                String step = canvassApprovals.pendingStep(c, cso);
-                if (step == null || !steps.contains(step)) continue;
-                var j = c.jobOrderId == null ? null : jobs.get(c.jobOrderId);
-                cv.add(new CanvassPending(c, cso, step, com.asmsi.admin_system.inventory.CanvassApprovalService.label(step),
-                        com.asmsi.admin_system.inventory.CanvassApprovalService.roleHint(step), purchasing.grid(c), j == null ? "Warehouse stock" : j.label()));
+            var waiting = canvasses.findAwaitingSignature();
+            if (!waiting.isEmpty()) {
+                var jobs = lookups.jobMap();
+                var cso = canvassApprovals.signoffs(waiting.stream().map(c -> c.id).toList());
+                for (var c : waiting) {
+                    var so = cso.get(c.id);
+                    String step = canvassApprovals.pendingStep(c, so);
+                    if (step == null || !steps.contains(step)) continue;
+                    var j = c.jobOrderId == null ? null : jobs.get(c.jobOrderId);
+                    cv.add(new CanvassPending(c, so, step, com.asmsi.admin_system.inventory.CanvassApprovalService.label(step),
+                            com.asmsi.admin_system.inventory.CanvassApprovalService.roleHint(step), purchasing.grid(c), j == null ? "Warehouse stock" : j.label()));
+                }
             }
         }
         model.addAttribute("canvassPending", cv);
         List<VoucherPending> vp = new ArrayList<>();
         if (pays) {
-            var sup = lookups.supplierMap();
-            for (var v : vouchers.findByStatusOrderByIdAsc("FOR_APPROVAL")) {
-                List<String> bl = new ArrayList<>();
-                for (var l : voucherLines.findByVoucherId(v.id)) bills.findById(l.billId).ifPresent(b ->
-                        bl.add(b.number + (b.invoiceNo != null ? " (inv " + b.invoiceNo + ")" : "") + " · ₱" + String.format("%,.2f", l.gross)));
-                var s0 = sup.get(v.supplierId);
-                var bk = v.bankId == null ? null : banks.findById(v.bankId).orElse(null);
-                vp.add(new VoucherPending(v, s0 == null ? "" : s0.name, bk == null ? "" : bk.getLabel(), bl));
+            var waiting = vouchers.findByStatusOrderByIdAsc("FOR_APPROVAL");
+            if (!waiting.isEmpty()) {
+                // The lines, bills and banks of all of them in three queries, not three per voucher
+                Map<Long, List<com.asmsi.admin_system.accounting.VoucherLine>> lines = new HashMap<>();
+                for (var l : voucherLines.findByVoucherIdIn(waiting.stream().map(v -> v.id).toList()))
+                    lines.computeIfAbsent(l.voucherId, k -> new ArrayList<>()).add(l);
+                lines.values().forEach(ls -> ls.sort(Comparator.comparing(l -> l.id)));
+                Set<Long> billIds = new HashSet<>(), bankIds = new HashSet<>();
+                lines.values().forEach(ls -> ls.forEach(l -> { if (l.billId != null) billIds.add(l.billId); }));
+                waiting.forEach(v -> { if (v.bankId != null) bankIds.add(v.bankId); });
+                Map<Long, com.asmsi.admin_system.accounting.Bill> billMap = new HashMap<>();
+                if (!billIds.isEmpty()) bills.findAllById(billIds).forEach(b -> billMap.put(b.id, b));
+                Map<Long, com.asmsi.admin_system.accounting.BankAccount> bankMap = new HashMap<>();
+                if (!bankIds.isEmpty()) banks.findAllById(bankIds).forEach(b -> bankMap.put(b.id, b));
+                for (var v : waiting) {
+                    List<String> bl = new ArrayList<>();
+                    for (var l : lines.getOrDefault(v.id, List.of())) {
+                        var b = billMap.get(l.billId);
+                        if (b != null) bl.add(b.number + (b.invoiceNo != null ? " (inv " + b.invoiceNo + ")" : "") + " · ₱" + String.format("%,.2f", l.gross));
+                    }
+                    var s0 = supplierMap.get(v.supplierId);
+                    var bk = v.bankId == null ? null : bankMap.get(v.bankId);
+                    vp.add(new VoucherPending(v, s0 == null ? "" : s0.name, bk == null ? "" : bk.getLabel(), bl));
+                }
             }
         }
         model.addAttribute("voucherPending", vp);
@@ -135,9 +156,19 @@ public class ApprovalsController {
         model.addAttribute("billingPending", bp);
         model.addAttribute("isPaymentApprover", pays);
         model.addAttribute("isQuoteApprover", quotes);
-        model.addAttribute("supplierMap", lookups.supplierMap());
+        model.addAttribute("supplierMap", supplierMap);
+
+        // Sign-offs of the quotations waiting and of those this person decided: names and dates only. Loading every
+        // sign-off with its signatures and the client's signed copy made this page slower with every quotation.
         Map<Long, QuotationSignoff> so = new HashMap<>();
-        signoffs.findAll().forEach(s -> so.put(s.quotationId, s));
+        if (quotes || checks) for (Object[] r : signoffs.forApprovals(me.getId(), me.getName())) {
+            QuotationSignoff s = new QuotationSignoff((Long) r[0]);
+            s.submittedBy = (String) r[1]; s.submittedById = (Long) r[2]; s.submittedAt = (java.time.LocalDateTime) r[3];
+            s.checkerId = (Long) r[4]; s.checkerName = (String) r[5]; s.checkedAt = (java.time.LocalDateTime) r[6];
+            s.approverId = (Long) r[7]; s.approvedAt = (java.time.LocalDateTime) r[8];
+            s.returnNote = (String) r[9]; s.returnedBy = (String) r[10]; s.returnedAt = (java.time.LocalDateTime) r[11];
+            so.put(s.quotationId, s);
+        }
 
         List<Pending> pending = new ArrayList<>();
         boolean checkStep = !workflow.checkers().isEmpty();
@@ -153,16 +184,20 @@ public class ApprovalsController {
 
         // What I approved recently (still on record; returned ones lose their approval, so they show as returned by me)
         List<Recent> recent = new ArrayList<>();
-        Map<Long, Quotation> byId = new HashMap<>();
+        Comparator<QuotationSignoff> latest = Comparator.comparing((QuotationSignoff s) ->
+                s.approvedAt != null ? s.approvedAt : (s.checkedAt != null ? s.checkedAt : (s.returnedAt != null ? s.returnedAt : java.time.LocalDateTime.MIN))).reversed();
+        List<QuotationSignoff> mineList = new ArrayList<>();
         for (QuotationSignoff s : so.values()) {
             boolean mine = (s.approverId != null && s.approverId.equals(me.getId())) || (s.returnedBy != null && s.returnedBy.equals(me.getName()) && s.approvedAt == null);
             if (s.checkerId != null && s.checkerId.equals(me.getId())) mine = true;
-            if (mine && (quotes || checks)) byId.put(s.quotationId, null);
+            if (mine && (quotes || checks)) mineList.add(s);
         }
-        if (!byId.isEmpty()) for (Quotation q : quotations.findAllById(byId.keySet())) recent.add(new Recent(q, so.get(q.getId())));
-        recent.sort(Comparator.comparing((Recent r) -> {
-            var s = r.signoff(); return s.approvedAt != null ? s.approvedAt : (s.checkedAt != null ? s.checkedAt : (s.returnedAt != null ? s.returnedAt : java.time.LocalDateTime.MIN));
-        }).reversed());
+        mineList.sort(latest);
+        // Only the latest few are shown: load those quotations, not every one this person ever decided
+        // (a few spare in case one was deleted).
+        if (mineList.size() > 24) mineList = mineList.subList(0, 24);
+        if (!mineList.isEmpty()) for (Quotation q : quotations.findAllById(mineList.stream().map(s -> s.quotationId).toList())) recent.add(new Recent(q, so.get(q.getId())));
+        recent.sort(Comparator.comparing(Recent::signoff, latest));
         if (recent.size() > 12) recent = recent.subList(0, 12);
 
         model.addAttribute("userId", me.getId());

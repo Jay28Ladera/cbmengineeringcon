@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Site Reports')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area content-narrow" th:fragment="page" data-section="Implementation" data-title="Site Reports">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Implementation</div>
+          <h1 class="page-title">Site reports</h1>
+          <p class="page-sub">What each team did on site, with photos. Reports are posted from the job order page.</p>
+        </div>
+        <div class="page-actions">
+          <button type="button" class="btn btn-outline" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+        </div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+
+      <form method="get" class="panel mb-3 no-print">
+        <div class="panel-body row g-2 align-items-end">
+          <div class="col-md-4"><label class="form-label" for="fJob">Job order</label>
+            <select id="fJob" name="job" class="form-select form-select-sm">
+              <option value="">All job orders</option>
+              <option th:each="j : ${jobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${fJob != null and fJob == j.id()}"></option>
+            </select></div>
+          <div class="col-6 col-md-2"><label class="form-label" for="fFrom">From</label><input id="fFrom" type="date" name="from" class="form-control form-control-sm" th:value="${fFrom}" /></div>
+          <div class="col-6 col-md-2"><label class="form-label" for="fTo">To</label><input id="fTo" type="date" name="to" class="form-control form-control-sm" th:value="${fTo}" /></div>
+          <div class="col-md-2"><label class="form-check small mb-1"><input class="form-check-input" type="checkbox" name="issues" value="1" th:checked="${fIssues}" /> With issues only</label></div>
+          <div class="col-md-2 d-flex gap-2"><button class="btn btn-sm btn-primary flex-grow-1" type="submit">Show</button>
+            <a class="btn btn-sm btn-ghost" th:href="@{/JobOrders/SiteReports}">Reset</a></div>
+        </div>
+      </form>
+
+      <div class="kpi-grid mb-3">
+        <div class="kpi"><div class="kpi-label">Reports<i class="bi bi-journal-text"></i></div><div class="kpi-value" th:text="${#lists.size(entries)}">0</div>
+          <div class="kpi-note" th:text="${#temporals.format(fFrom, 'MMM d') + ' – ' + #temporals.format(fTo, 'MMM d, yyyy')}"></div></div>
+        <div class="kpi"><div class="kpi-label">Photos<i class="bi bi-camera"></i></div><div class="kpi-value" th:text="${photoTotal}">0</div><div class="kpi-note">from the sites</div></div>
+        <div class="kpi"><div class="kpi-label">Job orders reporting<i class="bi bi-diagram-3"></i></div><div class="kpi-value" th:text="${jobsReporting}">0</div><div class="kpi-note">in these dates</div></div>
+        <div class="kpi"><div class="kpi-label">With issues<i class="bi bi-exclamation-triangle"></i></div><div class="kpi-value" th:text="${withIssues}">0</div><div class="kpi-note">delays or problems</div></div>
+      </div>
+
+      <section class="panel mb-3" th:unless="${#lists.isEmpty(quiet)}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-bell"></i>No recent report <span class="count-badge" th:text="${#lists.size(quiet)}"></span></h2>
+          <span class="small text-muted" th:text="${'Jobs in progress with no report for ' + quietDays + ' days or more'}"></span></div>
+        <div class="table-wrap"><table class="data-table"><tbody>
+          <tr th:each="q : ${quiet}" class="row-link" th:attr="data-href=@{/JobOrders/{id}(id=${q.job().id()})}">
+            <td><a class="mono" th:href="@{/JobOrders/{id}(id=${q.job().id()})} + '#site-reports'" th:text="${q.job().number()}"></a> <span th:text="${q.job().project() ?: ''}"></span></td>
+            <td class="text-end" th:text="${q.last() == null ? 'No report yet' : 'Last report ' + #temporals.format(q.last(), 'MMM d') + ' · ' + q.days() + ' days ago'}"></td>
+          </tr>
+        </tbody></table></div>
+      </section>
+
+      <div class="sr-list sr-feed">
+        <th:block th:each="e : ${entries}"><article th:replace="~{fragments/site-report :: card(${e}, ${jobMap.get(e.report().jobOrderId)}, 'feed')}"></article></th:block>
+        <div class="panel panel-body text-muted" th:if="${#lists.isEmpty(entries)}">No site reports in these dates.</div>
+      </div>
+      <p class="small text-muted mt-2" th:if="${#lists.size(entries) >= 150}">Showing the latest 150 reports. Narrow the dates or pick a job order to see older ones.</p>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

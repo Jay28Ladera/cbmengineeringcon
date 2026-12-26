@@ -36,8 +36,11 @@ public class InquiryController {
     }
 
     @GetMapping
-    public String list(Model model) {
-        model.addAttribute("inquiries", inquiries.findAllByOrderByCreatedAtDesc());
+    public String list(@RequestParam(required = false) String show, Model model) {
+        boolean archived = "archived".equals(show);
+        model.addAttribute("showArchived", archived);
+        model.addAttribute("inquiries", archived ? inquiries.findByArchivedAtIsNotNullOrderByArchivedAtDesc() : inquiries.findByArchivedAtIsNullOrderByCreatedAtDesc());
+        model.addAttribute("archivedCount", inquiries.countByArchivedAtIsNotNull());
         // inquiry id -> quotation, so rows with a quotation link straight to it
         Map<Long, Quotation> quotesByInquiry = new HashMap<>();
         for (Quotation q : quotations.findAllWithInquiryId()) quotesByInquiry.put(q.getInquiry().getId(), q);
@@ -47,6 +50,60 @@ public class InquiryController {
         }
         model.addAttribute("activePage", "clients");
         return "inquiries";
+    }
+
+    // ------------------------------------------------------------------ archive (spam, duplicates) and restore
+
+    /** Hides the ticked inquiries (or one, from its row). They stay in Archived and can be restored. */
+    @PostMapping("/archive")
+    @Transactional
+    public String archive(@RequestParam(required = false) List<Long> ids, RedirectAttributes redirect) {
+        if (ids == null || ids.isEmpty()) { redirect.addFlashAttribute("error", "Tick the inquiries to archive."); return "redirect:/Clients"; }
+        String who = currentName();
+        int n = 0;
+        for (Inquiry i : inquiries.findAllById(ids)) {
+            if (i.getArchivedAt() != null) continue;
+            i.setArchivedAt(java.time.LocalDateTime.now()); i.setArchivedBy(who);
+            inquiries.save(i); n++;
+        }
+        redirect.addFlashAttribute("success", n == 1 ? "1 inquiry archived. You can restore it from Archived." : n + " inquiries archived. You can restore them from Archived.");
+        return "redirect:/Clients";
+    }
+
+    @PostMapping("/restore")
+    @Transactional
+    public String restore(@RequestParam(required = false) List<Long> ids, RedirectAttributes redirect) {
+        if (ids == null || ids.isEmpty()) { redirect.addFlashAttribute("error", "Tick the inquiries to restore."); return "redirect:/Clients?show=archived"; }
+        int n = 0;
+        for (Inquiry i : inquiries.findAllById(ids)) {
+            if (i.getArchivedAt() == null) continue;
+            i.setArchivedAt(null); i.setArchivedBy(null);
+            inquiries.save(i); n++;
+        }
+        redirect.addFlashAttribute("success", n == 1 ? "1 inquiry restored to the list." : n + " inquiries restored to the list.");
+        return "redirect:/Clients?show=archived";
+    }
+
+    /** Deletes archived inquiries for good. Only ones without a quotation; the deletion stays in the audit trail. */
+    @PostMapping("/delete")
+    @Transactional
+    public String deleteForever(@RequestParam(required = false) List<Long> ids, RedirectAttributes redirect) {
+        if (ids == null || ids.isEmpty()) { redirect.addFlashAttribute("error", "Tick the inquiries to delete."); return "redirect:/Clients?show=archived"; }
+        int n = 0, kept = 0;
+        for (Inquiry i : inquiries.findAllById(ids)) {
+            if (i.getArchivedAt() == null) continue; // archive first
+            if (quotations.findByInquiryId(i.getId()).isPresent()) { kept++; continue; }
+            inquiries.delete(i); n++;
+        }
+        if (n > 0) redirect.addFlashAttribute("success", (n == 1 ? "1 inquiry" : n + " inquiries") + " deleted for good.");
+        if (kept > 0) redirect.addFlashAttribute("error", (kept == 1 ? "1 inquiry has" : kept + " inquiries have") + " a quotation, so " + (kept == 1 ? "it stays" : "they stay") + " archived instead of being deleted.");
+        return "redirect:/Clients?show=archived";
+    }
+
+    private static String currentName() {
+        var a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (a != null && a.getPrincipal() instanceof com.asmsi.admin_system.entity.User u) return u.getName() != null ? u.getName() : u.getUsername();
+        return a == null ? null : a.getName();
     }
 
     /** Full inquiry for the details dialog on the Clients page. */
@@ -75,6 +132,7 @@ public class InquiryController {
         result.put("projectDetails", i.getProjectDetails());
         result.put("plansUrl", i.getPlansUrl());
         result.put("status", i.getStatus());
+        result.put("archived", i.getArchivedAt() != null);
         result.put("createdAt", i.getCreatedAt().format(DateTimeFormatter.ofPattern("MMM d, yyyy · h:mm a")));
         result.put("quotationId", quotations.findByInquiryId(id).map(Quotation::getId).orElse(null));
         return result;

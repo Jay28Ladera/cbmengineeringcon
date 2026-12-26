@@ -76,16 +76,25 @@ public class AccessService {
     }
 
     public Access forUser(User user) {
-        if (isAdminRole(user.getRole())) return new Access(true, ALL, "Admin", departmentOf(user.getId()));
-        UserAccess ua = userAccess.findById(user.getId()).orElse(null);
-        String dept = departmentOf(user.getId());
+        return forUser(user, () -> userAccess.findById(user.getId()).orElse(null), nodes.findByAccountUserId(user.getId()), this::departmentModules);
+    }
+
+    /**
+     * Same, from data already loaded: the person's saved access, their boxes on the org chart, and a lookup of department
+     * modules. The Users page loads these for everyone at once instead of a few queries per person.
+     */
+    public Access forUser(User user, java.util.function.Supplier<UserAccess> saved, List<OrganizationNode> boxes,
+                          java.util.function.Function<String, Set<AccessModule>> deptModules) {
+        String dept = departmentOf(boxes);
+        if (isAdminRole(user.getRole())) return new Access(true, ALL, "Admin", dept);
+        UserAccess ua = saved.get();
         if (ua != null && !ua.isFollowDepartment()) {
             return new Access(false, parse(ua.getModules()), "Custom", dept);
         }
         if (dept != null) {
-            return new Access(false, departmentModules(dept), "Department", dept);
+            return new Access(false, deptModules.apply(dept), "Department", dept);
         }
-        if (isLinked(user.getId())) {
+        if (boxes.stream().anyMatch(n -> !n.isResigned())) {
             // On the chart but no department written on their box.
             return new Access(false, Set.of(), "No department", null);
         }
@@ -95,7 +104,11 @@ public class AccessService {
     /** Department written on the person's (non-resigned) box on the org chart, if any. */
     public String departmentOf(Long userId) {
         if (userId == null) return null;
-        return nodes.findByAccountUserId(userId).stream()
+        return departmentOf(nodes.findByAccountUserId(userId));
+    }
+
+    private static String departmentOf(List<OrganizationNode> boxes) {
+        return boxes.stream()
                 .filter(n -> !n.isResigned())
                 .map(OrganizationNode::getDepartment)
                 .filter(d -> d != null && !d.isBlank())

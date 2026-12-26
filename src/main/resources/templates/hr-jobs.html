@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Job openings')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Job openings">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Human Resources</div>
+          <h1 class="page-title">Job openings</h1>
+          <p class="page-sub">Jobs shown on the company website under "Be part of our team". Changes appear on the website right away.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-outline" th:href="@{/#careers}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i>View website</a>
+          <button class="btn btn-primary" type="button" data-fill="jobDialog" data-title="New job" data-f-active="true" data-f-openings="1" data-f-employment-type="Full-time"><i class="bi bi-plus-lg"></i>New job</button>
+        </div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-briefcase"></i>Jobs <span class="count-badge" th:text="${shown + ' on the website'}">0</span></h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(jobs)}">
+          <table class="data-table">
+            <thead><tr><th>Order</th><th>Job</th><th>Openings</th><th>Location and type</th><th>Website</th><th>Last change</th><th class="actions"></th></tr></thead>
+            <tbody>
+              <tr th:each="j : ${jobs}" th:classappend="${!j.shown} ? ' row-void'">
+                <td th:text="${j.sortOrder}"></td>
+                <td><div class="cell-main" th:text="${j.title}"></div><div class="cell-sub" th:text="${j.team}"></div></td>
+                <td th:text="${j.openingsText}"></td>
+                <td><div th:text="${j.location ?: '—'}"></div><div class="cell-sub" th:text="${j.employmentType}"></div></td>
+                <td>
+                  <span th:if="${j.shown}" class="status status-approved" th:text="${j.closesOn == null ? 'Shown' : 'Shown until ' + #temporals.format(j.closesOn, 'MMM d, yyyy')}"></span>
+                  <span th:if="${j.active and j.closed}" class="status status-rejected" th:text="${'Closed ' + #temporals.format(j.closesOn, 'MMM d, yyyy')}"></span>
+                  <span th:if="${!j.active}" class="status status-draft">Hidden</span>
+                </td>
+                <td><div class="cell-sub" th:text="${j.updatedAt == null ? '' : #temporals.format(j.updatedAt, 'MMM d, yyyy h:mm a')}"></div><div class="cell-sub" th:text="${j.updatedBy}"></div></td>
+                <td class="actions text-nowrap">
+                  <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Edit" data-fill="jobDialog" data-title="Edit job"
+                          th:attr="data-f-id=${j.id},data-f-title=${j.title},data-f-team=${j.team},data-f-openings=${j.openings},data-f-location=${j.location},data-f-employment-type=${j.employmentType},data-f-details=${j.details},data-f-closes-on=${j.closesOn},data-f-sort-order=${j.sortOrder},data-f-active=${j.active}"><i class="bi bi-pencil"></i></button>
+                  <form class="d-inline" th:action="@{/HR/Jobs/{id}/delete(id=${j.id})}" method="post" th:attr="data-confirm=${'Remove ' + j.title + '? It disappears from the website. To show it again later, hide it instead.'}" data-confirm-tone="danger" data-confirm-ok="Remove">
+                    <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(jobs)}">
+          <div class="empty-icon"><i class="bi bi-briefcase"></i></div>
+          <h3>No jobs yet</h3>
+          <p>The website says there are no openings right now, and still invites people to send their résumé.</p>
+        </div>
+      </section>
+
+      <dialog class="app-dialog" id="jobDialog" aria-labelledby="jbT">
+        <form th:action="@{/HR/Jobs}" method="post">
+          <input type="hidden" name="id" />
+          <header class="dialog-header"><div><h2 id="jbT" data-dialog-title>Job</h2><p>Applicants see this on the website, then apply by email.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="jobDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-md-8"><label class="form-label" for="jb1">Job title <span class="req">*</span></label><input id="jb1" name="title" class="form-control" maxlength="120" required placeholder="e.g. AC Technician" /></div>
+            <div class="col-md-4"><label class="form-label" for="jb2">Openings <span class="req">*</span></label><input id="jb2" name="openings" class="form-control" type="number" min="1" max="99" required /></div>
+            <div class="col-12"><label class="form-label" for="jb3">Short line under the title</label><input id="jb3" name="team" class="form-control" maxlength="120" placeholder="e.g. Air-conditioning services" /></div>
+            <div class="col-md-6"><label class="form-label" for="jb4">Location</label><input id="jb4" name="location" class="form-control" maxlength="120" placeholder="e.g. Mandaue City, Cebu" /></div>
+            <div class="col-md-6"><label class="form-label" for="jb5">Type of work</label><select id="jb5" name="employmentType" class="form-select"><option value="">Not stated</option><option th:each="t : ${types}" th:value="${t}" th:text="${t}"></option></select></div>
+            <div class="col-12"><label class="form-label" for="jb6">Duties and qualifications</label><textarea id="jb6" name="details" class="form-control" rows="7" maxlength="3000" placeholder="One per line, e.g.&#10;Installs and services split-type and window aircon units&#10;At least 1 year of experience&#10;With TESDA NC II (RAC Servicing)"></textarea></div>
+            <div class="col-md-6"><label class="form-label" for="jb7">Closes on</label><input id="jb7" name="closesOn" class="form-control" type="date" /><div class="form-hint">Leave empty to keep it open. It leaves the website after this date.</div></div>
+            <div class="col-md-6"><label class="form-label" for="jb8">Order on the website</label><input id="jb8" name="sortOrder" class="form-control" type="number" min="0" max="9999" /><div class="form-hint">Lower numbers come first. Empty for new jobs: last.</div></div>
+            <div class="col-12"><label class="oc-check"><input type="checkbox" name="active" value="true" /> Show on the website</label></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="jobDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer>
+        </form>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

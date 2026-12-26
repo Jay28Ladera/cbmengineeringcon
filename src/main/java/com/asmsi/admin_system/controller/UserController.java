@@ -83,6 +83,12 @@ public class UserController {
         List<OrganizationNode> allNodes = nodes.findAllByOrderBySortOrderAscIdAsc();
         for (OrganizationNode n : allNodes)
             if (n.getAccountUserId() != null && !n.isResigned()) nodeByUser.putIfAbsent(n.getAccountUserId(), n);
+        // Everyone's boxes and department modules, loaded once for the whole list (not a few queries per person)
+        Map<Long, List<OrganizationNode>> boxesByUser = new HashMap<>();
+        for (OrganizationNode n : allNodes) if (n.getAccountUserId() != null) boxesByUser.computeIfAbsent(n.getAccountUserId(), k -> new ArrayList<>()).add(n);
+        boxesByUser.values().forEach(l -> l.sort(java.util.Comparator.comparing(OrganizationNode::getId)));
+        Map<String, Set<com.asmsi.admin_system.entity.AccessModule>> deptModules = new HashMap<>();
+        java.util.function.Function<String, Set<com.asmsi.admin_system.entity.AccessModule>> modulesOf = dep -> deptModules.computeIfAbsent(dep, accessService::departmentModules);
 
         Map<Long, UserAccess> accessByUser = new HashMap<>();
         userAccess.findAll().forEach(a -> accessByUser.put(a.getUserId(), a));
@@ -107,7 +113,7 @@ public class UserController {
         for (User u : userService.getApprovedUsers()) {
             OrganizationNode n = nodeByUser.get(u.getId());
             UserAccess ua = accessByUser.get(u.getId());
-            AccessService.Access a = accessService.forUser(u);
+            AccessService.Access a = accessService.forUser(u, () -> accessByUser.get(u.getId()), boxesByUser.getOrDefault(u.getId(), List.of()), modulesOf);
             boolean follow = ua == null || ua.isFollowDepartment();
             rows.add(new UserRow(u, n == null ? null : n.getDepartment(), n == null ? null : n.getTitle(), a, follow, n != null));
 
@@ -131,7 +137,7 @@ public class UserController {
             d.put("position", n == null ? null : n.getTitle());
             d.put("department", n == null ? null : n.getDepartment());
             d.put("departmentModules", n == null || n.getDepartment() == null ? List.of()
-                    : accessService.departmentModules(n.getDepartment()).stream().map(Enum::name).toList());
+                    : modulesOf.apply(n.getDepartment()).stream().map(Enum::name).toList());
             d.put("followDepartment", follow);
             d.put("modules", ua == null ? List.of() : AccessService.parse(ua.getModules()).stream().map(Enum::name).toList());
             editData.put(String.valueOf(u.getId()), d);
@@ -159,7 +165,7 @@ public class UserController {
         model.addAttribute("unapprovedUsers", requests);
         // Accounts that were active before and got disabled (e.g. marked resigned on the org chart).
         Set<Long> disabledIds = new HashSet<>();
-        for (User u : requests) if (u.getDateApproved() != null || !nodes.findByAccountUserId(u.getId()).isEmpty()) disabledIds.add(u.getId());
+        for (User u : requests) if (u.getDateApproved() != null || boxesByUser.containsKey(u.getId())) disabledIds.add(u.getId());
         model.addAttribute("disabledIds", disabledIds);
         model.addAttribute("staff", staff);
         model.addAttribute("staffWithoutAccount", staff.stream().filter(s -> "none".equals(s.state())).count());

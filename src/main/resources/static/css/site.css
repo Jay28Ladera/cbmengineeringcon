@@ -125,6 +125,18 @@ h2 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); color: var(--navy-900); }
 .job span { font-size: .88rem; color: var(--steel-400); }
 .job .count { flex: 0 0 auto; padding: 6px 12px; border-radius: 999px; background: rgba(200,21,29,.18); color: #ff9da1; font-family: var(--mono); font-size: .74rem; }
 .careers-cta { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; margin-top: 28px; color: var(--steel-400); font-size: .9rem; }
+button.job { width: 100%; font: inherit; color: inherit; text-align: left; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+button.job:hover { border-color: rgba(255,255,255,.32); background: rgba(255,255,255,.06); }
+.jobs-none { margin: 0; padding: 24px 26px; border: 1px dashed rgba(255,255,255,.18); border-radius: var(--radius); color: #b8c3d3; }
+.job-dialog { width: min(640px, calc(100% - 32px)); max-height: calc(100vh - 48px); overflow: auto; padding: 34px 34px 30px; border: 0; border-radius: var(--radius); color: var(--ink); background: #fff; box-shadow: 0 24px 64px rgba(11,21,36,.45); }
+.job-dialog::backdrop { background: rgba(11,21,36,.72); }
+.job-dialog h3 { margin: 0 0 8px; font-family: var(--display); font-size: 2.1rem; line-height: 1.05; text-transform: uppercase; }
+.job-close { position: absolute; top: 14px; right: 16px; width: 38px; height: 38px; border: 0; border-radius: 50%; background: var(--steel-100); color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+.job-close:hover { background: var(--steel-200); }
+.job-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0 0 18px; }
+.job-meta span { padding: 3px 10px; border-radius: 999px; background: var(--steel-100); color: var(--steel-600); font-size: .82rem; }
+.job-details { margin: 0 0 22px; white-space: pre-line; color: #33415a; font-size: .95rem; line-height: 1.65; }
+.job-note { margin: 12px 0 0; color: var(--steel-500); font-size: .84rem; }
 
 /* ---------- Quote form ---------- */
 .quote-wrap { display: grid; grid-template-columns: 360px 1fr; gap: 56px; align-items: start; }

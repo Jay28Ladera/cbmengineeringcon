@@ -45,34 +45,37 @@ public class FlowService {
     private final FlowAssignmentRepository assignments;
     private final UserRepository users;
 
+    @org.springframework.beans.factory.annotation.Autowired private RosterCache roster;
+
     public FlowService(FlowAssignmentRepository assignments, UserRepository users) {
         this.assignments = assignments; this.users = users;
     }
 
-    public boolean assigned(Step step) { return !assignments.findByStep(step.name()).isEmpty(); }
+    /** Ids of the people ticked for a step (kept in memory, see {@link RosterCache}). */
+    private Set<Long> ticked(Step step) { return roster.flowSteps().getOrDefault(step.name(), Set.of()); }
+
+    public boolean assigned(Step step) { return !ticked(step).isEmpty(); }
 
     /** People who do this step: those ticked in Users, or (when nobody is) the administrators. Empty for a skipped step. */
     @Transactional(readOnly = true)
     public List<User> people(Step step) {
-        Set<Long> ids = new HashSet<>();
-        assignments.findByStep(step.name()).forEach(a -> ids.add(a.userId));
+        Set<Long> ids = ticked(step);
         if (ids.isEmpty() && step.fallback == Fallback.SKIPPED) return List.of();
         List<User> out = new ArrayList<>();
-        for (User u : users.findByIsApprovedTrueOrderByNameAsc())
+        for (User u : roster.approvedUsers(users::findByIsApprovedTrueOrderByNameAsc))
             if (ids.isEmpty() ? AccessService.isAdminRole(u.getRole()) : ids.contains(u.getId())) out.add(u);
         return out;
     }
 
     public boolean can(User u, Step step) {
         if (u == null) return false;
-        List<FlowAssignment> set = assignments.findByStep(step.name());
+        Set<Long> set = ticked(step);
         if (set.isEmpty()) return switch (step.fallback) {
             case ANYONE -> true;
             case ADMINS -> AccessService.isAdminRole(u.getRole());
             case SKIPPED -> false;
         };
-        for (FlowAssignment a : set) if (a.userId.equals(u.getId())) return true;
-        return false;
+        return set.contains(u.getId());
     }
 
     /** The people ticked for the step, and always an administrator (so the GM can step in or override). */
@@ -80,12 +83,12 @@ public class FlowService {
         return u != null && (AccessService.isAdminRole(u.getRole()) || can(u, step));
     }
 
-    /** Every step this user does (one query). Steps nobody is ticked for go to administrators. */
+    /** Every step this user does. Steps nobody is ticked for go to administrators. */
     public Set<Step> stepsOf(User u) {
         Set<Step> out = EnumSet.noneOf(Step.class);
         if (u == null) return out;
         Set<String> used = new HashSet<>(), mine = new HashSet<>();
-        for (FlowAssignment a : assignments.findAll()) { used.add(a.step); if (a.userId.equals(u.getId())) mine.add(a.step); }
+        roster.flowSteps().forEach((step, ids) -> { used.add(step); if (ids.contains(u.getId())) mine.add(step); });
         boolean admin = AccessService.isAdminRole(u.getRole());
         for (Step s : Step.values())
             if (mine.contains(s.name()) || (!used.contains(s.name()) && s.fallback != Fallback.SKIPPED && admin)) out.add(s);

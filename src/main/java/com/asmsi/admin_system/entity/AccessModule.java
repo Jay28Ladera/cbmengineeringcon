@@ -8,8 +8,8 @@ import java.util.List;
  * Administration is for admins only.
  */
 public enum AccessModule {
-    INQUIRY("Inquiry", "Client inquiries and quotations", "bi-inboxes", List.of("/Clients", "/Quotations")),
-    IMPLEMENTATION("Implementation", "Job orders and subcontractors", "bi-diagram-3", List.of("/JobOrders", "/Subcontractors")),
+    INQUIRY("Inquiry", "Client inquiries and quotations", "bi-inboxes", List.of("/Clients", "/Quotations", "/inquiries")),
+    IMPLEMENTATION("Implementation", "Job orders and subcontractors", "bi-diagram-3", List.of("/JobOrders", "/Implementation", "/Subcontractors")),
     PURCHASING("Purchasing", "Suppliers, canvasses, procurements", "bi-cart3", List.of("/Purchasing")),
     INVENTORY("Inventory", "Materials, stock, tools and equipment", "bi-boxes", List.of("/Inventory")),
     POS("Store POS", "Counter sales, shifts and store stock", "bi-shop", List.of("/POS")),

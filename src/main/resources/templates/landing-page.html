@@ -157,14 +157,27 @@
           </div>
           <p class="lede rv" style="--d:.2s">Bring your skills, reliability and drive to a team that gets important work done. Qualified applicants are welcome.</p>
         </div>
-        <div class="jobs">
-          <article class="job rv" style="--d:.05s"><div><strong>AC Technician</strong><span>Air-conditioning services</span></div><span class="count">2 openings</span></article>
-          <article class="job rv" style="--d:.15s"><div><strong>Company Driver</strong><span>Company transport support</span></div><span class="count">1 opening</span></article>
+        <th:block th:with="openJobs=${@webContent.openJobs()}">
+        <div class="jobs" th:unless="${#lists.isEmpty(openJobs)}">
+          <button type="button" class="job rv" th:each="j, it : ${openJobs}" th:style="${'--d:' + (it.index < 6 ? it.index * 0.08 : 0.4) + 's'}" th:attr="data-job=${it.index}" aria-haspopup="dialog">
+            <div><strong th:text="${j.title}">Job</strong><span th:text="${j.team ?: j.location}"></span></div><span class="count" th:text="${j.openingsText}">1 opening</span>
+          </button>
         </div>
+        <p class="jobs-none rv" th:if="${#lists.isEmpty(openJobs)}">No openings right now. We still keep résumés on file for future openings.</p>
         <div class="careers-cta rv" style="--d:.25s">
           <a class="btn btn-red" href="mailto:admincbm@cbmengineeringcon.com?subject=CBM%20Job%20Application">Apply by email <span class="arrow">→</span></a>
-          <span>Send your résumé and the position you're applying for.</span>
+          <span th:text="${#lists.isEmpty(openJobs)} ? 'Send your résumé and the kind of work you do.' : 'Tap a job for the details. Send your résumé and the position you’re applying for.'">Send your résumé and the position you're applying for.</span>
         </div>
+        <dialog class="job-dialog" th:each="j, it : ${openJobs}" th:id="${'job-' + it.index}" th:attr="aria-labelledby=${'job-t-' + it.index}">
+          <button type="button" class="job-close" aria-label="Close" data-job-close>×</button>
+          <span class="eyebrow">Job opening</span>
+          <h3 th:id="${'job-t-' + it.index}" th:text="${j.title}">Job</h3>
+          <p class="job-meta"><span th:if="${j.team}" th:text="${j.team}"></span><span th:if="${j.location}" th:text="${j.location}"></span><span th:if="${j.employmentType}" th:text="${j.employmentType}"></span><span th:text="${j.openingsText}"></span><span th:if="${j.closesOn}" th:text="${'Apply by ' + #temporals.format(j.closesOn, 'MMMM d, yyyy')}"></span></p>
+          <div class="job-details" th:if="${j.details}" th:text="${j.details}"></div>
+          <a class="btn btn-red" th:href="${'mailto:admincbm@cbmengineeringcon.com?subject=' + #uris.escapeQueryParam('Job application: ' + j.title)}">Apply for this job <span class="arrow">→</span></a>
+          <p class="job-note">Attach your résumé. The subject already has the position.</p>
+        </dialog>
+        </th:block>
       </div>
     </section>
 
@@ -206,17 +219,7 @@
           <fieldset>
             <legend><b>02</b>Services needed <span class="req">*</span></legend>
             <div class="checks">
-              <label class="check"><input type="checkbox" name="Services" value="Engineering &amp; construction" />Engineering &amp; construction</label>
-              <label class="check"><input type="checkbox" name="Services" value="Architectural &amp; fit-out works" />Architectural &amp; fit-out works</label>
-              <label class="check"><input type="checkbox" name="Services" value="Electrical &amp; technical services" />Electrical &amp; technical services</label>
-              <label class="check"><input type="checkbox" name="Services" value="Mechanical systems" />Mechanical systems</label>
-              <label class="check"><input type="checkbox" name="Services" value="Air conditioning &amp; ventilation (HVAC)" />Air conditioning &amp; ventilation (HVAC)</label>
-              <label class="check"><input type="checkbox" name="Services" value="Plumbing &amp; sanitary works" />Plumbing &amp; sanitary works</label>
-              <label class="check"><input type="checkbox" name="Services" value="Fire protection systems" />Fire protection systems</label>
-              <label class="check"><input type="checkbox" name="Services" value="Auxiliary &amp; low-voltage systems" />Auxiliary &amp; low-voltage systems</label>
-              <label class="check"><input type="checkbox" name="Services" value="Facilities maintenance &amp; repair" />Facilities maintenance &amp; repair</label>
-              <label class="check"><input type="checkbox" name="Services" value="Design, estimates &amp; technical consultation" />Design, estimates &amp; technical consultation</label>
-              <label class="check"><input type="checkbox" name="Services" value="Other / Need help choosing" />Other / Need help choosing</label>
+              <label class="check" th:each="s : ${@webContent.services()}"><input type="checkbox" name="Services" th:value="${s}" /><span th:text="${s}">Service</span></label>
             </div>
             <p class="notice notice-err" id="servicesError" role="alert" hidden style="margin:12px 0 0">Select at least one service.</p>
           </fieldset>
@@ -291,6 +294,17 @@
       window.addEventListener('scroll', onScroll, { passive: true });
       onScroll();
       requestAnimationFrame(function () { root.classList.add('is-ready'); });
+    })();
+
+    // Job details: each job card opens its dialog; the × button, a click outside or Esc closes it.
+    (function () {
+      document.querySelectorAll('[data-job]').forEach(function (b) {
+        var d = document.getElementById('job-' + b.getAttribute('data-job'));
+        if (!d || typeof d.showModal !== 'function') return;
+        b.addEventListener('click', function () { d.showModal(); });
+        d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-job-close]')) d.close(); });
+        d.addEventListener('close', function () { b.focus(); });
+      });
     })();
 
     (function () {

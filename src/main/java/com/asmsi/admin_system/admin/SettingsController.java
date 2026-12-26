@@ -45,6 +45,8 @@ public class SettingsController {
         model.addAttribute("mailFrom", email.getFromAddress());
         model.addAttribute("quoteFrom", email.getQuoteFromAddress());
         model.addAttribute("baseUrl", email.getBaseUrl());
+        model.addAttribute("mailRecent", email.getRecent().stream().limit(12).toList());
+        model.addAttribute("mailQueued", email.getQueued());
         model.addAttribute("cloudOn", photos.isCloudConfigured());
         model.addAttribute("me", me());
         model.addAttribute("status", status());

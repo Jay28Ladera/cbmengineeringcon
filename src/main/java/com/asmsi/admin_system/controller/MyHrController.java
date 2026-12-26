@@ -113,7 +113,7 @@ public class MyHrController {
                             @RequestParam(required = false) String endDate, @RequestParam(defaultValue = "false") boolean halfDay,
                             @RequestParam(required = false) String reason, RedirectAttributes ra) {
         return act(me, ra, e -> {
-            leave.file(e.getId(), kind, parseDate(startDate), parseDate(endDate), halfDay, reason, me.getName());
+            notices.leaveFiled(leave.file(e.getId(), kind, parseDate(startDate), parseDate(endDate), halfDay, reason, me.getName()), me);
             return "Leave filed. You'll see here when it's approved.";
         });
     }
@@ -134,10 +134,12 @@ public class MyHrController {
                          @RequestParam(required = false) String timeIn, @RequestParam(required = false) String timeOut,
                          @RequestParam(required = false) String reason, RedirectAttributes ra) {
         return act(me, ra, e -> {
-            attendance.fileOt(e.getId(), parseDate(workDate), hours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName());
+            notices.otFiled(attendance.fileOt(e.getId(), parseDate(workDate), hours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName()), me);
             return "Overtime filed. It's paid once it's approved.";
         });
     }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.HrNotices notices;
 
     private interface Action { String run(Employee e); }
 

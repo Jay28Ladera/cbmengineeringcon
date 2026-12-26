@@ -40,6 +40,8 @@ public class HrLeaveController {
     private boolean approvesLeave() { return flows.canOrAdmin(me(), com.asmsi.admin_system.service.FlowService.Step.LEAVE_APPROVE); }
     private boolean approvesOt() { return flows.canOrAdmin(me(), com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE); }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.HrNotices notices;
+
     public record OtRow(OtRequest ot, Employee employee) {}
 
     private final LeaveService leave;
@@ -108,6 +110,7 @@ public class HrLeaveController {
         try {
             if (employeeId == null) throw new IllegalArgumentException("Choose the employee.");
             LeaveRequest l = leave.file(employeeId, kind, parseDate(startDate), parseDate(endDate), halfDay, reason, currentUser());
+            notices.leaveFiled(l, me());
             redirect.addFlashAttribute("success", "Leave filed (" + l.getDays().stripTrailingZeros().toPlainString()
                     + " day(s)). It counts on the pay sheet once it's approved.");
             return "redirect:/HR/Leave?year=" + l.getStartDate().getYear();
@@ -132,6 +135,7 @@ public class HrLeaveController {
         if (l == null) return "redirect:/HR/Leave";
         try {
             leave.decide(l, approve, note, currentUser());
+            notices.leaveDecided(l, approve, note, me());
             redirect.addFlashAttribute("success", approve ? "Leave approved. It now counts on the pay sheet." : "Leave rejected.");
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
@@ -252,6 +256,7 @@ public class HrLeaveController {
                          @RequestParam(defaultValue = "false") boolean special, RedirectAttributes redirect) {
         try {
             OtRequest r = attendance.fileOt(employeeId, parseDate(workDate), hours, time(timeIn), time(timeOut), reason, special, "FORM", currentUser());
+            notices.otFiled(r, me());
             redirect.addFlashAttribute("success", "Overtime encoded. It goes on the time sheet once it's approved.");
             return "redirect:/HR/OtApprovals?period=" + r.getPeriodId();
         } catch (IllegalArgumentException | IllegalStateException ex) {
@@ -282,6 +287,8 @@ public class HrLeaveController {
                     try { hours.put(id, new BigDecimal(v.trim())); } catch (NumberFormatException ex) { throw new IllegalArgumentException("Type the hours as a number, e.g. 2.5."); }
                 }
                 int n = attendance.decideOt(p, ids, approve, currentUser(), isAdmin(), hours);
+                String done = approve ? "APPROVED" : "REJECTED";
+                notices.otDecided(otRequests.findAllById(ids).stream().filter(r -> done.equals(r.getStatus())).toList(), approve, me());
                 redirect.addFlashAttribute("success", n + " OT " + (n == 1 ? "entry" : "entries") + (approve ? " approved and added to the time sheet." : " rejected."));
             } catch (IllegalArgumentException | IllegalStateException ex) {
                 redirect.addFlashAttribute("error", ex.getMessage());

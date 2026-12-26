@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Services')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Inquiry" data-title="Services">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Inquiry</div>
+          <h1 class="page-title">Services</h1>
+          <p class="page-sub">The services a client can tick on the website's quote form and on the inquiry forms here. Past inquiries keep the names they were sent with.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn-outline" th:href="@{/#inquiry}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i>View website</a>
+          <button class="btn btn-primary" type="button" data-fill="svcDialog" data-title="New service" data-f-active="true"><i class="bi bi-plus-lg"></i>New service</button>
+        </div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Services <span class="count-badge" th:text="${#lists.size(services)}">0</span></h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(services)}">
+          <table class="data-table">
+            <thead><tr><th>Order</th><th>Service</th><th>On the forms</th><th class="actions"></th></tr></thead>
+            <tbody>
+              <tr th:each="s : ${services}" th:classappend="${!s.active} ? ' row-void'">
+                <td th:text="${s.sortOrder}"></td>
+                <td class="cell-main" th:text="${s.name}"></td>
+                <td><span th:if="${s.active}" class="status status-approved">Shown</span><span th:unless="${s.active}" class="status status-draft">Hidden</span></td>
+                <td class="actions text-nowrap">
+                  <button type="button" class="btn btn-sm btn-ghost btn-icon" aria-label="Edit" data-fill="svcDialog" data-title="Edit service" th:attr="data-f-id=${s.id},data-f-name=${s.name},data-f-sort-order=${s.sortOrder},data-f-active=${s.active}"><i class="bi bi-pencil"></i></button>
+                  <form class="d-inline" th:action="@{/Clients/Services/{id}/delete(id=${s.id})}" method="post" th:attr="data-confirm=${'Remove ' + s.name + ' from the forms?'}" data-confirm-tone="danger" data-confirm-ok="Remove">
+                    <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="empty-state" th:if="${#lists.isEmpty(services)}"><div class="empty-icon"><i class="bi bi-list-check"></i></div><h3>No services yet</h3><p>Add at least one. Clients must tick a service to send an inquiry.</p></div>
+      </section>
+
+      <dialog class="app-dialog app-dialog-sm" id="svcDialog" aria-labelledby="svT">
+        <form th:action="@{/Clients/Services}" method="post">
+          <input type="hidden" name="id" />
+          <header class="dialog-header"><div><h2 id="svT" data-dialog-title>Service</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="svcDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-12"><label class="form-label" for="sv1">Service <span class="req">*</span></label><input id="sv1" name="name" class="form-control" maxlength="120" required placeholder="e.g. Solar power installation" /></div>
+            <div class="col-6"><label class="form-label" for="sv2">Order</label><input id="sv2" name="sortOrder" class="form-control" type="number" min="0" max="9999" /><div class="form-hint">Lower comes first.</div></div>
+            <div class="col-6 d-flex align-items-center"><label class="oc-check"><input type="checkbox" name="active" value="true" /> Show on the forms</label></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="svcDialog">Cancel</button><button class="btn btn-primary" type="submit">Save</button></footer>
+        </form>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

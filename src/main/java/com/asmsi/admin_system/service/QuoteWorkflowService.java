@@ -47,6 +47,8 @@ public class QuoteWorkflowService {
     private com.asmsi.admin_system.admin.SettingsService settings;
     @org.springframework.beans.factory.annotation.Autowired
     private FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired
+    private RosterCache roster;
 
     public QuoteWorkflowService(QuotationRepository quotations, QuotationSignoffRepository signoffs, QuoteApproverRepository approvers,
                                 UserRepository users, UserSignatureRepository signatures, OrganizationNodeRepository orgNodes, EmailService email) {
@@ -59,15 +61,14 @@ public class QuoteWorkflowService {
     /** Users who approve quotations: those ticked in Users, or every administrator while nobody is ticked. */
     @Transactional(readOnly = true)
     public List<User> approvers() {
-        Set<Long> ids = new HashSet<>();
-        approvers.findAll().forEach(a -> ids.add(a.userId));
+        Set<Long> ids = roster.quoteApproverIds();
         List<User> out = new ArrayList<>();
-        for (User u : users.findByIsApprovedTrueOrderByNameAsc())
+        for (User u : roster.approvedUsers(users::findByIsApprovedTrueOrderByNameAsc))
             if (ids.isEmpty() ? AccessService.isAdminRole(u.getRole()) : ids.contains(u.getId())) out.add(u);
         return out;
     }
 
-    public boolean noApproversChosen() { return approvers.count() == 0; }
+    public boolean noApproversChosen() { return roster.quoteApproverIds().isEmpty(); }
 
     /** People who check a quotation before the approver (Operations Manager); empty = this step is not used. */
     public List<User> checkers() { return flows.people(FlowService.Step.QUOTE_CHECK); }

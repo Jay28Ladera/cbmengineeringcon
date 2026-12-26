@@ -125,9 +125,10 @@ public class BillingReportsController {
         List<ExpRow> rows = new ArrayList<>();
         Map<Account, BigDecimal> byAcc = new LinkedHashMap<>();
         BigDecimal total = BigDecimal.ZERO;
-        for (Account a : accounts.findAllByOrderByCodeAsc()) {
-            if (!a.code.startsWith("6")) continue;
-            for (Ledger.LedgerRow lr : ledger.accountLedger(a.id, r[0], r[1]).getValue()) {
+        List<Account> expense = accounts.findAllByOrderByCodeAsc().stream().filter(a -> a.code.startsWith("6")).toList();
+        var moves = ledger.movements(expense.stream().map(a -> a.id).toList(), r[0], r[1]); // one query, not two per account
+        for (Account a : expense) {
+            for (Ledger.LedgerRow lr : moves.getOrDefault(a.id, List.of())) {
                 BigDecimal v = lr.line().debit.subtract(lr.line().credit);
                 Long oid = lr.line().officeId == null ? -1L : lr.line().officeId;
                 perOffice.merge(oid, v, BigDecimal::add);

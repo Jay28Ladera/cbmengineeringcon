@@ -67,6 +67,7 @@ public class CashController {
 
     @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
     @org.springframework.beans.factory.annotation.Autowired private JournalLineRepository journalLines;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService attachments;
 
     private String me() { var u = auth.getCurrentUser(); return u == null ? "system" : u.getName(); }
     private Map<Long, Account> accountMap() { Map<Long, Account> m = new HashMap<>(); accounts.findAll().forEach(a -> m.put(a.id, a)); return m; }
@@ -88,8 +89,12 @@ public class CashController {
             funds.add(new FundRow(b, petty.balance(b), u.total(), u.vouchers().size() + u.advances().size()));
         }
         model.addAttribute("funds", funds);
-        model.addAttribute("vouchers", pcvs.findTop200ByOrderByIdDesc().stream().limit(60).toList());
-        model.addAttribute("advances", advances.findTop200ByOrderByIdDesc());
+        var vouchers = pcvs.findTop200ByOrderByIdDesc().stream().limit(60).toList();
+        var advanceList = advances.findTop200ByOrderByIdDesc();
+        model.addAttribute("vouchers", vouchers);
+        model.addAttribute("advances", advanceList);
+        model.addAttribute("pcvReceipts", attachments.counts("PETTY", vouchers.stream().map(v -> v.id).toList()));
+        model.addAttribute("advanceReceipts", attachments.counts("ADVANCE", advanceList.stream().map(a -> a.id).toList()));
         model.addAttribute("replenishments", replenishments.findTop50ByOrderByIdDesc());
         model.addAttribute("sources", banks.findByActiveTrueOrderByKindAscNameAsc());
         model.addAttribute("expenseAccounts", expenseAccounts());
@@ -107,13 +112,20 @@ public class CashController {
     public String pcv(@RequestParam(required = false) String fundId, @RequestParam(required = false) String voucherDate, @RequestParam(required = false) String payee,
                       @RequestParam(required = false) String description, @RequestParam(required = false) String accountId, @RequestParam(required = false) String jobOrderId,
                       @RequestParam(required = false) String amount, @RequestParam(required = false) String receiptNo, @RequestParam(required = false) String receivedBy,
-                      @RequestParam(required = false) String officeId, RedirectAttributes ra) {
+                      @RequestParam(required = false) String officeId,
+                      @RequestParam(name = "receipts", required = false) List<org.springframework.web.multipart.MultipartFile> receipts, RedirectAttributes ra) {
         PettyCashVoucher v = new PettyCashVoucher();
         v.officeId = id(officeId);
         v.fundId = id(fundId); v.voucherDate = date(voucherDate); v.payee = cut(payee, 160); v.description = cut(description, 300);
         v.accountId = id(accountId); v.jobOrderId = id(jobOrderId); v.amount = num(amount); v.receiptNo = cut(receiptNo, 60); v.receivedBy = cut(receivedBy, 160);
         try { petty.pay(v, me()); ra.addFlashAttribute("success", v.number + " recorded: ₱" + String.format("%,.2f", v.amount) + " · " + v.description + "."); }
-        catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
+        catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); return "redirect:/Accounting/PettyCash"; }
+        if (receipts != null && receipts.stream().anyMatch(f -> f != null && !f.isEmpty())) {
+            try { attachments.add(com.asmsi.admin_system.service.AttachmentService.Owner.PETTY, v.id, receipts, "Official receipt", null, auth.getCurrentUser()); }
+            catch (IllegalArgumentException | IllegalStateException | java.io.IOException e) {
+                ra.addFlashAttribute("error", v.number + " was recorded, but the receipt was not attached: " + e.getMessage() + " Attach it from the Receipt column.");
+            }
+        }
         return "redirect:/Accounting/PettyCash";
     }
 

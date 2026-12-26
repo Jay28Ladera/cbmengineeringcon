@@ -37,7 +37,7 @@ public class HomeController {
                 + jobCounts.getOrDefault("IN_PROGRESS", 0L)
                 + jobCounts.getOrDefault("ON_HOLD", 0L);
 
-        model.addAttribute("newInquiries", inquiries.countByStatus("NEW"));
+        model.addAttribute("newInquiries", inquiries.countByStatusAndArchivedAtIsNull("NEW"));
         model.addAttribute("draftQuotations", quoteCounts.getOrDefault("DRAFT", 0L));
         model.addAttribute("awaitingDecision", quoteCounts.getOrDefault("SENT", 0L));
         model.addAttribute("acceptedQuotations", quoteCounts.getOrDefault("ACCEPTED", 0L));
@@ -45,7 +45,7 @@ public class HomeController {
         model.addAttribute("inProgressJobs", jobCounts.getOrDefault("IN_PROGRESS", 0L));
         model.addAttribute("completedJobs", jobCounts.getOrDefault("COMPLETED", 0L));
         model.addAttribute("pendingApprovals", users.countByIsApprovedFalse());
-        model.addAttribute("recentInquiries", inquiries.findTop5ByOrderByCreatedAtDesc());
+        model.addAttribute("recentInquiries", inquiries.findTop5ByArchivedAtIsNullOrderByCreatedAtDesc());
         model.addAttribute("activePage", "home");
         return "home";
     }

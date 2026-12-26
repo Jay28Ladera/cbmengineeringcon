@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Missing Receipts')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Accounting" data-title="Missing Receipts">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Accounting</div>
+          <h1 class="page-title">Missing receipts</h1>
+          <p class="page-sub">Money paid out or received with no receipt or proof attached yet. Open each one and attach a scan or a clear phone photo, so every amount in the reports has its proof.</p>
+        </div>
+        <form class="page-actions d-flex gap-2 align-items-end no-print" method="get">
+          <div><label class="form-label small mb-0" for="rm">Month</label><input id="rm" type="month" name="month" class="form-control form-control-sm" th:value="${month}" /></div>
+          <div><label class="form-label small mb-0" for="rk">Kind</label>
+            <select id="rk" name="kind" class="form-select form-select-sm">
+              <option value="">All kinds</option>
+              <option th:each="g : ${allGroups}" th:value="${g.key()}" th:text="${g.label()}" th:selected="${kind == g.key()}"></option>
+            </select></div>
+          <button class="btn btn-sm btn-outline" type="submit">Show</button>
+          <button class="btn btn-sm btn-ghost" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+        </form>
+      </div>
+
+      <div class="kpi-grid mb-3">
+        <div class="kpi"><div class="kpi-label">Missing a receipt<i class="bi bi-exclamation-circle"></i></div>
+          <div class="kpi-value" th:classappend="${missingCount > 0} ? ' text-danger'" th:text="${missingCount}">0</div><div class="kpi-note" th:text="${monthLabel}"></div></div>
+        <div class="kpi"><div class="kpi-label">With receipts<i class="bi bi-receipt"></i></div>
+          <div class="kpi-value" th:text="${pct + '%'}">0%</div><div class="kpi-note" th:text="${(allCount - missingCount) + ' of ' + allCount + ' documents'}"></div></div>
+        <div class="kpi" th:each="g : ${allGroups}"><div class="kpi-label" th:text="${g.label()}"></div>
+          <div class="kpi-value" th:text="${g.missing().size()}">0</div><div class="kpi-note" th:text="${g.total() == 0 ? 'none this month' : g.getHave() + ' of ' + g.total() + ' have receipts'}"></div></div>
+      </div>
+
+      <section class="panel mb-4" th:each="g : ${groups}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt-cutoff"></i><span th:text="${g.label()}"></span> <span class="count-badge" th:text="${g.missing().size()}"></span></h2>
+          <span class="small text-muted" th:text="${g.hint()}"></span></div>
+        <div class="panel-body small" th:if="${g.missing().isEmpty()}">
+          <span th:if="${g.total() > 0}" class="badge-ok"><i class="bi bi-check2-circle"></i>All have receipts</span>
+          <span th:if="${g.total() == 0}" class="text-muted">None this month.</span></div>
+        <div class="table-wrap" th:unless="${g.missing().isEmpty()}"><table class="data-table">
+          <thead><tr><th>Document</th><th>Date</th><th>Paid to / from</th><th>For</th><th class="money">Amount</th><th class="actions no-print"></th></tr></thead>
+          <tbody><tr th:each="d : ${g.missing()}" class="row-link" th:attr="data-href=@{${d.href()}}">
+            <td class="mono"><a th:href="@{${d.href()}}" th:text="${d.number()}"></a></td>
+            <td class="text-nowrap" th:text="${#temporals.format(d.date(), 'MMM d')}"></td>
+            <td th:text="${d.party()}"></td>
+            <td class="cell-wrap" th:text="${d.what() ?: ''}"></td>
+            <td class="money" th:text="${d.amount() != null ? #numbers.formatDecimal(d.amount(), 1, 'COMMA', 2, 'POINT') : ''}"></td>
+            <td class="actions no-print"><a class="btn btn-sm btn-outline" th:href="@{${d.href()}}"><i class="bi bi-upload"></i>Attach</a></td>
+          </tr></tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

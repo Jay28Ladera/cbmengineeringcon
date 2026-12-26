@@ -28,17 +28,23 @@ public class AttachmentController {
         this.attachments = attachments; this.auth = auth; this.employees = employees;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.PettyCashVoucherRepository pettyVouchers;
+
     /** A page with only the files of one record (used for employees, whose details open in a dialog). */
     @GetMapping("/{type}/{id}")
     public String page(@PathVariable String type, @PathVariable Long id, Model model) {
         AttachmentService.Owner o = guard(type);
         model.addAttribute("ownerType", o.name());
         model.addAttribute("ownerId", id);
-        model.addAttribute("ownerLabel", o == AttachmentService.Owner.EMPLOYEE
-                ? employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getFullName() : o.getLabel());
+        model.addAttribute("ownerLabel", switch (o) {
+            case EMPLOYEE -> employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getFullName();
+            case PETTY -> pettyVouchers.findById(id).map(v -> v.number + " · " + v.payee + " · ₱" + String.format("%,.2f", v.amount))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            default -> o.getLabel();
+        });
         model.addAttribute("ownerKind", o.getLabel());
         model.addAttribute("backPath", o.pathFor(id));
-        model.addAttribute("activePage", o == AttachmentService.Owner.EMPLOYEE ? "employees" : "files");
+        model.addAttribute("activePage", switch (o) { case EMPLOYEE -> "employees"; case PETTY -> "petty-cash"; default -> "files"; });
         return "files";
     }
 
@@ -64,6 +70,17 @@ public class AttachmentController {
                 .body(d.bytes());
     }
 
+    /** A small preview of a picture. A file never changes once attached, so the browser may keep it for a day. */
+    @GetMapping("/thumb/{id}")
+    public ResponseEntity<byte[]> thumb(@PathVariable Long id) {
+        var d = attachments.thumb(id, auth.getCurrentUser()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(d.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.inline().build().toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .header(HttpHeaders.CACHE_CONTROL, "private, max-age=86400")
+                .body(d.bytes());
+    }
+
     @PostMapping("/{id}/remove")
     public String remove(@PathVariable Long id, RedirectAttributes ra) {
         try {
@@ -76,11 +93,13 @@ public class AttachmentController {
     private AttachmentService.Owner guard(String type) {
         AttachmentService.Owner o;
         try { o = AttachmentService.owner(type); } catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
+        // Site report photos are added only with their report (JobOrders/{id}/reports).
+        if (o == AttachmentService.Owner.SITE_REPORT) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (!attachments.canOpen(auth.getCurrentUser(), o)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your access does not include these files.");
         return o;
     }
 
     private static String home(AttachmentService.Owner o, Long id) {
-        return o == AttachmentService.Owner.EMPLOYEE ? "/Files/EMPLOYEE/" + id : o.pathFor(id) + "#files";
+        return o == AttachmentService.Owner.EMPLOYEE || o == AttachmentService.Owner.PETTY ? "/Files/" + o.name() + "/" + id : o.pathFor(id) + "#files";
     }
 }
