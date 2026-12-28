@@ -51,7 +51,8 @@ import java.util.stream.Collectors;
  *  - At every later start, behind a loading screen (SyncGateFilter): the queued changes are exchanged, then every table
  *    is compared row by row and repaired. After that the queues are exchanged every few seconds.
  *  - When the same record was changed on both sides before they could sync, LOCAL WINS. The cloud's version is first
- *    copied into the cloud's sync_conflict_backup.
+ *    copied into the cloud's sync_conflict_backup. Quantities on hand and customer balances are the exception: what each
+ *    side added or took out is added up, so a sale on the website and one in the office both count.
  *  - Two different records with the same unique value (e.g. the same item code typed on both sides) are never deleted:
  *    both stay where they are and are reported in Admin > Settings > System.
  */
@@ -64,10 +65,20 @@ public class SyncEngine {
     private static final String INTO_LOCAL = "CLOUD_SYNC";
 
     private static final Set<String> NEVER_SYNC = Set.of(
-            "sync_change_log", "sync_conflict_backup", "sync_state", "flyway_schema_history");
+            "sync_change_log", "sync_conflict_backup", "sync_state", "sync_merged", "flyway_schema_history");
 
     /** Lists each side fills in by itself and nothing refers to by id: a double is one record, so it can be merged. */
     private static final Set<String> MERGE_DOUBLES = Set.of("hr_holiday", "sys_number_seed");
+
+    /**
+     * Running figures: when both sides changed one, the changes are added up instead of one side winning.
+     * The trigger function in createSyncTables names the same tables.
+     */
+    private static final Map<String, List<String>> COUNTERS = Map.of(
+            "pos_stock", List.of("on_hand"),
+            "pos_customer", List.of("balance"),
+            "inv_material", List.of("on_hand"),
+            "inv_batch", List.of("qty_in", "qty_left"));
 
     private static final String USERS_TABLE = "accounts";
     private static final String CAPTURE_TRIGGER = "trg_sync_capture";
@@ -696,6 +707,17 @@ public class SyncEngine {
     // CAPTURE TRIGGER (installed on every table, both sides)
     // =========================================================
 
+    private boolean hasColumn(Connection c, String table, String column) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM information_schema.columns "
+                + "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?")) {
+            ps.setString(1, table);
+            ps.setString(2, column);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
     /** The queue, the backup of replaced rows, the pairing and the trigger function. Only runs DDL when something is missing. */
     private void createSyncTables(Connection c) throws SQLException {
         c.setAutoCommit(false);
@@ -736,6 +758,12 @@ public class SyncEngine {
                         synced_columns JSONB
                     )
                     """);
+            // counters: how much an update added to each running figure of the row
+            if (!hasColumn(c, "sync_change_log", "counters")) {
+                st.execute("ALTER TABLE sync_change_log ADD COLUMN IF NOT EXISTS counters JSONB");
+            }
+            // On the office side: the website's changes whose figures were added here already
+            st.execute("CREATE TABLE IF NOT EXISTS sync_merged (change_id BIGINT PRIMARY KEY)");
             // The trigger passes the primary key columns; record_id is their values joined with "|".
             st.execute("""
                     CREATE OR REPLACE FUNCTION sync_capture_change()
@@ -745,6 +773,7 @@ public class SyncEngine {
                     DECLARE
                         v_payload JSONB;
                         v_key TEXT;
+                        v_counters JSONB;
                     BEGIN
                         IF current_setting('app.sync_origin', true) IN ('LOCAL_SYNC', 'CLOUD_SYNC') THEN
                             RETURN NULL;
@@ -758,10 +787,17 @@ public class SyncEngine {
                         SELECT string_agg(v_payload ->> k, '|' ORDER BY n) INTO v_key
                         FROM unnest(TG_ARGV::text[]) WITH ORDINALITY AS a(k, n);
 
+                        IF TG_OP = 'UPDATE' AND TG_TABLE_NAME IN ('pos_stock', 'pos_customer', 'inv_material', 'inv_batch') THEN
+                            SELECT jsonb_object_agg(k, (v_payload ->> k)::numeric - COALESCE((to_jsonb(OLD) ->> k)::numeric, 0))
+                            INTO v_counters
+                            FROM unnest(ARRAY['on_hand', 'balance', 'qty_in', 'qty_left']) AS k
+                            WHERE v_payload ->> k IS NOT NULL;
+                        END IF;
+
                         INSERT INTO public.sync_change_log
-                            (table_name, record_id, operation, payload, changed_at, sync_status, retry_count)
+                            (table_name, record_id, operation, payload, changed_at, sync_status, retry_count, counters)
                         VALUES
-                            (TG_TABLE_NAME, v_key, TG_OP, v_payload, clock_timestamp(), 'PENDING', 0);
+                            (TG_TABLE_NAME, v_key, TG_OP, v_payload, clock_timestamp(), 'PENDING', 0, v_counters);
 
                         RETURN NULL;
                     END;
@@ -977,11 +1013,19 @@ public class SyncEngine {
             });
             backupChanges(src, lost);
             lost.forEach(c -> superseded.add(c.id()));
+        } else {
+            // Changed on the website after its changes were read: leave ours in the queue, so the next round sees both
+            // and settles it as above. Sending it now would leave each side with the other's version.
+            Set<String> theirs = waitingKeys(dst, latest.values());
+            latest.values().removeIf(c -> theirs.contains(c.table() + "|" + c.recordId()));
         }
 
         dst.setAutoCommit(false);
         try {
             setLocal(dst, "app.sync_origin", origin);
+            if (!lost.isEmpty()) {
+                addCounters(src, dst, batch, lost);
+            }
             // Consecutive inserts/updates of the same table and columns go to the other side as ONE
             // statement: one round trip for many rows instead of three per row. Over a slow internet
             // link this is the difference between minutes and hours when many changes are queued.
@@ -1007,10 +1051,10 @@ public class SyncEngine {
                 runKey = key;
             }
             applyRun(dst, run, synced, failed);
-            if (intoLocal && !waitingKeys(dst, latest.values()).isEmpty()) {
-                // Someone here saved one of these records while they were being applied. Take it all back; the next
+            if (!waitingKeys(dst, latest.values()).isEmpty()) {
+                // Someone on that side saved one of these records while they were being applied. Take it all back; the next
                 // round sees that change and lets it win.
-                throw new SQLException("a record was being edited on this server; trying again");
+                throw new SQLException("a record was being edited at the same moment; trying again");
             }
             dst.commit();
             if (intoLocal) {
@@ -1063,6 +1107,49 @@ public class SyncEngine {
             }
         }
         return found;
+    }
+
+    /**
+     * Running figures of records changed on both sides: adds what the website added or took out to the local figure.
+     * This counts as a change made here, so the total then goes to the website. Each change is added only once, also
+     * when the connection drops before the website's queue is marked.
+     */
+    private void addCounters(Connection cloud, Connection local, List<Change> batch, List<Change> lost) throws SQLException {
+        Set<String> keys = new HashSet<>();
+        lost.stream().filter(c -> COUNTERS.containsKey(c.table())).forEach(c -> keys.add(c.table() + "|" + c.recordId()));
+        Object[] ids = batch.stream().filter(c -> keys.contains(c.table() + "|" + c.recordId())).map(Change::id).toArray();
+        if (ids.length == 0) {
+            return;
+        }
+        try (PreparedStatement read = cloud.prepareStatement("SELECT id, table_name, record_id, counters::text FROM sync_change_log "
+                + "WHERE id = ANY (?) AND counters IS NOT NULL ORDER BY id");
+             PreparedStatement once = local.prepareStatement("INSERT INTO sync_merged (change_id) VALUES (?) ON CONFLICT DO NOTHING")) {
+            read.setArray(1, cloud.createArrayOf("bigint", ids));
+            setLocal(local, "app.sync_origin", "");
+            try (ResultSet rs = read.executeQuery()) {
+                while (rs.next()) {
+                    SyncTable t = tables.get(rs.getString(2));
+                    JsonNode added = readTree(rs.getString(4));
+                    once.setLong(1, rs.getLong(1));
+                    if (t == null || added == null || once.executeUpdate() == 0) {
+                        continue;
+                    }
+                    for (String col : COUNTERS.get(t.name())) {
+                        if (!t.columns().contains(col) || !added.hasNonNull(col) || added.get(col).decimalValue().signum() == 0) {
+                            continue;
+                        }
+                        try (PreparedStatement ps = local.prepareStatement("UPDATE " + t.ref() + " x SET " + quote(col) + " = x."
+                                + quote(col) + " + ? WHERE " + t.keyExpr("x") + " = ?")) {
+                            ps.setBigDecimal(1, added.get(col).decimalValue());
+                            ps.setString(2, rs.getString(3));
+                            ps.executeUpdate();
+                            received.add(t.name());
+                        }
+                    }
+                }
+            }
+            setLocal(local, "app.sync_origin", INTO_LOCAL);
+        }
     }
 
     private void backupChanges(Connection cloud, List<Change> lost) throws SQLException {
@@ -1281,6 +1368,12 @@ public class SyncEngine {
         Map<String, String> localRows = rowHashes(local, t, true);
         Map<String, String> cloudRows = rowHashes(cloud, t, false);
 
+        // Edited since the queues were exchanged: those records follow through the queue, not here.
+        Set<String> moving = pendingKeys(local, t);
+        moving.addAll(pendingKeys(cloud, t));
+        localRows.keySet().removeAll(moving);
+        cloudRows.keySet().removeAll(moving);
+
         List<String> toCloud = new ArrayList<>();
         List<String> toLocal = new ArrayList<>();
         List<String> clashes = new ArrayList<>();
@@ -1361,6 +1454,25 @@ public class SyncEngine {
         }
         log.info("SYNC check {}: removed {} cloud duplicates that use a different id than local",
                 t.name(), removed);
+    }
+
+    /** Keys (as in keyExpr) of a table's records with a change waiting in this side's queue. */
+    private Set<String> pendingKeys(Connection c, SyncTable t) throws SQLException {
+        String key = t.primaryKey().size() == 1
+                ? "payload ->> '" + t.primaryKey().get(0).replace("'", "''") + "'"
+                : "jsonb_build_array(" + t.primaryKey().stream().map(k -> "payload -> '" + k.replace("'", "''") + "'")
+                        .collect(Collectors.joining(", ")) + ")::text";
+        Set<String> keys = new HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT " + key + " FROM sync_change_log "
+                + "WHERE table_name = ? AND sync_status = 'PENDING'")) {
+            ps.setString(1, t.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    keys.add(rs.getString(1));
+                }
+            }
+        }
+        return keys;
     }
 
     /** natural key value -> primary key, for rows where the natural key is fully filled in. */

@@ -45,7 +45,8 @@ public class ClientBilling {
     @Column(name = "approved_by_id") public Long approvedById;
     @Column(name = "approved_title", length = 160) public String approvedTitle;
     @Column(name = "approved_at") public LocalDateTime approvedAt;
-    @Lob @Basic(fetch = FetchType.LAZY) @Column(name = "approved_sig") public byte[] approvedSig;
+    /** In the row itself. The old column approved_sig pointed to a PostgreSQL large object, which can't be synced (see SignatureUpgrade). */
+    @Basic(fetch = FetchType.LAZY) @Column(name = "approved_sig_data", columnDefinition = "bytea") public byte[] approvedSig;
     @Column(name = "approved_sig_type", length = 40) public String approvedSigType;
     @Column(name = "return_note", length = 600) public String returnNote;
     @Column(name = "returned_by", length = 160) public String returnedBy;
