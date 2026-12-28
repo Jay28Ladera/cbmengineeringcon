@@ -32,7 +32,10 @@ The office server exchanges changes with Neon every 10 seconds. Only **one** PC 
    filled in from [cbm-service.xml](cbm-service.xml).
 5. In PowerShell **as Administrator**, from the project folder:
    `Set-ExecutionPolicy -Scope Process Bypass -Force; .\deploy\windows\install-server.ps1`
-   Add `-BackupCopyTo D:\CbmBackups` to also copy the nightly backup to another disk.
+   The database is backed up every night at 11:59 PM to `C:\cbmportal\backups` (14 days) and copied to `F:\CbmBackups`
+   (60 days). `-BackupCopyTo <folder>` changes the second place. If the PC was off at 11:59 PM, the backup runs after
+   it is turned on again.
+6. The installer also stops the PC from sleeping by itself. To do only that: `.\deploy\windows\keep-pc-on.ps1`.
 
 ## New version
 Always the **website first**, then the office server:

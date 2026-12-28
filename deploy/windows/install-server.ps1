@@ -8,10 +8,11 @@
     2. lock the config file (it holds passwords) to Administrators + SYSTEM
     3. install and start the "CBM Portal" Windows service (auto start, restart on crash)
     4. open port 8080 in Windows Firewall for the office network (Private/Domain only)
-    5. keep the PC from sleeping on AC power
-    6. schedule a nightly database backup at 11:00 PM (keeps 14 days)
+    5. keep the PC from sleeping or hibernating by itself (keep-pc-on.ps1)
+    6. schedule a nightly database backup at 11:59 PM: C:\cbmportal\backups (14 days),
+       copied to F:\CbmBackups (60 days); another folder: -BackupCopyTo <folder>, no copy: -BackupCopyTo ''
 #>
-param([string]$Root = 'C:\cbmportal', [int]$Port = 8080, [string]$BackupCopyTo = '')
+param([string]$Root = 'C:\cbmportal', [int]$Port = 8080, [string]$BackupCopyTo = 'F:\CbmBackups')
 $ErrorActionPreference = 'Stop'
 
 $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -49,19 +50,10 @@ if (-not (Get-NetFirewallRule -DisplayName 'CBM Portal' -ErrorAction SilentlyCon
   Write-Host "Firewall: port $Port open for Private/Domain networks."
 }
 
-# 5. never sleep / hibernate on AC power (screen may still turn off)
-& "$env:SystemRoot\System32\powercfg.exe" /change standby-timeout-ac 0
-& "$env:SystemRoot\System32\powercfg.exe" /change hibernate-timeout-ac 0
-Write-Host 'Power: PC will not sleep on AC power.'
+# 5. never sleep / hibernate by itself (screen may still turn off)
+& (Join-Path $PSScriptRoot 'keep-pc-on.ps1')
 
-# 6. nightly backup as SYSTEM (copy the script next to the app so it does not depend on the project folder)
-Copy-Item (Join-Path $PSScriptRoot 'backup-db.ps1') (Join-Path $Root 'backup-db.ps1') -Force
-$action = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$Root\backup-db.ps1`"" + $(if ($BackupCopyTo) { " -CopyTo `"$BackupCopyTo`"" })
-$trigger = New-ScheduledTaskTrigger -Daily -At '11:00 PM'
-$settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 1)
-Register-ScheduledTask -TaskName 'CBM Portal DB backup' -Action $action -Trigger $trigger -Settings $settings -User 'SYSTEM' -RunLevel Highest -Force | Out-Null
-Write-Host "Backup: every night at 11:00 PM into C:\cbmportal\backups (14 days)."
+# 6. nightly backup
+& (Join-Path $PSScriptRoot 'schedule-backup.ps1') -Root $Root -BackupCopyTo $BackupCopyTo
 
 & (Join-Path $PSScriptRoot 'wait-for-app.ps1') -Port $Port
-$ips = Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress
-Write-Host "`nOther PCs in the office can open:  $(($ips | ForEach-Object { "http://${_}:$Port" }) -join '  or  ')" -ForegroundColor Cyan
