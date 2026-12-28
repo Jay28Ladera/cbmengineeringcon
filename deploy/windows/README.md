@@ -37,6 +37,11 @@ The office server exchanges changes with Neon every 10 seconds. Only **one** PC 
    it is turned on again.
 6. The installer also stops the PC from sleeping by itself. To do only that: `.\deploy\windows\keep-pc-on.ps1`.
 
+## Going live: remove the demo records
+As Administrator: `.\deploy\windows\clear-demo-data.ps1`. It shows what will go, asks to type DELETE, backs up both
+databases to `F:\CbmBackups\before-cleanup`, and clears transactions and logs on the office server **and** the website.
+Accounts, employees, items, suppliers, customers and settings stay.
+
 ## New version
 Always the **website first**, then the office server:
 ```
