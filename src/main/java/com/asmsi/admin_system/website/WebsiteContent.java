@@ -32,11 +32,13 @@ public class WebsiteContent {
     @Transactional(readOnly = true)
     public List<String> services() { return services.findAllByOrderBySortOrderAscIdAsc().stream().filter(s -> s.active).map(s -> s.name).toList(); }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
     /** First start only (both lists empty): copy what the website showed until now, so nothing changes for visitors. */
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void firstStart() {
-        if (jobs.count() > 0 || services.count() > 0) return;
+        if (site.isOffice() || jobs.count() > 0 || services.count() > 0) return;
         int i = 0;
         for (String n : FIRST_SERVICES) { ServiceOffering s = new ServiceOffering(); s.name = n; s.sortOrder = ++i; services.save(s); }
         jobs.save(job("AC Technician", "Air-conditioning services", 2, 1));

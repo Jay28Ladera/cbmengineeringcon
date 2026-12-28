@@ -42,6 +42,8 @@ public class InventoryService {
     @org.springframework.beans.factory.annotation.Autowired private StockTransferRepository transfers;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.ExpenseOfficeRepository offices;
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
     private final MaterialRepository materials;
     private final StockMovementRepository movements;
     private final StockReceiptRepository receipts;
@@ -65,8 +67,9 @@ public class InventoryService {
 
     // ---------------------------------------------------------------- numbering
 
-    /** Next document number for the year, e.g. PO-2026-0007. */
-    public String nextNumber(String table, String prefix) {
+    /** Next document number for the year, e.g. PO-2026-0007 (LPO-2026-0007 on the office server). */
+    public String nextNumber(String table, String series) {
+        String prefix = site.prefix(series);
         int yr = LocalDate.now().getYear();
         String like = prefix + "-" + yr + "-";
         // Last number issued and the starting number set in Admin › Settings, in one round trip.
@@ -82,9 +85,10 @@ public class InventoryService {
     }
 
     public String nextMaterialCode() {
-        List<String> last = jdbc.queryForList("select code from inv_material where code ~ '^MAT-[0-9]+$' order by length(code) desc, code desc limit 1", String.class);
-        int n = last.isEmpty() ? 1 : Integer.parseInt(last.get(0).substring(4)) + 1;
-        return String.format("MAT-%04d", n);
+        String prefix = site.prefix("MAT-");
+        List<String> last = jdbc.queryForList("select code from inv_material where code ~ ? order by length(code) desc, code desc limit 1", String.class, "^" + prefix + "[0-9]+$");
+        int n = last.isEmpty() ? 1 : Integer.parseInt(last.get(0).substring(prefix.length())) + 1;
+        return prefix + String.format("%04d", n);
     }
 
     // ---------------------------------------------------------------- core movement
@@ -229,6 +233,7 @@ public class InventoryService {
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     @Transactional
     public void openMissingBatches() {
+        if (site.isOffice()) return; // the website does it; doing it on both would double the batches
         Map<Long, BigDecimal> in = new HashMap<>();
         for (Object[] r : batches.onHandByPlace()) in.merge((Long) r[0], (BigDecimal) r[2], BigDecimal::add);
         for (Material m : materials.findAll())

@@ -344,9 +344,11 @@ public class QuotationController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.admin.SettingsService settings;
 
-    /** JO26-0001: the year, then a number that starts again each January. Older job orders keep their JO-000001 numbers. */
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
+    /** JO26-0001 (LJO26-0001 on the office server): the year, then a number that starts again each January. Older job orders keep their JO-000001 numbers. */
     private String nextJobOrderNumber() {
-        String prefix = "JO%02d-".formatted(java.time.LocalDate.now().getYear() % 100);
+        String prefix = site.prefix("JO") + "%02d-".formatted(java.time.LocalDate.now().getYear() % 100);
         String last = jobOrders.lastNumber(prefix + "%");
         int n = 1;
         if (last != null) try { n = Integer.parseInt(last.substring(prefix.length())) + 1; } catch (NumberFormatException ignore) { }

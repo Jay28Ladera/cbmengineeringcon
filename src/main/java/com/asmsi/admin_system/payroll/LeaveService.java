@@ -54,9 +54,16 @@ public class LeaveService {
 
     @org.springframework.beans.factory.annotation.Autowired
     private LeaveKindRepository kindRepo;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
 
     @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
     public void loadKinds() {
+        if (site.isOffice()) { // the list comes from the website; only read it
+            Map<String, LeaveKind> got = new LinkedHashMap<>();
+            for (LeaveKind k : kindRepo.findAllByOrderBySortOrderAscLabelAsc()) got.put(k.code, k);
+            if (!got.isEmpty()) kinds = got;
+            return;
+        }
         if (kindRepo.count() == 0) kindRepo.saveAll(start().values());
         Map<String, LeaveKind> m = new LinkedHashMap<>();
         for (LeaveKind k : kindRepo.findAllByOrderBySortOrderAscLabelAsc()) m.put(k.code, companyRules(k) ? kindRepo.save(k) : k);

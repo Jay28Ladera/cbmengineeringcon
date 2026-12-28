@@ -249,9 +249,12 @@ public class PurchasingService {
 
     /** "Canvass form seq #": a plain running number, one more than the highest so far (never below app.canvass.first-number). */
     public synchronized String nextCanvassNumber() {
-        Long max = jdbc.queryForObject("select max(cast(number as bigint)) from pur_canvass where number ~ '^[0-9]{1,15}$'", Long.class);
-        return String.valueOf(Math.max(firstCanvassNumber, max == null ? 0 : max + 1));
+        String l = site.prefix(""); // blank on the website, L on the office server
+        Long max = jdbc.queryForObject("select max(cast(substr(number, ?) as bigint)) from pur_canvass where number ~ ?", Long.class, l.length() + 1, "^" + l + "[0-9]{1,15}$");
+        return l + Math.max(firstCanvassNumber, max == null ? 0 : max + 1);
     }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
 
     /** MR # and the job order / title of a draft canvass. */
     @Transactional

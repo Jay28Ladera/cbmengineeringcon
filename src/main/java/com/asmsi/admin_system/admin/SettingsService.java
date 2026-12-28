@@ -50,6 +50,7 @@ public class SettingsService {
     private final CompanyInfoRepository companies;
     private final AppSettingsRepository settings;
     private final JdbcTemplate jdbc;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
     private volatile CompanyInfo company;
     private volatile AppSettings app;
 
@@ -89,12 +90,15 @@ public class SettingsService {
 
     // ---------------------------------------------------------------- numbering
 
+    /** The series this copy of the portal issues: the office server's prefixes start with L. */
+    private List<Series> mine() { return SERIES.stream().map(s -> new Series(site.prefix(s.prefix()), s.table(), s.label(), s.module())).toList(); }
+
     public List<SeriesRow> series() {
         int yr = LocalDate.now().getYear();
         List<SeriesRow> rows = new ArrayList<>();
         // One round trip for all series (remote database).
         StringBuilder sql = new StringBuilder();
-        for (Series s : SERIES) {
+        for (Series s : mine()) {
             if (sql.length() > 0) sql.append(" union all ");
             sql.append("select '").append(s.prefix()).append("', (select number from ").append(s.table())
                .append(" where number like '").append(s.prefix()).append('-').append(yr).append("-%' order by number desc limit 1)")
@@ -102,7 +106,7 @@ public class SettingsService {
         }
         var found = new java.util.HashMap<String, Object[]>();
         jdbc.query(sql.toString(), rs -> { found.put(rs.getString(1), new Object[]{rs.getString(2), rs.getObject(3)}); });
-        for (Series s : SERIES) {
+        for (Series s : mine()) {
             Object[] f = found.getOrDefault(s.prefix(), new Object[]{null, null});
             String last = (String) f[0];
             long lastNo = parseTail(last);
@@ -116,7 +120,7 @@ public class SettingsService {
     /** Sets where this year's numbering continues. Can't go back to a number already issued. */
     @Transactional
     public String setNext(String prefix, long next) {
-        Series s = SERIES.stream().filter(x -> x.prefix().equals(prefix)).findFirst()
+        Series s = mine().stream().filter(x -> x.prefix().equals(prefix)).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unknown document series."));
         if (next < 1 || next > 999999) throw new IllegalArgumentException("Enter a number from 1 to 999999.");
         int yr = LocalDate.now().getYear();

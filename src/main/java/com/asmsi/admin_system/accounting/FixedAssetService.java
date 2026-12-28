@@ -78,10 +78,13 @@ public class FixedAssetService {
         return m;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
     public String nextCode() {
-        List<String> last = jdbc.queryForList("select code from acc_fixed_asset where code ~ '^FA-[0-9]+$' order by length(code) desc, code desc limit 1", String.class);
-        int n = last.isEmpty() ? 1 : Integer.parseInt(last.get(0).substring(3)) + 1;
-        return String.format("FA-%04d", n);
+        String prefix = site.prefix("FA-");
+        List<String> last = jdbc.queryForList("select code from acc_fixed_asset where code ~ ? order by length(code) desc, code desc limit 1", String.class, "^" + prefix + "[0-9]+$");
+        int n = last.isEmpty() ? 1 : Integer.parseInt(last.get(0).substring(prefix.length())) + 1;
+        return prefix + String.format("%04d", n);
     }
 
     /** Registers a new asset and posts how it was acquired. */

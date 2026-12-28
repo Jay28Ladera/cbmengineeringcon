@@ -35,6 +35,7 @@ public class PosSaleService {
     private final PosStockService stock;
     private final PosShiftService shiftService;
     private final InventoryService numbers;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
 
     public PosSaleService(PosShiftRepository shifts, PosStoreRepository stores, PosItemRepository items, PosCustomerRepository customers, PosSaleRepository sales,
                           PosSaleLineRepository lines, PosPaymentRepository payments, PosReturnRepository returns, PosReturnLineRepository returnLines,
@@ -43,6 +44,20 @@ public class PosSaleService {
         this.shifts = shifts; this.stores = stores; this.items = items; this.customers = customers; this.sales = sales; this.lines = lines;
         this.payments = payments; this.returns = returns; this.returnLines = returnLines; this.collections = collections; this.holds = holds;
         this.stock = stock; this.shiftService = shiftService; this.numbers = numbers;
+    }
+
+    /**
+     * MAIN-0000123, or LMAIN-0000123 on the office server. The counter on the store is the website's: the office server
+     * continues from its own last receipt, and the website never goes below its own last one, so a synced copy of the
+     * store can't cause doubles or gaps.
+     */
+    private String nextReceipt(PosStore store) {
+        String prefix = site.prefix(store.code) + "-", last = sales.lastNumber(store.id, prefix + "%");
+        long n = 0;
+        if (last != null) try { n = Long.parseLong(last.substring(prefix.length())); } catch (NumberFormatException ignore) { }
+        if (site.isOffice()) n++;
+        else { n = Math.max(n, store.lastReceipt) + 1; store.lastReceipt = n; stores.save(store); }
+        return prefix + String.format("%07d", n);
     }
 
     private static BigDecimal r2(BigDecimal v) { return PosFmt.r2(v); }
@@ -132,8 +147,7 @@ public class PosSaleService {
 
         // ---- the sale
         PosSale s = new PosSale();
-        store.lastReceipt++; stores.save(store);
-        s.number = store.code + "-" + String.format("%07d", store.lastReceipt); s.clientKey = c.key(); s.storeId = store.id; s.shiftId = shift.id; s.cashierName = by(user);
+        s.number = nextReceipt(store); s.clientKey = c.key(); s.storeId = store.id; s.shiftId = shift.id; s.cashierName = by(user);
         if (customer != null) { s.customerId = customer.id; s.customerName = customer.name; s.customerTin = customer.tin; s.customerAddress = customer.address; s.contractor = contractor; }
         s.subtotal = r2(subtotal); s.discount = r2(discount); s.total = r2(total);
         if (discount.signum() > 0) { s.discountReason = PosFmt.cut(c.discountReason(), 30); s.discountRef = PosFmt.cut(c.discountRef(), 80); s.approvedBy = approvedBy; }

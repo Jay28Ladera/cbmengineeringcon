@@ -19,6 +19,8 @@ public class ChartSetup implements ApplicationRunner {
 
     @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
     public ChartSetup(AccountRepository accounts, BankAccountRepository banks) { this.accounts = accounts; this.banks = banks; }
 
     private static final String[][] CHART = {
@@ -91,6 +93,7 @@ public class ChartSetup implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
+        if (site.isOffice()) return; // comes from the website
         if (offices.count() == 0) { int n = 0; for (String o : List.of("Head Office", "Manila", "Mandaue", "Carcar Store")) offices.save(new ExpenseOffice(o, ++n)); }
         for (String[] a : CHART) {
             if (accounts.existsByCode(a[0])) continue;

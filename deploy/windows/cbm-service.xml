@@ -1,0 +1,50 @@
+<!--
+  WinSW config: runs the CBM Portal as a Windows service on the office server.
+  Copy this file to C:\cbmportal\cbm-service.xml (next to cbm-service.exe = WinSW-x64.exe renamed) and fill in the
+  CHANGE_ME values THERE. Never commit the filled-in copy (it holds passwords).
+  In this file an & inside a value must be written as &amp;
+-->
+<service>
+  <id>CbmPortal</id>
+  <name>CBM Portal</name>
+  <description>CBM Engineering portal (office server, syncs with the website)</description>
+
+  <executable>C:\Program Files\Eclipse Adoptium\jdk-25.0.5.10002-hotspot\bin\java.exe</executable>
+  <arguments>-Xms256m -Xmx1g -jar "C:\cbmportal\admin-system.jar"</arguments>
+  <workingdirectory>C:\cbmportal</workingdirectory>
+
+  <!-- start only after PostgreSQL is up; the number is the PostgreSQL version (see services.msc) -->
+  <depend>postgresql-x64-17</depend>
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>true</delayedAutoStart>
+
+  <onfailure action="restart" delay="10 sec"/>
+  <onfailure action="restart" delay="30 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <resetfailure>1 hour</resetfailure>
+
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>8</keepFiles>
+  </log>
+  <logpath>C:\cbmportal\logs</logpath>
+
+  <!-- the PostgreSQL on this PC -->
+  <env name="DB_URL" value="jdbc:postgresql://localhost:5432/cbm_portal"/>
+  <env name="DB_USERNAME" value="postgres"/>
+  <env name="DB_PASSWORD" value="CHANGE_ME"/>
+  <env name="DB_POOL_SIZE" value="15"/>
+  <env name="ADMIN_PASSWORD" value="CHANGE_ME"/>
+
+  <!-- the website's Neon database: the DB_URL, DB_USERNAME and DB_PASSWORD set on Render -->
+  <env name="SYNC_ENABLED" value="true"/>
+  <env name="CLOUD_DB_URL" value="CHANGE_ME"/>
+  <env name="CLOUD_DB_USERNAME" value="CHANGE_ME"/>
+  <env name="CLOUD_DB_PASSWORD" value="CHANGE_ME"/>
+
+  <!-- the same values as on Render; without them email and photo uploads don't work here -->
+  <env name="RESEND_API_KEY" value="CHANGE_ME"/>
+  <env name="CLOUDINARY_CLOUD_NAME" value="CHANGE_ME"/>
+  <env name="CLOUDINARY_API_KEY" value="CHANGE_ME"/>
+  <env name="CLOUDINARY_API_SECRET" value="CHANGE_ME"/>
+</service>

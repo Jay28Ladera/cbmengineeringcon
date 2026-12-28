@@ -86,7 +86,9 @@ public class PhilippineHolidays {
         return n;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
+
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
-    public void onStart() { ensure(LocalDate.now().getYear()); ensure(LocalDate.now().getYear() + 1); }
+    public void onStart() { if (site.isOffice()) return; ensure(LocalDate.now().getYear()); ensure(LocalDate.now().getYear() + 1); }
 }

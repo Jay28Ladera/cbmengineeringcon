@@ -29,6 +29,8 @@ public class SettingsController {
     private final EmailService email;
     private final PhotoStorageService photos;
     private final JdbcTemplate jdbc;
+    /** Only on the office server. */
+    @org.springframework.beans.factory.annotation.Autowired private org.springframework.beans.factory.ObjectProvider<com.asmsi.admin_system.sync.SyncStatus> syncStatus;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.service.AttachmentService attachments;
@@ -190,6 +192,12 @@ public class SettingsController {
             m.put("Audit trail lines", String.valueOf(db.get("audit")));
         } catch (RuntimeException e) {
             m.put("Database", "Could not read: " + e.getMessage());
+        }
+        com.asmsi.admin_system.sync.SyncStatus sync = syncStatus.getIfAvailable();
+        if (sync != null) {
+            String at = sync.getLastSyncAt() == null ? "never" : sync.getLastSyncAt().format(java.time.format.DateTimeFormatter.ofPattern("MMM d, h:mm:ss a"));
+            m.put("Sync with the website", (sync.isCloudOnline() ? "Connected" : "Offline: changes are kept here and sent later") + " · last " + at);
+            if (sync.getFailedRows() > 0) m.put("Records not synced", sync.getFailedRows() + " (the reasons are in the server's log)");
         }
         Duration up = Duration.ofMillis(ManagementFactory.getRuntimeMXBean().getUptime());
         m.put("Running for", up.toDays() > 0 ? up.toDays() + " d " + up.toHoursPart() + " h" : up.toHours() + " h " + up.toMinutesPart() + " min");

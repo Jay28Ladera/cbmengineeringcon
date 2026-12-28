@@ -20,6 +20,7 @@ public class PosCatalogService {
     private final PosStockRepository stocks;
     private final PosStockMoveRepository moves;
     private final PosStockService stock;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.sync.SyncSite site;
 
     public PosCatalogService(PosItemRepository items, PosStoreRepository stores, PosStockRepository stocks, PosStockMoveRepository moves, PosStockService stock) {
         this.items = items; this.stores = stores; this.stocks = stocks; this.moves = moves; this.stock = stock;
@@ -45,7 +46,7 @@ public class PosCatalogService {
         if (p != null && p.signum() < 0 || cp != null && cp.signum() < 0) throw new PosException(name + ": a price can't be negative.");
         if (cp != null && cp.compareTo(p == null ? BigDecimal.ZERO : p) > 0) throw new PosException(name + ": the contractor price is higher than the regular price.");
         String code = PosFmt.blank(f.code()) ? x.code : f.code().trim(), bar = PosFmt.blank(f.barcode()) ? null : f.barcode().trim();
-        if (code == null) for (long n = items.lastId() + 1; ; n++) { code = String.format("ITM-%05d", n); if (items.findByCodeIgnoreCase(code).isEmpty()) break; }
+        if (code == null) for (long n = items.lastId() + 1; ; n++) { code = site.prefix("ITM-") + String.format("%05d", n); if (items.findByCodeIgnoreCase(code).isEmpty()) break; }
         if (code.length() > 40) throw new PosException(name + ": the code is too long.");
         if (bar != null && bar.length() > 60) throw new PosException(name + ": the barcode is too long.");
         // A code and a barcode must never point to two items, because the till accepts both.

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Getting ready… | CBM Portal</title>
+<link rel="icon" href="/images/favicon.png">
+<style>
+  :root{ --navy:#13203b; --gold:#f4b400; }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; height:100%; }
+  body{ font-family:"Segoe UI",system-ui,sans-serif; background:#0c1628; }
+
+  .sl-saving{ position:fixed; inset:0; background:rgba(12,22,40,.96); display:flex; align-items:center; justify-content:center; color:#fff; text-align:center; padding:20px; }
+  .sl-saving-in{ width:100%; max-width:420px; }
+  .sl-saving h2{ font-size:1.4rem; font-weight:700; margin:22px 0 6px; }
+  .sl-saving p{ color:#c2cad5; margin:0; }
+  .sl-ring{ position:relative; width:132px; height:132px; margin:0 auto; display:flex; align-items:center; justify-content:center; }
+  .sl-ring::before{ content:""; position:absolute; inset:0; border-radius:50%; border:5px solid rgba(244,180,0,.18); border-top-color:var(--gold); animation:sl-spin 1s linear infinite; }
+  .sl-ring img{ width:84px; height:84px; object-fit:contain; animation:sl-breathe 2.2s ease-in-out infinite; }
+  .sl-dots{ display:flex; gap:8px; justify-content:center; margin:16px 0; }
+  .sl-dots span{ width:9px; height:9px; border-radius:50%; background:var(--gold); animation:sl-dot 1.2s ease-in-out infinite; }
+  .sl-dots span:nth-child(2){ animation-delay:.2s; } .sl-dots span:nth-child(3){ animation-delay:.4s; }
+
+  .sync-bar{ height:6px; border-radius:99px; background:rgba(255,255,255,.12); overflow:hidden; margin:18px auto 8px; max-width:320px; }
+  .sync-bar i{ display:block; height:100%; width:0; background:var(--gold); border-radius:99px; transition:width .4s ease; }
+  .sync-detail{ font-size:.85rem; min-height:1.3em; color:#9aa6b8 !important; }
+
+  @keyframes sl-spin{ to{ transform:rotate(360deg); } }
+  @keyframes sl-breathe{ 0%,100%{ transform:scale(.95); } 50%{ transform:scale(1.04); } }
+  @keyframes sl-dot{ 0%,100%{ opacity:.3; transform:translateY(0); } 50%{ opacity:1; transform:translateY(-4px); } }
+  @media (prefers-reduced-motion:reduce){ .sl-ring::before, .sl-ring img, .sl-dots span{ animation:none; } }
+</style>
+</head>
+<body>
+<div class="sl-saving" role="status" aria-live="polite">
+  <div class="sl-saving-in">
+    <div class="sl-ring"><img src="/images/logo-cbm.webp" alt=""></div>
+    <h2>Getting the portal ready…</h2>
+    <p id="phase">Syncing this server with the website.</p>
+    <div class="sync-bar" id="bar" hidden><i id="barFill"></i></div>
+    <p class="sync-detail" id="detail">Please wait, this page opens by itself.</p>
+    <div class="sl-dots"><span></span><span></span><span></span></div>
+  </div>
+</div>
+<script>
+(function () {
+  var phase = document.getElementById('phase');
+  var detail = document.getElementById('detail');
+  var bar = document.getElementById('bar');
+  var fill = document.getElementById('barFill');
+
+  function check() {
+    fetch('/sync/status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (s) {
+        if (s.ready) { location.reload(); return; }
+        if (s.phase) phase.textContent = s.phase;
+        if (s.total > 0) {
+          bar.hidden = false;
+          fill.style.width = s.percent + '%';
+          detail.textContent = 'Table ' + Math.min(s.done + 1, s.total) + ' of ' + s.total
+            + (s.detail ? ' · ' + s.detail.replace(/_/g, ' ') : '');
+        }
+        setTimeout(check, 1500);
+      })
+      .catch(function () { setTimeout(check, 3000); });
+  }
+  check();
+})();
+</script>
+</body>
+</html>
