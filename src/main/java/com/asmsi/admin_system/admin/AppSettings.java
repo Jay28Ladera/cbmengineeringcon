@@ -40,11 +40,27 @@ public class AppSettings {
 
     /** Evaluation criteria and their weights, one per line: "Quality of work = 25". */
     @Column(name = "eval_criteria", length = 2000) public String evalCriteria;
-    public static final String CRITERIA = "Quality of work = 25\nProductivity = 20\nAttendance and punctuality = 15\nSafety and following rules = 15\nTeamwork and communication = 15\nInitiative = 10";
-    public java.util.List<GeneralRate> evaluationCriteria() {
-        java.util.List<GeneralRate> l = parseRates(evalCriteria);
-        return l.isEmpty() ? parseRates(CRITERIA) : l;
+    /** From CBM's performance appraisal form. */
+    public static final String CRITERIA = "Problem solving & decision-making = 10\nAdherence to schedules & deadlines = 10\nCommitments = 15\nQuality of work = 20\nTeamwork = 10\nAttitudes = 15\nAdherence to company rules and regulations = 10\nPotential = 10";
+    /** The list before CBM's form was used; settings saved with it unchanged count as not set. */
+    private static final String FIRST_CRITERIA = "Quality of work = 25\nProductivity = 20\nAttendance and punctuality = 15\nSafety and following rules = 15\nTeamwork and communication = 15\nInitiative = 10";
+    public String getCriteriaText() {
+        boolean unset = parseRates(evalCriteria).isEmpty() || evalCriteria.replace("\r", "").strip().equals(FIRST_CRITERIA);
+        return unset ? CRITERIA : evalCriteria;
     }
+    public java.util.List<GeneralRate> evaluationCriteria() { return parseRates(getCriteriaText()); }
+    public static java.util.List<GeneralRate> criteriaOf(String text) { return parseRates(text); }
+
+    private static final java.util.Map<String, String> CRITERIA_HELP = java.util.Map.of(
+            "problem solving & decision-making", "Solves problems with or without supervision; understands and resolves complex issues; decides well",
+            "adherence to schedules & deadlines", "Manages time well; acts on delayed tasks or assignments",
+            "commitments", "Exceeds expectations; improves own skills; open to feedback; punctuality, tardiness and absences",
+            "quality of work", "Efficient; meets project deadlines; good understanding of job responsibilities",
+            "teamwork", "Communicates; works well with teammates to reach the goal; reliable",
+            "attitudes", "Optimistic, respectful, ethical, cooperative; willing to correct past mistakes",
+            "adherence to company rules and regulations", "Number of offenses committed within the year",
+            "potential", "Current and future performance; strengths and areas to improve; growth and skills");
+    public static String criterionHelp(String name) { return CRITERIA_HELP.getOrDefault(name.toLowerCase(), ""); }
 
     /** What a safety inspection checks, one per line. */
     @Column(name = "safety_checklist", length = 4000) public String safetyChecklist;

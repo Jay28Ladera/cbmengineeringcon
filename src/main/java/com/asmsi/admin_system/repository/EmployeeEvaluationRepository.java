@@ -8,6 +8,7 @@ import java.util.*;
 public interface EmployeeEvaluationRepository extends JpaRepository<EmployeeEvaluation, Long> {
     List<EmployeeEvaluation> findByEmployeeIdOrderByEvaluatedOnDescIdDesc(Long employeeId);
     List<EmployeeEvaluation> findAllByOrderByEvaluatedOnAscIdAsc();
+    List<EmployeeEvaluation> findByAppraisalId(Long appraisalId);
 
     /** The latest evaluation of every employee. */
     default Map<Long, EmployeeEvaluation> latest() {

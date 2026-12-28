@@ -26,6 +26,7 @@ public class GlobalModelAttributes {
     private final com.asmsi.admin_system.admin.SettingsService settings;
 
     @org.springframework.beans.factory.annotation.Autowired private ApprovalsWaiting approvalsWaiting;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AppraisalService appraisals;
 
     public GlobalModelAttributes(AccessService accessService, com.asmsi.admin_system.repository.QuotationRepository quotations,
                                  com.asmsi.admin_system.admin.SettingsService settings) {
@@ -65,6 +66,7 @@ public class GlobalModelAttributes {
         // Sidebar "Approvals" link and its count, for people who approve quotations. The sidebar is not
         // re-drawn on in-app navigation (only the page is), so skip the query then.
         if (!"page".equals(request.getHeader("X-App-Navigation"))) {
+            try { model.addAttribute("isRater", appraisals.isRater(user.getId())); } catch (RuntimeException ignore) { }
             try {
                 ApprovalsWaiting.Count a = approvalsWaiting.of(user);
                 model.addAttribute("myFlow", a.myFlow());

@@ -83,7 +83,7 @@
                   <textarea id="dRates" name="generalRates" rows="5" maxlength="4000" class="form-control mono" placeholder="Helper = 650&#10;Aircon technician = 900" th:text="${app.generalRates}"></textarea>
                   <div class="form-text">One per line: position = rate. When costing labor on a quotation you can pick these or the actual HR rates.</div></div>
                 <div class="col-12"><label class="form-label" for="dEval">Employee evaluation criteria</label>
-                  <textarea id="dEval" name="evalCriteria" rows="6" maxlength="2000" class="form-control mono" th:text="${app.evalCriteria ?: app.CRITERIA}"></textarea>
+                  <textarea id="dEval" name="evalCriteria" rows="6" maxlength="2000" class="form-control mono" th:text="${app.criteriaText}"></textarea>
                   <div class="form-text">One per line: criterion = weight. Earlier evaluations keep the criteria they were made with.</div></div>
                 <div class="col-12"><label class="form-label" for="dSafety">Safety inspection checklist</label>
                   <textarea id="dSafety" name="safetyChecklist" rows="8" maxlength="4000" class="form-control" th:text="${app.safetyText}"></textarea>

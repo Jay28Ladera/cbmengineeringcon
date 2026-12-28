@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('My appraisals')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="My appraisals">
+      <div class="page-header"><div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">My appraisals</h1>
+        <p class="page-sub">Employees you were asked to score. You can change a score until HR finishes the appraisal.</p></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4" th:each="m : ${list}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-award"></i><span th:text="${m.appraisal().title}"></span> <span class="count-badge" th:text="${m.done() + ' of ' + #lists.size(m.lines()) + ' scored'}"></span></h2><span class="small text-muted" th:text="${m.rater().label}"></span></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Employee</th><th>Position</th><th class="num">Your score</th><th class="actions"></th></tr></thead>
+          <tbody><tr th:each="l : ${m.lines()}" class="row-link" th:with="v=${m.cell(l).rating()}, u=@{/Appraisals/{r}/{e}(r=${m.rater().id},e=${l.employee().id})}" th:attr="data-href=${u}">
+            <td><a class="cell-main" th:href="${u}" th:text="${l.employee().fullName}"></a></td><td th:text="${l.employee().position ?: '—'}"></td>
+            <td class="num fw-semibold" th:text="${v != null ? v.total : '—'}"></td><td class="actions"><a class="btn btn-sm" th:classappend="${v == null ? 'btn-primary' : 'btn-outline'}" th:href="${u}" th:text="${v == null ? 'Score' : 'Change'}"></a></td></tr></tbody></table></div>
+      </section>
+      <div class="empty-state" th:if="${#lists.isEmpty(list)}"><h3>Nothing to score</h3><p>HR opens an appraisal and chooses the raters.</p></div>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

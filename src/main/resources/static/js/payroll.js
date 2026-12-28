@@ -538,14 +538,14 @@
 })();
 
 /* Evaluation: the overall grade while scoring (the server works it out again) */
-document.addEventListener('change', function (e) {
+document.addEventListener('input', function (e) {
   var f = e.target.closest && e.target.closest('[data-eval-form]');
   if (!f) return;
   var w = 0, p = 0, open = 0;
   f.querySelectorAll('tr[data-weight]').forEach(function (tr) {
-    var x = parseFloat(tr.getAttribute('data-weight')) || 0, c = tr.querySelector('input:checked');
-    if (!c) { open++; return; }
-    w += x; p += x * parseInt(c.value, 10);
+    var x = parseFloat(tr.getAttribute('data-weight')) || 0, v = parseFloat(tr.querySelector('input').value);
+    if (!(v >= 1 && v <= 10)) { open++; return; }
+    w += x; p += x * v;
   });
-  f.querySelector('[data-eval-grade]').textContent = w ? (Math.round(p * 200 / w) / 10) + '%' + (open ? ' so far' : '') : '—';
+  f.querySelector('[data-eval-grade]').textContent = w ? (p / w).toFixed(2) + ' of 10' + (open ? ' so far' : '') : '—';
 });

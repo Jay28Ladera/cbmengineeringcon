@@ -25,12 +25,12 @@
             <div class="col-md-5"><label class="form-label" for="ev2">Period covered</label><input id="ev2" name="periodLabel" class="form-control" maxlength="80" placeholder="e.g. July to December 2026" /></div>
           </div>
           <div class="table-wrap"><table class="data-table">
-            <thead><tr><th>Criterion</th><th class="num">Weight</th><th th:each="n : ${#numbers.sequence(1, 5)}" class="text-center" th:text="${n}" th:title="${n == 1 ? 'Poor' : (n == 5 ? 'Excellent' : '')}"></th></tr></thead>
+            <thead><tr><th>Criterion</th><th class="num">Weight</th><th style="width:110px">Score</th></tr></thead>
             <tbody><tr th:each="c, i : ${criteria}" th:attr="data-weight=${c.rate()}">
-              <td th:text="${c.name()}"></td><td class="num" th:text="${c.rate().stripTrailingZeros().toPlainString()}"></td>
-              <td th:each="n : ${#numbers.sequence(1, 5)}" class="text-center"><input type="radio" th:name="${'score_' + i.index}" th:value="${n}" required th:attr="aria-label=${c.name() + ': ' + n + ' of 5'}" /></td></tr></tbody>
+              <td><label th:for="${'es' + i.index}"><b th:text="${c.name()}"></b></label><div class="cell-sub" th:text="${T(com.asmsi.admin_system.admin.AppSettings).criterionHelp(c.name())}"></div></td><td class="num" th:text="${c.rate().stripTrailingZeros().toPlainString()}"></td>
+              <td><input type="number" inputmode="decimal" min="1" max="10" step="0.1" required class="form-control text-end" th:id="${'es' + i.index}" th:name="${'score_' + i.index}" /></td></tr></tbody>
           </table></div>
-          <p class="form-hint">1 is poor, 5 is excellent. The criteria and weights are set in Admin › Settings › Defaults.</p>
+          <p class="form-hint">Score 1 to 10. 9 to 10 Outstanding, 8 to 8.99 Very satisfactory, 5 to 7.99 Satisfactory, below 5 Unsatisfactory. The criteria and weights are set in Admin › Settings › Defaults.</p>
           <div class="row g-3">
             <div class="col-md-4"><label class="form-label" for="ev3">Strengths</label><textarea id="ev3" name="strengths" class="form-control" rows="3" maxlength="1500"></textarea></div>
             <div class="col-md-4"><label class="form-label" for="ev4">To improve</label><textarea id="ev4" name="improve" class="form-control" rows="3" maxlength="1500"></textarea></div>
@@ -41,9 +41,10 @@
       </form>
       <section class="panel mb-4" th:each="v : ${list}">
         <div class="panel-header"><h2 class="panel-title"><span th:text="${#temporals.format(v.evaluatedOn, 'MMM d, yyyy') + (v.periodLabel != null ? ' · ' + v.periodLabel : '')}"></span> <span class="status" th:classappend="${v.tone()}" th:text="${v.gradeText() + ' · ' + v.rating()}"></span></h2>
-          <form class="no-print" th:action="@{/HR/Evaluations/{id}/delete(id=${v.id})}" method="post" data-confirm="Remove this evaluation?" data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-trash"></i></button></form></div>
+          <a class="btn btn-sm btn-outline no-print" th:if="${v.appraisalId != null}" th:href="@{/HR/Evaluations/appraisals/{id}/employee/{e}(id=${v.appraisalId},e=${employee.id})}">Open the form</a>
+          <form class="no-print" th:if="${v.appraisalId == null}" th:action="@{/HR/Evaluations/{id}/delete(id=${v.id})}" method="post" data-confirm="Remove this evaluation?" data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-trash"></i></button></form></div>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Criterion</th><th class="num">Score</th><th class="num">Points</th></tr></thead>
-          <tbody><tr th:each="s : ${v.scoreList()}"><td th:text="${s.name()}"></td><td class="num" th:text="${s.score() + ' of 5'}"></td><td class="num" th:text="${s.points.stripTrailingZeros().toPlainString() + ' of ' + s.weight().stripTrailingZeros().toPlainString()}"></td></tr></tbody></table></div>
+          <tbody><tr th:each="s : ${v.scoreList()}"><td th:text="${s.name()}"></td><td class="num" th:text="${s.text()}"></td><td class="num" th:text="${s.points.stripTrailingZeros().toPlainString() + ' of ' + s.weight().stripTrailingZeros().toPlainString()}"></td></tr></tbody></table></div>
         <div class="panel-body small">
           <p class="mb-1" th:if="${v.strengths}"><b>Strengths:</b> <span class="pre-line" th:text="${v.strengths}"></span></p>
           <p class="mb-1" th:if="${v.improve}"><b>To improve:</b> <span class="pre-line" th:text="${v.improve}"></span></p>
