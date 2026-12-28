@@ -8,11 +8,19 @@
     <div th:replace="~{fragments/header :: header(${username})}"></div>
     <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Evaluations">
       <div class="page-header"><div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">Employee evaluations</h1>
-        <p class="page-sub">Each employee's overall grade from their latest evaluation. Open an employee to evaluate them or see earlier grades.</p></div></div>
+        <p class="page-sub">Each employee's overall grade from their latest evaluation. Open an employee to evaluate them or see earlier grades.</p></div>
+        <div class="page-actions"><button type="button" class="btn btn-ghost" data-open-dialog="appraisalUpload"><i class="bi bi-upload"></i>Upload Excel</button><button type="button" class="btn btn-primary" data-open-dialog="appraisalNew"><i class="bi bi-plus-lg"></i>New appraisal</button></div></div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4" th:unless="${#lists.isEmpty(appraisals)}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-people"></i>Performance appraisals</h2></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Appraisal</th><th>Date</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="a : ${appraisals}" class="row-link" th:attr="data-href=@{/HR/Evaluations/appraisals/{id}(id=${a.id})}"><td><a class="cell-main" th:href="@{/HR/Evaluations/appraisals/{id}(id=${a.id})}" th:text="${a.title}"></a></td>
+            <td th:text="${#temporals.format(a.appraisedOn, 'MMM d, yyyy')}"></td><td><span class="status" th:classappend="${a.open ? 'status-pending' : 'status-approved'}" th:text="${a.open ? 'Raters are scoring' : 'Finished'}"></span></td></tr></tbody></table></div>
+      </section>
       <section class="panel">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-award"></i>Overall grades <span class="count-badge" th:text="${graded + ' of ' + #lists.size(rows) + ' evaluated'}">0</span></h2>
-          <span class="small text-muted" th:if="${average != null}" th:text="${'Average ' + #numbers.formatDecimal(average, 1, 1) + '%'}"></span></div>
+          <span class="small text-muted" th:if="${average != null}" th:text="${'Average ' + #numbers.formatDecimal(average / 10, 1, 2) + ' of 10'}"></span></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
           <thead><tr><th>Employee</th><th>Position</th><th class="num">Overall grade</th><th>Rating</th><th>Last evaluated</th><th class="actions"></th></tr></thead>
           <tbody><tr th:each="r : ${rows}" class="row-link" th:with="v=${r.latest()}" th:attr="data-href=@{/HR/Evaluations/employee/{id}(id=${r.employee().id})}">
@@ -25,6 +33,27 @@
         </table></div>
         <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><h3>No employees yet</h3></div>
       </section>
+      <dialog class="app-dialog app-dialog-sm" id="appraisalNew" aria-labelledby="anT">
+        <form th:action="@{/HR/Evaluations/appraisals}" method="post">
+          <header class="dialog-header"><div><h2 id="anT">New appraisal</h2><p>Several raters score every active employee.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="appraisalNew"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <label class="form-label" for="an1">Name</label><input id="an1" name="title" class="form-control mb-3" maxlength="80" required placeholder="e.g. December 2026" />
+            <label class="form-label" for="an2">Date</label><input id="an2" type="date" name="appraisedOn" class="form-control mb-3" th:value="${today}" th:max="${today}" />
+            <label class="form-label" for="an3">Purpose</label><select id="an3" name="purpose" class="form-select"><option value="ANNUAL">Annual</option><option value="REGULARIZATION">Regularization</option><option value="TRANSFER">Transfer of area</option><option value="PROMOTION">Promotion</option></select>
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="appraisalNew">Cancel</button><button type="submit" class="btn btn-primary">Create</button></footer>
+        </form>
+      </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="appraisalUpload" aria-labelledby="auT">
+        <form th:action="@{/HR/Evaluations/appraisals/upload}" method="post" enctype="multipart/form-data">
+          <header class="dialog-header"><div><h2 id="auT">Upload Excel</h2><p>The performance appraisal workbook, with one tab per rater and the OVERALL tab.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="appraisalUpload"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <input type="file" name="file" class="form-control mb-3" accept=".xlsx,.xls" required aria-label="Excel file" />
+            <label class="form-label" for="au1">Name</label><input id="au1" name="title" class="form-control" maxlength="80" placeholder="Taken from the OVERALL tab if empty" />
+            <p class="form-hint mb-0">This makes a new appraisal with its raters, weights, scores and remarks. To add to one that is open, upload from its own page.</p></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="appraisalUpload">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-upload"></i>Upload</button></footer>
+        </form>
+      </dialog>
     </main>
   </div>
 </div>

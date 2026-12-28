@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.asmsi.admin_system.service.AppraisalService;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -24,9 +26,10 @@ public class HrEvaluationController {
     private final EmployeeEvaluationRepository evaluations;
     private final EmployeeRepository employees;
     private final SettingsService settings;
+    private final AppraisalService appraisals;
 
-    public HrEvaluationController(EmployeeEvaluationRepository evaluations, EmployeeRepository employees, SettingsService settings) {
-        this.evaluations = evaluations; this.employees = employees; this.settings = settings;
+    public HrEvaluationController(EmployeeEvaluationRepository evaluations, EmployeeRepository employees, SettingsService settings, AppraisalService appraisals) {
+        this.evaluations = evaluations; this.employees = employees; this.settings = settings; this.appraisals = appraisals;
     }
 
     public record Row(Employee employee, EmployeeEvaluation latest) {}
@@ -39,6 +42,8 @@ public class HrEvaluationController {
                 .map(e -> new Row(e, latest.get(e.getId()))).toList();
         model.addAttribute("rows", rows);
         var graded = rows.stream().filter(r -> r.latest() != null).toList();
+        model.addAttribute("appraisals", appraisals.all());
+        model.addAttribute("today", LocalDate.now());
         model.addAttribute("graded", graded.size());
         model.addAttribute("average", graded.isEmpty() ? null : graded.stream().mapToDouble(r -> r.latest().grade.doubleValue()).average().orElse(0));
         model.addAttribute("activePage", "evaluations");
@@ -65,11 +70,11 @@ public class HrEvaluationController {
         List<EmployeeEvaluation.Score> scores = new ArrayList<>();
         var criteria = settings.app().evaluationCriteria();
         for (int i = 0; i < criteria.size(); i++) {
-            int s; try { s = Integer.parseInt(request.getParameter("score_" + i)); } catch (NumberFormatException x) { s = 0; }
-            if (s < 1 || s > 5) { ra.addFlashAttribute("error", "Give a score from 1 to 5 for every criterion."); return "redirect:/HR/Evaluations/employee/" + id; }
-            scores.add(new EmployeeEvaluation.Score(criteria.get(i).name(), criteria.get(i).rate(), s));
+            BigDecimal s = AppraisalService.score(request.getParameter("score_" + i));
+            if (s == null) { ra.addFlashAttribute("error", "Give a score from 1 to 10 for every criterion."); return "redirect:/HR/Evaluations/employee/" + id; }
+            scores.add(new EmployeeEvaluation.Score(criteria.get(i).name(), criteria.get(i).rate(), s, 10));
         }
-        EmployeeEvaluation v = new EmployeeEvaluation();
+        EmployeeEvaluation v = new EmployeeEvaluation(); v.outOf = 10;
         LocalDate d; try { d = LocalDate.parse(evaluatedOn); } catch (Exception x) { d = LocalDate.now(); }
         v.employeeId = id; v.evaluatedOn = d.isAfter(LocalDate.now()) ? LocalDate.now() : d; v.periodLabel = cut(periodLabel, 80);
         v.strengths = cut(strengths, 1500); v.improve = cut(improve, 1500); v.suggestions = cut(suggestions, 1500); v.evaluatedBy = me == null ? null : me.getName();
@@ -84,6 +89,7 @@ public class HrEvaluationController {
     public String delete(@PathVariable Long id, RedirectAttributes ra) {
         var v = evaluations.findById(id).orElse(null);
         if (v == null) return "redirect:/HR/Evaluations";
+        if (v.appraisalId != null) { ra.addFlashAttribute("error", "This grade came from an appraisal. Reopen the appraisal to change it."); return "redirect:/HR/Evaluations/employee/" + v.employeeId; }
         evaluations.delete(v);
         ra.addFlashAttribute("success", "Evaluation removed.");
         return "redirect:/HR/Evaluations/employee/" + v.employeeId;

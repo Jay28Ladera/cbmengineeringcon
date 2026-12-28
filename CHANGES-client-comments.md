@@ -157,7 +157,7 @@ Every item of the workbook, by row. Where it differs from the sections above, th
 | 271 | Philippine holidays | Filled in for this year and the next; add and remove freely |
 | 285 to 290 | Applicants | Online form at `/apply` with résumé, cover letter and picture. They appear in HR > Applicants |
 | 350, 354 | Safety department | On the list, with the same access as Engineering until changed |
-| 36, 37, 358 | Suggestion, evaluation | HR > Evaluations: scores 1 to 5, strengths and suggestions. The overall grade shows on Employees. Criteria and weights are in Settings |
+| 36, 37, 358 | Suggestion, evaluation | HR > Evaluations: scores 1 to 10, strengths and suggestions. The overall grade shows on Employees. Criteria and weights are in Settings |
 | 554 | Leave without a login | "Employee requests" at `/employee-requests` (`/leave-form` still opens it): leave, overtime, cash advance or loan, using the company ID only. See below |
 
 ### Employee request form (`/employee-requests`)
@@ -201,6 +201,25 @@ Each job order has a **Safety** section for Engineering and Safety. There is no 
 | 452 | Accounting dashboard for Carl and Joan | The step "Opens the accounting dashboard". It covers the Net Profit report too |
 | 458 | Green | "Mark 2307 received" |
 | 530 | Access per user and feature | Single pages can be switched off per department or per user |
+
+### Performance appraisals (from CBM's June 2026 workbook)
+HR > Evaluations now follows CBM's own form instead of one evaluator scoring 1 to 5.
+
+- **One appraisal per period**, e.g. June 2026. Each rater scores every employee from 1 to 10 on CBM's 8 criteria, with remarks.
+- **Weights:** the criteria weights and the raters' weights are from the workbook. The site team and the office team have their
+  own rater weights. The overall score uses the raters who are done, and shows "1 of 5 raters" until all are.
+- **Rating scale:** 9 to 10 Outstanding, 8 to 8.99 Very satisfactory, 5 to 7.99 Satisfactory, below 5 Unsatisfactory.
+- **Upload Excel:** reads the workbook as it is: raters, weights, teams, scores and remarks. Names that match no active employee are
+  listed; fix them and upload the same file again. Scores already in the portal are kept.
+- **Raters** score under Human Resources > My Appraisals and see only their own scores. HR chooses each rater's account, or types the
+  scores for them. Nobody rates themselves.
+- **Finish** puts the overall score on the employee's record. Reopen takes it off again.
+- **Print** the evaluation form of each employee, with remarks, signatures and the purpose (annual, regularization, transfer, promotion).
+- The HR tab of the workbook weighs Quality of work 10% and Company rules 20%; the other tabs use 20% and 10%. The portal uses the latter.
+- **Office server:** update the website first, then the office server, before anyone finishes an appraisal. The new tables sync by
+  themselves after that. If a rater scored the same person on both sides while apart, the newest score counts.
+- Evaluations made before keep their 1 to 5 scores. New tables: hr_appraisal, hr_appraisal_rater, hr_appraisal_member,
+  hr_appraisal_rating. New optional columns on hr_evaluation: out_of, appraisal_id.
 
 ### Where the workbook changed an earlier answer
 | Topic | Before | Now |

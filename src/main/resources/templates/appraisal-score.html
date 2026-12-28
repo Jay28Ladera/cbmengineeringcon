@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Appraisal scores')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Appraisal scores">
+      <div class="page-header">
+        <div><div class="page-eyebrow"><a th:href="@{${back}}" th:text="${a.title}"></a></div><h1 class="page-title" th:text="${employee.fullName}"></h1>
+          <p class="page-sub" th:text="${(employee.position ?: 'No position') + (employee.department != null ? ' · ' + employee.department : '') + ' · Rater: ' + rater.label + (position > 0 ? ' · ' + position + ' of ' + count : '')}"></p></div>
+        <div class="page-actions"><a class="btn btn-ghost" th:if="${previous}" th:href="@{${base + '/' + previous}}"><i class="bi bi-chevron-left"></i>Previous</a><a class="btn btn-ghost" th:if="${next}" th:href="@{${base + '/' + next}}">Next<i class="bi bi-chevron-right"></i></a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="alert alert-warning mb-3" th:if="${cell.self()}">This is your own record. Nobody rates themselves.</div>
+      <form class="panel" th:unless="${cell.self()}" th:action="@{${base + '/' + employee.id}}" method="post" data-eval-form>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-pencil-square"></i>Scores, 1 to 10</h2><span>Total: <b data-eval-grade th:text="${cell.rating() != null ? cell.rating().total + ' of 10' : '—'}">—</b></span></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Criterion</th><th class="num">Weight</th><th style="width:110px">Score</th></tr></thead>
+          <tbody><tr th:each="c, i : ${criteria}" th:attr="data-weight=${c.rate()}"><td><label th:for="${'s' + i.index}"><b th:text="${c.name()}"></b></label><div class="cell-sub" th:text="${T(com.asmsi.admin_system.admin.AppSettings).criterionHelp(c.name())}"></div></td>
+            <td class="num" th:text="${c.rate().stripTrailingZeros().toPlainString() + '%'}"></td>
+            <td><input type="number" inputmode="decimal" min="1" max="10" step="0.1" required class="form-control text-end" th:id="${'s' + i.index}" th:name="${'score_' + i.index}" th:value="${i.index < #lists.size(given) ? given[i.index] : ''}" th:disabled="${!a.open}" /></td></tr></tbody></table></div>
+        <div class="panel-body"><label class="form-label" for="apR">General remarks</label><textarea id="apR" name="remarks" class="form-control" rows="4" maxlength="1500" th:text="${remarks}" th:disabled="${!a.open}"></textarea>
+          <p class="form-hint mb-0">9 to 10 Outstanding · 8 to 8.99 Very satisfactory · 5 to 7.99 Satisfactory · below 5 Unsatisfactory. HR sees your scores; the other raters don't.</p></div>
+        <div class="panel-footer d-flex justify-content-end gap-2" th:if="${a.open}"><a class="btn btn-ghost" th:href="@{${back}}">Back to the list</a><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save and go to the next</button></div>
+      </form>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

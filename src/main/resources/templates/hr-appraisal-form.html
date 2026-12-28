@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Evaluation form')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Evaluation form">
+      <div class="page-header no-print"><div><div class="page-eyebrow"><a th:href="@{/HR/Evaluations/appraisals/{id}(id=${a.id})}" th:text="${a.title}"></a></div><h1 class="page-title" th:text="${l.employee().fullName}"></h1>
+        <p class="page-sub" th:text="${l.complete() ? 'Scored by all ' + l.need() + ' raters' : l.done() + ' of ' + l.need() + ' raters are done'}"></p></div>
+        <div class="page-actions"><button type="button" class="btn btn-primary" onclick="window.print()"><i class="bi bi-printer"></i>Print form</button></div></div>
+      <article class="panel ap-form"><div class="panel-body">
+        <h2 class="ap-title">Employee Performance Evaluation Form</h2>
+        <p class="ap-company" th:text="${company?.name}"></p>
+        <table class="ap-head"><tbody><tr><th>Name</th><td th:text="${l.employee().fullName}"></td><th>Date</th><td th:text="${#temporals.format(a.appraisedOn, 'MMMM d, yyyy')}"></td></tr>
+          <tr><th>Position</th><td th:text="${l.employee().position}"></td><th>Department</th><td th:text="${l.employee().department}"></td></tr></tbody></table>
+        <table class="ap-table"><thead><tr><th>Criteria</th><th>Summary</th><th class="num">Weight</th><th class="num">Score</th></tr></thead>
+          <tbody><tr th:each="p : ${parts}"><td th:text="${p.name()}"></td><td th:text="${T(com.asmsi.admin_system.admin.AppSettings).criterionHelp(p.name())}"></td><td class="num" th:text="${p.weight().stripTrailingZeros().toPlainString() + '%'}"></td><td class="num" th:text="${p.average() ?: '—'}"></td></tr></tbody>
+          <tfoot><tr><th colspan="3">Overall score</th><th class="num" th:text="${l.total() ?: '—'}"></th></tr><tr><th colspan="3">Equivalent description</th><th class="num" th:text="${l.rating() ?: '—'}"></th></tr></tfoot></table>
+        <table class="ap-table"><thead><tr><th>Rating scale</th><th>Description</th><th>Meaning</th></tr></thead><tbody>
+          <tr><td>Below 5</td><td>Unsatisfactory</td><td>Failed to meet the desired job expectation</td></tr>
+          <tr><td>5 to 7.99</td><td>Satisfactory</td><td>Performance met the desired job expectation and efficiency</td></tr>
+          <tr><td>8 to 8.99</td><td>Very satisfactory</td><td>Exceeded the management's expectations towards job performance</td></tr>
+          <tr><td>9 to 10</td><td>Outstanding</td><td>Demonstrated job mastery, exceptional skills and job commitment</td></tr></tbody></table>
+        <h3>Superiors' general remarks</h3>
+        <div class="ap-box"><p th:each="c : ${l.cells()}" th:if="${c.counts() and c.rating().remarks != null}" class="pre-line" th:text="${c.rating().remarks}"></p></div>
+        <h3>Employee's comments and recommendations</h3>
+        <div class="ap-box ap-write"></div>
+        <p class="ap-ticks"><span th:each="p : ${purposes}"><i class="bi" th:classappend="${a.purpose == p.key ? 'bi-check-square' : 'bi-square'}"></i> <span th:text="${p.value}"></span></span></p>
+        <div class="ap-signs"><div>Employee</div><div>Immediate Superior</div><div>Human Resources Department</div><div>Finance &amp; HR Manager</div><div>CEO / General Manager</div></div>
+      </div></article>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
