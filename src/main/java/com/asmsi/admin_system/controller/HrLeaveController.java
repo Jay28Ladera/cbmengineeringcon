@@ -320,8 +320,8 @@ public class HrLeaveController {
                 }
                 int n = attendance.decideOt(p, ids, approve, currentUser(), isAdmin(), hours);
                 String done = approve ? "APPROVED" : "REJECTED";
-                notices.otDecided(otRequests.findAllById(ids).stream().filter(r -> done.equals(r.getStatus())).toList(), approve, me());
-                redirect.addFlashAttribute("success", n + " OT " + (n == 1 ? "entry" : "entries") + (approve ? " approved and added to the time sheet." : " rejected."));
+                String emailed = notices.otDecided(otRequests.findAllById(ids).stream().filter(r -> done.equals(r.getStatus())).toList(), approve, me());
+                redirect.addFlashAttribute("success", n + " OT " + (n == 1 ? "entry" : "entries") + (approve ? " approved and added to the time sheet." : " rejected.") + emailed);
             } catch (IllegalArgumentException | IllegalStateException ex) {
                 redirect.addFlashAttribute("error", ex.getMessage());
             }

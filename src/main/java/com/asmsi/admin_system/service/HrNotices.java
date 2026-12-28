@@ -61,6 +61,10 @@ public class HrNotices {
         toEmployee(d.getEmployeeId(), d.contactEmail, null, what(d) + " request received", "<p>We received your request for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount())
                 + "</b>. The Project Manager, the Operations Manager and the CEO have to approve it. You will get another email when it is decided.</p>" + NOT_YOU);
     }
+    public void received(OtRequest r) {
+        toEmployee(r.getEmployeeId(), r.contactEmail, null, "Overtime filed: " + day(r), "<p>We received your overtime for <b>" + esc(day(r)) + "</b> (" + esc(plain(r.getHours()))
+                + " h). It is paid once it is approved. You will get another email when it is decided.</p>" + NOT_YOU);
+    }
     private static final String NOT_YOU = "<p>If you did not send this, tell HR right away.</p>";
 
     /** What the approver should look at: filed late, or more days than are left. */
@@ -92,10 +96,11 @@ public class HrNotices {
         toApprovers(FlowService.Step.OT_APPROVE, by, subject, html, "/HR/OtApprovals?period=" + r.getPeriodId(), "Open overtime approvals");
     }
 
-    /** One email per employee, listing the days decided. */
-    public void otDecided(Collection<OtRequest> decided, boolean approved, User by) {
+    /** One email per employee, listing the days decided. Returns what to tell the approver about the emails, see {@link #toEmployee}. */
+    public String otDecided(Collection<OtRequest> decided, boolean approved, User by) {
         Map<Long, List<OtRequest>> byEmployee = new LinkedHashMap<>();
         for (OtRequest r : decided) byEmployee.computeIfAbsent(r.getEmployeeId(), k -> new ArrayList<>()).add(r);
+        List<String> told = new ArrayList<>();
         byEmployee.forEach((emp, list) -> {
             list.sort(Comparator.comparing(OtRequest::getWorkDate));
             StringBuilder rows = new StringBuilder("<ul>");
@@ -106,8 +111,12 @@ public class HrNotices {
             String html = "<p>Your overtime was <b>" + (approved ? "approved" : "not approved") + "</b>"
                     + (by == null ? "" : " by " + esc(by.getName())) + ":</p>" + rows
                     + (approved ? "<p>It is now on your time sheet.</p>" : "");
-            toEmployee(emp, null, by, subject, html);
+            String typed = list.stream().map(r -> r.contactEmail).filter(a -> !blank(a)).reduce((a, b) -> b).orElse(null);
+            told.add(toEmployee(emp, typed, by, subject, html));
         });
+        if (told.size() < 2) return String.join("", told);
+        List<String> none = told.stream().filter(t -> t.startsWith(" No email")).toList();
+        return none.isEmpty() ? " Each employee gets an email." : " The others get an email." .repeat(none.size() < told.size() ? 1 : 0) + String.join("", none);
     }
 
     // ---------------------------------------------------------------- loans and cash advances

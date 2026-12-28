@@ -55,7 +55,7 @@
       el.querySelectorAll('input,select,textarea').forEach(function (x) { x.disabled = !on; });
     });
     form.querySelector('[data-ready]').hidden = !ready;
-    form.querySelector('[type=submit]').textContent = t === 'LEAVE' ? 'File leave' : t === 'LOAN' ? 'Ask for the loan' : 'Ask for the cash advance';
+    form.querySelector('[type=submit]').textContent = t === 'LEAVE' ? 'File leave' : t === 'OVERTIME' ? 'File overtime' : t === 'LOAN' ? 'Ask for the loan' : 'Ask for the cash advance';
     per(form); check(form);
   }
   function per(form) {

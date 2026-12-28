@@ -158,7 +158,7 @@ Every item of the workbook, by row. Where it differs from the sections above, th
 | 285 to 290 | Applicants | Online form at `/apply` with résumé, cover letter and picture. They appear in HR > Applicants |
 | 350, 354 | Safety department | On the list, with the same access as Engineering until changed |
 | 36, 37, 358 | Suggestion, evaluation | HR > Evaluations: scores 1 to 5, strengths and suggestions. The overall grade shows on Employees. Criteria and weights are in Settings |
-| 554 | Leave without a login | "Employee requests" at `/employee-requests` (`/leave-form` still opens it): leave, cash advance or loan, using the company ID only. See below |
+| 554 | Leave without a login | "Employee requests" at `/employee-requests` (`/leave-form` still opens it): leave, overtime, cash advance or loan, using the company ID only. See below |
 
 ### Employee request form (`/employee-requests`)
 - The employee types their company ID and sees their name, position and leave days left. Pay and loans are never shown. The
@@ -167,6 +167,8 @@ Every item of the workbook, by row. Where it differs from the sections above, th
   the Leave page. **This replaces the rule in Q6 that short notice was refused.** The approver sees both in red and approves
   with pay, approves without pay, or rejects.
 - Leave days per year come from the leave type unless HR sets other credits for the employee.
+- Overtime needs the date, hours and reason or project. The PM, the OM or HR approves it under HR › Overtime, and only then is it on
+  the time sheet and paid. The day needs an open payroll period. A request already waiting for that day is changed by HR, not here.
 - Cash advances and loans go to the PM, the OM, then the CEO. HR releases them. One open request of each kind at a time.
 - Emails: each approver when it is their turn; HR when a loan is ready to release; the employee when it is received, decided
   and released. The employee's address comes from their account, their org chart box, and the form.

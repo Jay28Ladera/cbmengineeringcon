@@ -13,7 +13,7 @@
     </div>
     <div class="auth-card wide" th:unless="${param.sent}">
       <h2>Employee requests</h2>
-      <p class="lead-text">Leave, cash advance or loan. Type your company ID to start. No login needed.</p>
+      <p class="lead-text">Leave, overtime, cash advance or loan. Type your company ID to start. No login needed.</p>
       <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
       <form th:action="@{/employee-requests}" method="post" enctype="multipart/form-data" data-compress="1600" data-request-form data-leave-check data-leave="{}" th:attr="data-lookup=@{/employee-requests/lookup}">
         <div class="field">
@@ -27,7 +27,8 @@
         </div>
         <div data-ready hidden>
           <div class="field d-flex flex-wrap gap-3" role="radiogroup" aria-label="Request" th:with="t=${type ?: param.type?.toString()}">
-            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LEAVE" th:checked="${t != 'LOAN' and t != 'CASH_ADVANCE'}" /> Leave</label>
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LEAVE" th:checked="${t != 'LOAN' and t != 'CASH_ADVANCE' and t != 'OVERTIME'}" /> Leave</label>
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="OVERTIME" th:checked="${t == 'OVERTIME'}" /> Overtime</label>
             <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="CASH_ADVANCE" th:checked="${t == 'CASH_ADVANCE'}" /> Cash advance</label>
             <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LOAN" th:checked="${t == 'LOAN'}" /> Loan</label>
           </div>
@@ -41,6 +42,14 @@
             <p class="leave-note" role="status" data-leave-note hidden></p>
             <div class="field mt-3"><label class="d-flex gap-2 align-items-center"><input type="checkbox" name="halfDay" value="true" /> Half day only</label></div>
           </div>
+          <div data-for="OVERTIME">
+            <div class="row g-3 field">
+              <div class="col-sm-6"><label class="form-label" for="lf11">Date <span class="req">*</span></label><input id="lf11" type="date" name="workDate" class="form-control" required th:value="${workDate}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf12">OT hours <span class="req">*</span></label><input id="lf12" type="number" name="hours" class="form-control" min="0.25" max="24" step="0.25" required th:value="${hours}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf13">From</label><input id="lf13" type="time" name="timeIn" class="form-control" th:value="${timeIn}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf14">To</label><input id="lf14" type="time" name="timeOut" class="form-control" th:value="${timeOut}" /></div>
+            </div>
+          </div>
           <div data-for="CASH_ADVANCE LOAN">
             <div class="row g-3 field">
               <div class="col-sm-6"><label class="form-label" for="lf8">Amount (₱) <span class="req">*</span></label><input id="lf8" type="number" name="amount" class="form-control" min="1" max="1000000" step="0.01" required th:value="${amount}" /></div>
@@ -48,12 +57,13 @@
             </div>
             <p class="form-hint" data-for="CASH_ADVANCE">A cash advance is deducted in full on the next cut-off after it is released.</p>
           </div>
-          <div class="field"><label class="form-label" for="lf6">Reason <span class="req">*</span></label><textarea id="lf6" name="reason" class="form-control" rows="3" maxlength="600" required th:text="${reason}"></textarea></div>
+          <div class="field"><label class="form-label" for="lf6">Reason<span data-for="OVERTIME"> or project</span> <span class="req">*</span></label><textarea id="lf6" name="reason" class="form-control" rows="3" maxlength="600" required th:text="${reason}"></textarea></div>
           <div class="field" data-for="LEAVE"><label class="form-label" for="lf7">Medical certificate</label><input id="lf7" name="certificate" type="file" class="form-control" accept=".pdf,image/*" /><div class="form-hint">Sick leave needs one before it can be approved. HR can add it later. <span data-compress-status hidden></span></div></div>
           <div class="field"><label class="form-label" for="lf10">Your email</label><input id="lf10" type="email" name="email" class="form-control" maxlength="160" autocomplete="email" th:value="${email}" /><div class="form-hint">The answer is sent here.</div></div>
           <div hidden aria-hidden="true"><label for="lf0">Website</label><input id="lf0" name="website" tabindex="-1" autocomplete="off" /></div>
           <button type="submit" class="btn btn-primary btn-block">File leave</button>
           <p class="auth-note" data-for="LEAVE">The Operations Manager, HR or your Project Manager approves it.</p>
+          <p class="auth-note" data-for="OVERTIME">Your Project Manager, the Operations Manager or HR approves it. It is paid once it is approved.</p>
           <p class="auth-note" data-for="CASH_ADVANCE LOAN">Approved by the Project Manager, the Operations Manager, then the CEO. HR releases the money.</p>
         </div>
       </form>

@@ -37,6 +37,9 @@ public class OtRequest {
     @Column(name = "decided_by", length = 120) private String decidedBy;
     @Column(name = "decided_at") private LocalDateTime decidedAt;
 
+    /** Where to send the answer when it was filed on the request form, besides the employee's own address. */
+    @Column(name = "contact_email", length = 160) public String contactEmail;
+
     public boolean isPending() { return "PENDING".equals(status); }
 
     public boolean isFromLogs() { return source == null || "LOGS".equals(source); }
