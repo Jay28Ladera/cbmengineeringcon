@@ -20,7 +20,9 @@ public class PurchasingService {
                        Map<Long, Long> winners, Map<Long, BigDecimal> supplierTotals, BigDecimal awardedTotal,
                        Map<Long, Integer> quotedCount, Map<Long, BigDecimal> chosenBySupplier,
                        BigDecimal cheapestTotal, BigDecimal highestTotal, Long bestSingleSupplier, BigDecimal bestSingleTotal,
-                       int unpricedItems, Map<String, String> brands, Set<String> notAvailable) {
+                       int unpricedItems, Map<String, String> brands, Set<String> notAvailable, Map<String, BigDecimal> typedPrices) {
+        /** The price as the supplier quoted it, before any VAT added to compare. */
+        public BigDecimal typedPrice(Long itemId, Long supplierId) { return typedPrices.get(itemId + "|" + supplierId); }
         public String brand(Long itemId, Long supplierId) { return brands.get(itemId + "|" + supplierId); }
         /** The supplier said they don't carry this item. */
         public boolean isNotAvailable(Long itemId, Long supplierId) { return notAvailable.contains(itemId + "|" + supplierId); }
@@ -79,13 +81,16 @@ public class PurchasingService {
     public Grid grid(Canvass c) {
         List<CanvassItem> its = items.findByCanvassIdOrderBySortOrderAscIdAsc(c.id);
         List<CanvassSupplier> sups = canvassSuppliers.findByCanvassIdOrderByIdAsc(c.id);
-        Map<String, BigDecimal> prices = new HashMap<>();
+        Map<String, BigDecimal> prices = new HashMap<>(), typed = new HashMap<>();
+        Set<Long> plusVat = new HashSet<>();
+        for (CanvassSupplier s : sups) if (s.isVatAdded()) plusVat.add(s.supplierId);
         Map<String, String> brands = new HashMap<>();
         Set<String> na = new HashSet<>();
         for (CanvassQuote q : quotes.findByCanvassId(c.id)) {
             String k = q.itemId + "|" + q.supplierId;
             if (q.brand != null && !q.brand.isBlank()) brands.put(k, q.brand);
-            if (q.isNotAvailable()) na.add(k); else prices.put(k, q.unitPrice);
+            if (q.isNotAvailable()) na.add(k);
+            else { typed.put(k, q.unitPrice); prices.put(k, plusVat.contains(q.supplierId) ? q.unitPrice.multiply(new BigDecimal("1.12")) : q.unitPrice); }
         }
         Map<Long, Long> winners = new HashMap<>();
         Map<Long, BigDecimal> totals = new LinkedHashMap<>();
@@ -123,7 +128,7 @@ public class PurchasingService {
             if (bestTotal == null || t.compareTo(bestTotal) < 0) { bestTotal = t; best = s.supplierId; }
         }
         return new Grid(c, its, sups, prices, winners, totals, awarded.setScale(2, RoundingMode.HALF_UP), count, chosen,
-                cheapest.setScale(2, RoundingMode.HALF_UP), highest.setScale(2, RoundingMode.HALF_UP), best, bestTotal, unpriced, brands, na);
+                cheapest.setScale(2, RoundingMode.HALF_UP), highest.setScale(2, RoundingMode.HALF_UP), best, bestTotal, unpriced, brands, na, typed);
     }
 
     /**
@@ -133,7 +138,7 @@ public class PurchasingService {
     @Transactional
     public void saveSupplierQuote(Canvass c, Long supplierId, String quoteRef, LocalDate quoteDate, Integer deliveryDays,
                                   LocalDate validUntil, String terms, Map<Long, BigDecimal> itemPrices, String by) {
-        saveSupplierQuote(c, supplierId, quoteRef, quoteDate, deliveryDays, validUntil, terms, null, null, null, false, itemPrices, Map.of(), Set.of(), by);
+        saveSupplierQuote(c, supplierId, quoteRef, quoteDate, deliveryDays, validUntil, terms, null, false, null, null, false, itemPrices, Map.of(), Set.of(), by);
     }
 
     /**
@@ -142,14 +147,15 @@ public class PurchasingService {
      */
     @Transactional
     public void saveSupplierQuote(Canvass c, Long supplierId, String quoteRef, LocalDate quoteDate, Integer deliveryDays,
-                                  LocalDate validUntil, String terms, Boolean vatInclusive, String paymentMode, Integer termDays, boolean pdc,
+                                  LocalDate validUntil, String terms, Boolean vatInclusive, boolean vatAdded, String paymentMode, Integer termDays, boolean pdc,
                                   Map<Long, BigDecimal> itemPrices, Map<Long, String> itemBrands, Set<Long> notAvailableItems, String by) {
         requireDraft(c);
         CanvassSupplier cs = canvassSuppliers.findByCanvassIdOrderByIdAsc(c.id).stream().filter(x -> x.supplierId.equals(supplierId)).findFirst().orElse(null);
         if (cs == null) { cs = new CanvassSupplier(); cs.canvassId = c.id; cs.supplierId = supplierId; }
         cs.quoteRef = cut(quoteRef, 60); cs.quoteDate = quoteDate; cs.deliveryDays = deliveryDays == null || deliveryDays < 0 ? null : deliveryDays;
         cs.validUntil = validUntil; cs.terms = cut(terms, 300);
-        cs.vatInclusive = vatInclusive;
+        cs.vatInclusive = vatAdded ? null : vatInclusive;
+        cs.vatAdded = vatAdded ? Boolean.TRUE : null;
         cs.paymentMode = "CASH".equals(paymentMode) || "CHEQUE".equals(paymentMode) ? paymentMode : null;
         cs.termDays = termDays == null || termDays < 0 ? null : termDays;
         cs.pdc = pdc ? Boolean.TRUE : null;
@@ -175,7 +181,7 @@ public class PurchasingService {
             if (q == null) { q = new CanvassQuote(); q.canvassId = c.id; q.itemId = it.id; q.supplierId = supplierId; }
             q.unitPrice = p.setScale(2, RoundingMode.HALF_UP); q.notAvailable = null; q.brand = brand;
             quotes.save(q);
-            inventory.recordPrice(it.materialId, it.description, supplierId, q.unitPrice, it.unit, quoteDate == null ? LocalDate.now() : quoteDate, "CANVASS", c.number, by);
+            inventory.recordPrice(it.materialId, it.description, supplierId, vatAdded ? q.unitPrice.multiply(new BigDecimal("1.12")).setScale(2, RoundingMode.HALF_UP) : q.unitPrice, it.unit, quoteDate == null ? LocalDate.now() : quoteDate, "CANVASS", c.number, by);
         }
     }
 
@@ -217,9 +223,18 @@ public class PurchasingService {
         return createCanvass(title, jobOrderId, neededBy, notes, null, by);
     }
 
+    /** An MRF number is canvassed once. */
+    private void requireNewMrNo(String mrNo, Long canvassId) {
+        if (blank(mrNo)) return;
+        canvasses.findFirstByMrNoIgnoreCaseOrderByIdAsc(cut(mrNo.trim(), 40)).filter(x -> !x.id.equals(canvassId)).ifPresent(x -> {
+            throw new IllegalStateException("MRF # " + mrNo.trim() + " is already on canvass " + x.number + ". Each MRF number is used once.");
+        });
+    }
+
     @Transactional
     public Canvass createCanvass(String title, Long jobOrderId, LocalDate neededBy, String notes, String mrNo, String by) {
         Canvass c = new Canvass();
+        requireNewMrNo(mrNo, null);
         c.number = nextCanvassNumber();
         c.title = title; c.jobOrderId = jobOrderId; c.neededBy = neededBy; c.notes = notes; c.createdBy = by;
         c.mrNo = blank(mrNo) ? null : cut(mrNo.trim(), 40);
@@ -242,6 +257,7 @@ public class PurchasingService {
     @Transactional
     public void saveHeader(Canvass c, String title, Long jobOrderId, LocalDate neededBy, String mrNo) {
         requireDraft(c);
+        requireNewMrNo(mrNo, c.id);
         if (!blank(title)) c.title = cut(title.trim(), 200);
         c.jobOrderId = jobOrderId; c.neededBy = neededBy;
         c.mrNo = blank(mrNo) ? null : cut(mrNo.trim(), 40);
@@ -394,12 +410,13 @@ public class PurchasingService {
             CanvassSupplier csRow = g.supplierRow(e.getKey());
             if (csRow != null) {
                 po.paymentMode = csRow.paymentMode; po.termDays = csRow.termDays; po.pdc = csRow.pdc;
-                po.vatInclusive = csRow.vatInclusive != null ? csRow.vatInclusive : (s != null && s.isVat() && !s.isVatEx() ? Boolean.TRUE : null);
+                if (csRow.isVatAdded()) { po.vatInclusive = Boolean.FALSE; po.taxRate = BigDecimal.valueOf(12); }
+                else po.vatInclusive = csRow.vatInclusive != null ? csRow.vatInclusive : (s != null && s.isVat() && !s.isVatEx() ? Boolean.TRUE : null);
             }
             if (s != null && s.isVatEx() && po.vatInclusive == null) po.taxRate = BigDecimal.valueOf(12);
             CanvassSupplier row = g.supplierRow(e.getKey());
             String pay = row == null ? "" : row.paymentSummary();
-            String vat = row == null || row.vatInclusive == null ? "" : (row.vatInclusive ? "VAT inclusive" : "Non-VAT");
+            String vat = row != null && row.isVatAdded() ? "Plus 12% VAT" : row == null || row.vatInclusive == null ? "" : (row.vatInclusive ? "VAT inclusive" : "Non-VAT");
             po.notes = "From canvass " + c.number + (c.mrNo == null ? "" : " (MRF # " + c.mrNo + ")")
                     + (pay.isEmpty() ? "" : ". Payment: " + pay) + (vat.isEmpty() ? "" : ". " + vat)
                     + (blank(terms.get(e.getKey())) ? "" : ". Supplier terms: " + terms.get(e.getKey()));
@@ -408,7 +425,7 @@ public class PurchasingService {
             for (CanvassItem it : e.getValue()) {
                 PurchaseOrderLine l = new PurchaseOrderLine();
                 l.poId = po.id; l.materialId = it.materialId; l.description = it.description; l.qty = it.qty; l.unit = it.unit;
-                l.unitPrice = g.price(it.id, e.getKey()); l.sortOrder = n++;
+                l.unitPrice = g.typedPrice(it.id, e.getKey()); l.sortOrder = n++;
                 lines.save(l);
             }
             made.add(po);

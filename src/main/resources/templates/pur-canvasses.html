@@ -19,10 +19,11 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
       <section class="panel">
-        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>All canvasses <span class="count-badge" th:text="${pager.total}">0</span></h2></div>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>All canvasses <span class="count-badge" th:text="${pager.total}">0</span></h2>
+          <form class="search-input" method="get" th:action="@{/Purchasing/Canvasses}" role="search"><i class="bi bi-search"></i><input type="search" name="q" th:value="${q}" class="form-control" placeholder="Supplier quote no., supplier, MRF #… (Enter)" aria-label="Search canvasses" /></form></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
           <table class="data-table">
-            <thead><tr><th>Seq #</th><th>MRF #</th><th>For</th><th>Job order</th><th class="num">Items</th><th class="num">Suppliers</th><th>Needed by</th><th>Status</th></tr></thead>
+            <thead><tr><th>Seq #</th><th>MRF #</th><th>For</th><th>Job order</th><th class="num">Items</th><th class="num">Suppliers</th><th>Supplier quote nos.</th><th>Needed by</th><th>Status</th></tr></thead>
             <tbody>
               <tr th:each="r : ${rows}" th:with="c=${r.canvass()}" class="row-link" th:attr="data-href=@{/Purchasing/Canvasses/{id}(id=${c.id})}">
                 <td><a class="mono" th:href="@{/Purchasing/Canvasses/{id}(id=${c.id})}" th:text="${c.number}"></a></td>
@@ -31,6 +32,7 @@
                 <td th:text="${r.job() != null ? r.job().label : 'Warehouse stock'}"></td>
                 <td class="num" th:text="${r.items()}"></td>
                 <td class="num" th:text="${r.suppliers()}"></td>
+                <td class="small"><div th:each="x : ${r.quoteRefs()}" th:text="${x}"></div><span th:if="${#lists.isEmpty(r.quoteRefs())}">—</span></td>
                 <td th:text="${c.neededBy != null ? #temporals.format(c.neededBy, 'MMM d, yyyy') : '—'}"></td>
                 <td><span class="status" th:classappend="${'status-cv-' + #strings.toLowerCase(c.status)}" th:text="${#strings.replace(c.status, '_', ' ')}"></span></td>
               </tr>
@@ -38,7 +40,7 @@
           </table>
         </div>
         <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
-        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><h3>No canvasses yet</h3><p>Start one when you need prices for a list of materials.</p></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><h3 th:text="${q != '' ? 'Nothing matches “' + q + '”' : 'No canvasses yet'}">No canvasses yet</h3><p>Start one when you need prices for a list of materials.</p></div>
       </section>
 
       <dialog class="app-dialog app-dialog-sm" id="newCanvass" aria-labelledby="ncTitle">
@@ -50,8 +52,8 @@
               <select id="c2" name="jobOrderId" class="form-select"><option value="">Warehouse stock (no job order)</option><option th:each="j : ${jobOrders}" th:value="${j.id()}" th:text="${j.label}"></option></select></div>
             <div class="row g-3">
               <div class="col-6"><label class="form-label" for="c3">Needed by</label><input id="c3" name="neededBy" type="date" class="form-control" /></div>
-              <div class="col-6"><label class="form-label" for="c4">MRF #</label><input id="c4" name="mrNo" class="form-control" maxlength="40" placeholder="Material request no." /></div>
-              <div class="col-12"><label class="form-label" for="c4">Notes</label><input id="c4" name="notes" class="form-control" maxlength="1000" /></div>
+              <div class="col-6"><label class="form-label" for="c4">MRF #</label><input id="c4" name="mrNo" class="form-control" maxlength="40" placeholder="Material request no." /><div class="form-text">Used once. No repeats.</div></div>
+              <div class="col-12"><label class="form-label" for="c5">Notes</label><input id="c5" name="notes" class="form-control" maxlength="1000" /></div>
             </div>
           </div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="newCanvass">Cancel</button><button type="submit" class="btn btn-primary">Create</button></footer>

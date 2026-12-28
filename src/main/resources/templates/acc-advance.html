@@ -18,7 +18,7 @@
       <div th:if="${a.overdue}" class="alert alert-warning mb-3" th:text="${'Liquidation was due ' + #temporals.format(a.dueDate, 'MMM d, yyyy') + '.'}"></div>
       <div th:if="${a.status == 'VOID'}" class="alert alert-secondary mb-3" th:text="${'Voided: ' + a.voidReason}"></div>
 
-      <form th:if="${a.open}" th:action="@{/Accounting/PettyCash/advance/{id}/liquidate(id=${a.id})}" method="post" class="panel mb-4" data-ca-form th:attr="data-amount=${a.amount}">
+      <form th:if="${a.open}" th:action="@{/Accounting/PettyCash/advance/{id}/liquidate(id=${a.id})}" method="post" enctype="multipart/form-data" data-compress="2200" class="panel mb-4" data-ca-form th:attr="data-amount=${a.amount}">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Liquidate with receipts</h2><button class="btn btn-sm btn-outline" type="button" data-add-row="caLines"><i class="bi bi-plus-lg"></i>Add receipt</button></div>
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Description</th><th style="width:240px">Account</th><th style="width:200px">Job</th><th style="width:130px">OR no.</th><th class="money" style="width:140px">Amount</th><th style="width:40px"></th></tr></thead>
@@ -44,6 +44,10 @@
             <div class="grand"><span data-ca="how">Deduct from pay</span><span data-ca="left">0.00</span></div>
           </div>
         </div>
+        <div class="panel-body border-top">
+          <label class="form-label" for="l9">Receipts <span class="req" th:if="${@attachments.isRequired()}">*</span></label>
+          <input class="form-control" id="l9" type="file" name="receipts" accept="image/*,application/pdf" multiple />
+          <div class="form-hint">A photo or scan of every receipt listed above. Not needed when they are already attached to this advance, or when all the money is returned. <span class="text-muted" data-compress-status hidden></span></div></div>
         <div class="panel-body border-top d-flex justify-content-end"><button class="btn btn-primary" type="submit"><i class="bi bi-check2-circle"></i>Liquidate</button></div>
       </form>
 

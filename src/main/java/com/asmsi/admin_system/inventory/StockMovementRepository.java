@@ -9,6 +9,7 @@ public interface StockMovementRepository extends JpaRepository<StockMovement, Lo
     List<StockMovement> findByMaterialIdOrderByIdDesc(Long materialId);
     List<StockMovement> findByJobOrderIdOrderByIdDesc(Long jobOrderId);
     boolean existsByMaterialId(Long materialId);
+    List<StockMovement> findByRefNoInOrderByIdAsc(java.util.Collection<String> refNos);
     @Query("select m.jobOrderId, sum(m.qty * m.unitCost) from StockMovement m where m.jobOrderId is not null group by m.jobOrderId")
     List<Object[]> costByJobOrder();
     /** Net quantity moved per material for one job order: issues are negative, returns and voids positive. */

@@ -148,7 +148,7 @@
       <div class="role">Approved By:</div>
       <div class="img"><img th:if="${so.approvedSigUrl != null}" th:src="${so.approvedSigUrl}" alt="" /></div>
       <div class="line" th:text="${so.approvedBy != null ? so.approvedBy + ' – ' + so.approvedTitle : ' '}"></div>
-      <div class="when" th:text="${so.approvedAt != null ? 'Approved via portal · ' + #temporals.format(so.approvedAt, 'MMM d, yyyy h:mm a') : 'QS / QA / Project Engineer'}"></div>
+      <div class="when" th:text="${so.approvedAt != null ? 'Approved via portal · ' + #temporals.format(so.approvedAt, 'MMM d, yyyy h:mm a') : 'Operations Manager'}"></div>
     </div>
     <div class="sign">
       <div class="role">Noted &amp; Approved By:</div>

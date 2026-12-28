@@ -53,6 +53,14 @@
           </section>
         </div>
         <div class="col-lg-4">
+          <section class="panel mb-3" th:unless="${#lists.isEmpty(missingUsual)}">
+            <div class="panel-header"><h2 class="panel-title"><i class="bi bi-flag"></i>Usual Philippine holidays</h2></div>
+            <form class="panel-body" th:action="@{/HR/Holidays/usual}" method="post">
+              <input type="hidden" name="year" th:value="${year}" />
+              <p class="small text-muted" th:text="${'Not on the list: ' + #strings.listJoin(missingUsual, ', ') + '.'}"></p>
+              <button class="btn btn-outline" type="submit"><i class="bi bi-plus-lg"></i>Add them</button>
+            </form>
+          </section>
           <section class="panel">
             <div class="panel-header"><h2 class="panel-title"><i class="bi bi-plus-circle"></i>Add holiday</h2></div>
             <form class="panel-body" th:action="@{/HR/Holidays}" method="post">

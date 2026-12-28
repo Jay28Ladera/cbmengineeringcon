@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Evaluation')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Evaluation">
+      <div class="page-header">
+        <div><div class="page-eyebrow"><a th:href="@{/HR/Evaluations}">Evaluations</a></div><h1 class="page-title" th:text="${employee.fullName}"></h1>
+          <p class="page-sub" th:text="${(employee.position ?: 'No position') + (employee.department != null ? ' · ' + employee.department : '')}"></p></div>
+        <div class="page-actions"><button type="button" class="btn btn-ghost" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="kpi-grid mb-4" th:unless="${#lists.isEmpty(list)}" th:with="v=${list[0]}">
+        <div class="kpi"><div class="kpi-label">Overall grade<i class="bi bi-award"></i></div><div class="kpi-value" th:text="${v.gradeText()}"></div><div class="kpi-note" th:text="${v.rating() + ' · ' + #temporals.format(v.evaluatedOn, 'MMM d, yyyy')}"></div></div>
+      </div>
+      <form class="panel mb-4 no-print" th:action="@{/HR/Evaluations/employee/{id}(id=${employee.id})}" method="post" data-eval-form>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-pencil-square"></i>New evaluation</h2><span>Overall grade: <b data-eval-grade>—</b></span></div>
+        <div class="panel-body">
+          <div class="row g-3 mb-3">
+            <div class="col-md-3"><label class="form-label" for="ev1">Date</label><input id="ev1" type="date" name="evaluatedOn" class="form-control" th:value="${today}" th:max="${today}" /></div>
+            <div class="col-md-5"><label class="form-label" for="ev2">Period covered</label><input id="ev2" name="periodLabel" class="form-control" maxlength="80" placeholder="e.g. July to December 2026" /></div>
+          </div>
+          <div class="table-wrap"><table class="data-table">
+            <thead><tr><th>Criterion</th><th class="num">Weight</th><th th:each="n : ${#numbers.sequence(1, 5)}" class="text-center" th:text="${n}" th:title="${n == 1 ? 'Poor' : (n == 5 ? 'Excellent' : '')}"></th></tr></thead>
+            <tbody><tr th:each="c, i : ${criteria}" th:attr="data-weight=${c.rate()}">
+              <td th:text="${c.name()}"></td><td class="num" th:text="${c.rate().stripTrailingZeros().toPlainString()}"></td>
+              <td th:each="n : ${#numbers.sequence(1, 5)}" class="text-center"><input type="radio" th:name="${'score_' + i.index}" th:value="${n}" required th:attr="aria-label=${c.name() + ': ' + n + ' of 5'}" /></td></tr></tbody>
+          </table></div>
+          <p class="form-hint">1 is poor, 5 is excellent. The criteria and weights are set in Admin › Settings › Defaults.</p>
+          <div class="row g-3">
+            <div class="col-md-4"><label class="form-label" for="ev3">Strengths</label><textarea id="ev3" name="strengths" class="form-control" rows="3" maxlength="1500"></textarea></div>
+            <div class="col-md-4"><label class="form-label" for="ev4">To improve</label><textarea id="ev4" name="improve" class="form-control" rows="3" maxlength="1500"></textarea></div>
+            <div class="col-md-4"><label class="form-label" for="ev5">Suggestions</label><textarea id="ev5" name="suggestions" class="form-control" rows="3" maxlength="1500" placeholder="Training, new role, increase…"></textarea></div>
+          </div>
+        </div>
+        <div class="panel-footer d-flex justify-content-end"><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save evaluation</button></div>
+      </form>
+      <section class="panel mb-4" th:each="v : ${list}">
+        <div class="panel-header"><h2 class="panel-title"><span th:text="${#temporals.format(v.evaluatedOn, 'MMM d, yyyy') + (v.periodLabel != null ? ' · ' + v.periodLabel : '')}"></span> <span class="status" th:classappend="${v.tone()}" th:text="${v.gradeText() + ' · ' + v.rating()}"></span></h2>
+          <form class="no-print" th:action="@{/HR/Evaluations/{id}/delete(id=${v.id})}" method="post" data-confirm="Remove this evaluation?" data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove"><i class="bi bi-trash"></i></button></form></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Criterion</th><th class="num">Score</th><th class="num">Points</th></tr></thead>
+          <tbody><tr th:each="s : ${v.scoreList()}"><td th:text="${s.name()}"></td><td class="num" th:text="${s.score() + ' of 5'}"></td><td class="num" th:text="${s.points.stripTrailingZeros().toPlainString() + ' of ' + s.weight().stripTrailingZeros().toPlainString()}"></td></tr></tbody></table></div>
+        <div class="panel-body small">
+          <p class="mb-1" th:if="${v.strengths}"><b>Strengths:</b> <span class="pre-line" th:text="${v.strengths}"></span></p>
+          <p class="mb-1" th:if="${v.improve}"><b>To improve:</b> <span class="pre-line" th:text="${v.improve}"></span></p>
+          <p class="mb-1" th:if="${v.suggestions}"><b>Suggestions:</b> <span class="pre-line" th:text="${v.suggestions}"></span></p>
+          <span class="text-muted" th:text="${'Evaluated by ' + (v.evaluatedBy ?: '—')}"></span></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -20,6 +20,12 @@ public class UserAccess {
     @Column(length = 400)
     private String modules = "";
 
+    /** Pages switched off inside those modules, used when not following the department. */
+    @Column(name = "pages_off", length = 3000)
+    private String pagesOff;
+    public String getPagesOff() { return pagesOff; }
+    public void setPagesOff(String v) { pagesOff = v; }
+
     /** Account created from the org chart, waiting for the person to set a password. */
     @Column(name = "invite_pending", nullable = false)
     private boolean invitePending = false;

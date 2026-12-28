@@ -22,6 +22,12 @@ public class DepartmentAccess {
     @Column(length = 400)
     private String modules = "";
 
+    /** Pages switched off inside those modules (paths of the menu, comma-separated). */
+    @Column(name = "pages_off", length = 3000)
+    private String pagesOff;
+    public String getPagesOff() { return pagesOff; }
+    public void setPagesOff(String v) { pagesOff = v; }
+
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 

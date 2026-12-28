@@ -29,7 +29,12 @@ public class AccessInterceptor implements HandlerInterceptor {
      * time sheets, holidays and leave filing.
      */
     private static final java.util.List<String> ADMIN_ONLY = java.util.List.of(
-            "/hr/paysheets", "/hr/payrollsettings", "/hr/loans", "/hr/leave/credits", "/hr/leave/kinds");
+            "/hr/paysheets", "/hr/payrollsettings");
+    /** Leave credits and kinds: any administrator. */
+    private static final java.util.List<String> ADMIN_PAGES = java.util.List.of("/hr/leave/credits", "/hr/leave/kinds");
+    private static final java.util.List<com.asmsi.admin_system.service.FlowService.Step> LOAN_STEPS = java.util.List.of(
+            com.asmsi.admin_system.service.FlowService.Step.LOAN_PM, com.asmsi.admin_system.service.FlowService.Step.LOAN_OM,
+            com.asmsi.admin_system.service.FlowService.Step.LOAN_CEO);
     private static final java.util.regex.Pattern ADMIN_ONLY_ACTIONS = java.util.regex.Pattern.compile(
             "^/hr/payrollperiod/\\d+/(lock|unlock|delete)$");
     /** Approving leave and overtime: the people set in Users (PM, Operations Manager, GM) or an administrator. */
@@ -60,23 +65,38 @@ public class AccessInterceptor implements HandlerInterceptor {
         // Public quote form posts here without signing in; it's matched by /Clients/public.
         if (path.equalsIgnoreCase("/Clients/public") || path.equalsIgnoreCase("/inquiries/public")) return true;
 
-        if (adminOnly(path) && !AccessService.isAdminRole(user.getRole())) {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Rates, pay sheets and payroll approvals are for administrators only.");
+        if (adminOnly(path) && !flows.payroll(user)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Pay sheets, payroll locking and pay rules are only for the people set in Users (Joan and Carl).");
             return false;
         }
         String p = path.toLowerCase();
         if (p.endsWith("/")) p = p.substring(0, p.length() - 1);
+        for (String a : ADMIN_PAGES) if ((p.equals(a) || p.startsWith(a + "/")) && !AccessService.isAdminRole(user.getRole())) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Leave credits and kinds are set by the administrators.");
+            return false;
+        }
+        if ((p.equals("/accounting/dashboard") || p.equals("/reports/netprofit")) && !flows.can(user, com.asmsi.admin_system.service.FlowService.Step.ACCT_DASHBOARD)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "The accounting dashboard and the net profit report are only for the people set in Users (Carl and Joan).");
+            return false;
+        }
+        if (p.equals("/hr/loans") || p.startsWith("/hr/loans/"))
+            for (var s : LOAN_STEPS) if (flows.can(user, s)) return true; // loan approvers may not have the HR module
         boolean leavePage = LEAVE_PAGE.matcher(p).matches(), otPage = OT_PAGE.matcher(p).matches();
         if (leavePage || otPage) {
             boolean approver = flows.canOrAdmin(user, leavePage ? com.asmsi.admin_system.service.FlowService.Step.LEAVE_APPROVE
                     : com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE);
             if (approver) return true; // opens the page even without the HR module
             if (LEAVE_DECISION.matcher(p).matches() || OT_DECISION.matcher(p).matches()) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN, "HR encodes leave and overtime; the person set in Users approves them.");
+                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Leave and overtime are approved by the people set in Users.");
                 return false;
             }
         }
-        if (accessService.current(user, request.getSession(false)).can(module)) return true;
+        var mine = accessService.current(user, request.getSession(false));
+        if (mine.can(module) && !mine.opens(path)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "This page is switched off for you. An administrator can change it in Users or Department Access.");
+            return false;
+        }
+        if (mine.can(module)) return true;
         response.sendError(HttpServletResponse.SC_FORBIDDEN, "Your access does not include " + module.getLabel() + ".");
         return false;
     }

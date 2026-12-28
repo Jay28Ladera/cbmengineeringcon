@@ -18,7 +18,7 @@
       </div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
-      <form th:action="@{/Accounting/Payables}" method="post" data-bill-form>
+      <form th:action="@{/Accounting/Payables}" method="post" data-bill-form enctype="multipart/form-data" data-compress="2200">
         <input type="hidden" name="poId" th:value="${po != null ? po.id : ''}" />
         <section class="panel mb-4">
           <div class="panel-body">
@@ -93,6 +93,7 @@
             </div>
           </div>
         </section>
+        <section class="panel mb-4"><div class="panel-body"><div th:replace="~{fragments/receipt :: field('bf-receipt', 'Invoice or receipt', 'A clear photo or scanned PDF.')}"></div></div></section>
         <div class="d-flex justify-content-end gap-2">
           <a class="btn btn-ghost" th:href="${po != null} ? @{/Purchasing/Procurements/{id}(id=${po.id})} : @{/Accounting/Payables}">Cancel</a>
           <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Record bill</button>

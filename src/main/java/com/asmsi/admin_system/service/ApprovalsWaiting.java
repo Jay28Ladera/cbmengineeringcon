@@ -40,6 +40,8 @@ public class ApprovalsWaiting {
         if (mine.contains(Step.MRF_APPROVE)) { signer = true; waiting += ((Number) w[1]).longValue(); }
         if (mine.contains(Step.OT_APPROVE)) { signer = true; waiting += ((Number) w[2]).longValue(); }
         if (mine.contains(Step.LEAVE_APPROVE)) { signer = true; waiting += ((Number) w[3]).longValue(); }
+        Step[] more = {Step.MRF_FINAL, Step.LOAN_PM, Step.LOAN_OM, Step.LOAN_CEO};
+        for (int i = 0; i < more.length; i++) if (mine.contains(more[i])) { signer = true; waiting += ((Number) w[4 + i]).longValue(); }
         for (int step = 0; step < 3; step++) {
             boolean signs = n[9 + step] > 0 || (n[6 + step] == 0 && admin);
             if (signs) { signer = true; waiting += n[3 + step]; }

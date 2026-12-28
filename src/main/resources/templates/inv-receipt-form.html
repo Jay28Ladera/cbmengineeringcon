@@ -15,7 +15,7 @@
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
-      <form th:action="@{/Inventory/StockReceiving}" method="post" class="panel">
+      <form th:action="@{/Inventory/StockReceiving}" method="post" class="panel" enctype="multipart/form-data" data-compress="2200">
         <input type="hidden" name="poId" th:value="${po != null ? po.id : ''}" />
         <div class="panel-body">
           <div class="row g-3">
@@ -23,13 +23,14 @@
             <div class="col-md-2"><label class="form-label" for="r1">Received on</label><input id="r1" type="date" name="receivedOn" class="form-control" th:value="${today}" /></div>
             <div class="col-md-2"><label class="form-label" for="r2">DR no.</label><input id="r2" name="drNumber" class="form-control" maxlength="60" placeholder="Delivery receipt" /></div>
             <div class="col-md-2"><label class="form-label" for="r3">Invoice no.</label><input id="r3" name="invoiceNumber" class="form-control" maxlength="60" /></div>
+            <div class="col-md-3"><label class="form-label" for="r7">Put in location</label><select id="r7" name="officeId" class="form-select"><option th:each="p : ${places}" th:value="${p.id}" th:selected="${p.id == mainPlace}" th:text="${p.name}"></option></select></div>
             <div class="col-md-3"><label class="form-label" for="r4">Warehouseman (received by) <span class="req">*</span></label><input id="r4" name="receivedBy" class="form-control" maxlength="120" required th:value="${username}" /></div>
           </div>
         </div>
         <div class="table-wrap">
           <table class="data-table line-table" th:attr="data-lines=${po == null ? '' : null}">
-            <thead><tr><th>Material</th><th th:if="${po}">PO item</th><th th:if="${po}" class="num">Still due</th><th style="width:120px" class="num">Qty received</th><th style="width:140px" class="num">Unit cost (₱)</th><th style="width:130px" class="money">Amount</th><th th:unless="${po}" style="width:44px"></th></tr></thead>
-            <tbody>
+            <thead><tr><th>Material</th><th th:if="${po}">PO item</th><th th:if="${po}" class="num">Still due</th><th style="width:150px">Brand</th><th style="width:120px" class="num">Qty received</th><th style="width:140px" class="num">Unit cost (₱)</th><th style="width:130px" class="money">Amount</th><th th:unless="${po}" style="width:44px"></th></tr></thead>
+            <tbody data-brand-lines>
               <tr th:each="l : ${poLines}" th:if="${l.remaining.signum() > 0}">
                 <td><input type="hidden" name="line_poline" th:value="${l.id}" />
                   <select name="line_material" class="form-select form-select-sm material-pick"><option value="">Choose material…</option>
@@ -37,12 +38,14 @@
                   <div class="form-hint" th:if="${l.materialId == null}">Free-text PO item: choose the material it goes into.</div></td>
                 <td th:text="${l.description}"></td>
                 <td class="num text-nowrap" th:text="${l.remaining.stripTrailingZeros().toPlainString() + ' ' + l.unit}"></td>
+                <td><input name="line_brand" class="form-control form-control-sm" maxlength="80" aria-label="Brand" /></td>
                 <td><input name="line_qty" class="form-control form-control-sm num q" th:value="${l.remaining.stripTrailingZeros().toPlainString()}" inputmode="decimal" /></td>
                 <td><input name="line_cost" class="form-control form-control-sm num p" th:value="${l.unitPrice.toPlainString()}" inputmode="decimal" /></td>
                 <td class="money amt"></td>
               </tr>
               <tr th:unless="${po}">
                 <td><input type="hidden" name="line_poline" value="" /><select name="line_material" class="form-select form-select-sm material-pick"><option value="">Choose material…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-name=${m.name},data-cost=${m.lastCost}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><input name="line_brand" class="form-control form-control-sm" maxlength="80" aria-label="Brand" /></td>
                 <td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" /></td>
                 <td><input name="line_cost" class="form-control form-control-sm num p" inputmode="decimal" /></td>
                 <td class="money amt"></td>
@@ -52,6 +55,7 @@
             <template th:unless="${po}">
               <tr>
                 <td><input type="hidden" name="line_poline" value="" /><select name="line_material" class="form-select form-select-sm material-pick"><option value="">Choose material…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-name=${m.name},data-cost=${m.lastCost}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><input name="line_brand" class="form-control form-control-sm" maxlength="80" aria-label="Brand" /></td>
                 <td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" /></td>
                 <td><input name="line_cost" class="form-control form-control-sm num p" inputmode="decimal" /></td>
                 <td class="money amt"></td>
@@ -59,7 +63,7 @@
               </tr>
             </template>
             <tfoot><tr>
-              <td th:attr="colspan=${po != null ? 5 : 3}"><button th:unless="${po}" type="button" class="btn btn-sm btn-outline" data-add-line><i class="bi bi-plus-lg"></i>Add item</button><span th:if="${po}" class="small text-muted">Set a quantity to 0 for items that didn't arrive.</span></td>
+              <td th:attr="colspan=${po != null ? 6 : 4}"><button th:unless="${po}" type="button" class="btn btn-sm btn-outline" data-add-line><i class="bi bi-plus-lg"></i>Add item</button><span th:if="${po}" class="small text-muted">Set a quantity to 0 for items that didn't arrive.</span></td>
               <td class="money"><b data-lines-total>0.00</b></td><td th:unless="${po}"></td>
             </tr></tfoot>
           </table>
@@ -69,7 +73,8 @@
             <div class="col-md-5"><label class="form-label" for="r6">Released to</label>
               <select id="r6" name="deliveredTo" class="form-select"><option value="WAREHOUSE">Warehouse: keep in stock</option><option value="SITE" th:if="${job}" th:text="${'Project site: ' + job.label}"></option></select>
               <div class="form-hint" th:if="${job}">For the site, the warehouseman records it here and it's issued straight to the job order.</div></div>
-            <div class="col-md-7"><label class="form-label" for="r5">Notes</label><input id="r5" name="notes" class="form-control" maxlength="600" placeholder="e.g. 2 pcs dented, supplier to replace" /></div>
+            <div class="col-md-7"><label class="form-label" for="r8">Delivery receipt (DR) <span class="req" th:if="${appSettings.requireFiles}">*</span></label><input id="r8" class="form-control" type="file" name="files" multiple th:required="${appSettings.requireFiles}" /><div class="form-hint">A clear photo or scan. Each delivery becomes a new batch at its own price.</div></div>
+            <div class="col-md-12"><label class="form-label" for="r5">Notes</label><input id="r5" name="notes" class="form-control" maxlength="600" placeholder="e.g. 2 pcs dented, supplier to replace" /></div>
 
           </div>
         </div>

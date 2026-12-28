@@ -29,6 +29,8 @@ public class PayrollSettings {
     @Column(name = "holiday_needs_attendance") private Boolean holidayNeedsAttendance = Boolean.TRUE;
     /** How many late days in a calendar month are not deducted. 0 = every late counts. */
     @Column(name = "lates_allowed_month") private Integer latesAllowedMonth = 0;
+    /** Late by this many minutes or more on a working day = absent for that day. 0 = off. */
+    @Column(name = "late_absent_minutes") private Integer lateAbsentMinutes = 30;
     /** Night differential hours (10 PM – 6 AM) are read from the biometric logs. */
     @Column(name = "nd_from_logs") private Boolean ndFromLogs = Boolean.TRUE;
     /** OT read from the biometric logs waits for an admin's approval before it is paid. */
@@ -87,6 +89,8 @@ public class PayrollSettings {
     public void setHolidayNeedsAttendance(Boolean v) { holidayNeedsAttendance = v; }
     public int getLatesAllowedMonth() { return latesAllowedMonth == null ? 0 : Math.max(0, latesAllowedMonth); }
     public void setLatesAllowedMonth(Integer v) { latesAllowedMonth = v; }
+    public int getLateAbsentMinutes() { return lateAbsentMinutes == null ? 30 : Math.max(0, lateAbsentMinutes); }
+    public void setLateAbsentMinutes(Integer v) { lateAbsentMinutes = v; }
     public boolean isNdFromLogs() { return ndFromLogs == null || ndFromLogs; }
     public void setNdFromLogs(Boolean v) { ndFromLogs = v; }
     public boolean isWithholdTax() { return withholdTax != null && withholdTax; }

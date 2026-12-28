@@ -13,7 +13,7 @@ import java.util.*;
 
 import static com.asmsi.admin_system.service.MailLayout.esc;
 
-/** Material requests: site engineer files → Project Manager approves → QS starts the canvass. */
+/** Material requests: anyone files → Operations Manager approves → CEO approves → QS starts the canvass. */
 @Service
 public class MaterialRequestService {
 
@@ -34,13 +34,18 @@ public class MaterialRequestService {
         this.numbers = numbers; this.flows = flows; this.users = users; this.email = email; this.lookups = lookups;
     }
 
-    public boolean canApprove(User u) { return flows.canOrAdmin(u, Step.MRF_APPROVE); }
+    public boolean canApprove(User u) { return flows.canOrAdmin(u, Step.MRF_APPROVE) || flows.can(u, Step.MRF_FINAL); }
+    /** Whether this person can decide it at the step it is on now. */
+    public boolean canDecide(MaterialRequest r, User u) {
+        return r.isChecked() ? flows.can(u, Step.MRF_FINAL) : r.isPending() && flows.canOrAdmin(u, Step.MRF_APPROVE);
+    }
+    public String waitingFor(MaterialRequest r) { return flows.names(r.isChecked() ? Step.MRF_FINAL : Step.MRF_APPROVE); }
 
     /** Files a new request, or the revised version of a returned one, and tells the PM with the QS in copy. */
     @Transactional
     public MaterialRequest file(MaterialRequest r, Long jobOrderId, LocalDate neededBy, String notes, List<PurchasingService.LineInput> in, List<String> remarks, User by) {
         if (r.id != null && !r.isEditable()) throw new IllegalStateException(r.number + " is already " + r.getStatusLabel().toLowerCase() + " and can't be changed.");
-        if (r.id != null && !by.getId().equals(r.requestedById) && !canApprove(by)) throw new IllegalStateException("Only " + r.requestedBy + " or the Project Manager can change this request.");
+        if (r.id != null && !by.getId().equals(r.requestedById) && !canApprove(by)) throw new IllegalStateException("Only " + r.requestedBy + " or an approver can change this request.");
         List<MaterialRequestItem> keep = new ArrayList<>();
         for (int i = 0; i < in.size(); i++) {
             var l = in.get(i);
@@ -57,20 +62,30 @@ public class MaterialRequestService {
             r.number = numbers.nextNumber("pur_material_request", "MRF");
             r.requestedBy = by.getName(); r.requestedById = by.getId(); r.requestedAt = LocalDateTime.now();
         }
-        r.status = "PENDING"; r.returnNote = null; r.decidedBy = null; r.decidedAt = null;
+        r.status = "PENDING"; r.returnNote = null; r.decidedBy = null; r.decidedAt = null; r.checkedBy = null; r.checkedAt = null;
         requests.save(r);
         items.deleteAll(items.findByRequestIdOrderBySortOrderAscIdAsc(r.id));
         for (MaterialRequestItem it : keep) { it.requestId = r.id; items.save(it); }
 
         mail(flows.people(Step.MRF_APPROVE), canvassApprovals.signersOf(CanvassApprovalService.APPROVE), by, r, "Material request for approval",
-                esc(by.getName()) + " filed a material request. The Project Manager approves it, then the QS canvasses the items.");
+                esc(by.getName()) + " filed a material request. The Operations Manager approves it first, then the CEO, then the QS canvasses the items.");
         return r;
     }
 
     @Transactional
     public void decide(MaterialRequest r, boolean approve, String note, User by) {
-        if (!canApprove(by)) throw new IllegalStateException("Material requests are approved by " + flows.names(Step.MRF_APPROVE) + ".");
         if (!r.isPending()) throw new IllegalStateException(r.number + " is not waiting for approval.");
+        if (!canDecide(r, by)) throw new IllegalStateException(r.number + " is waiting for " + waitingFor(r) + ".");
+        if (approve && !r.isChecked()) {
+            r.checkedBy = by.getName(); r.checkedAt = LocalDateTime.now(); r.returnNote = null;
+            // someone ticked for both steps approves once
+            if (!(flows.assigned(Step.MRF_FINAL) && flows.can(by, Step.MRF_FINAL))) {
+                r.status = "CHECKED";
+                requests.save(r);
+                mail(flows.people(Step.MRF_FINAL), List.of(), by, r, "Material request for final approval", esc(by.getName()) + " approved this material request. It needs your final approval before the canvass.");
+                return;
+            }
+        }
         r.status = approve ? "APPROVED" : "RETURNED";
         r.returnNote = approve ? null : cut(note, 600);
         r.decidedBy = by.getName(); r.decidedAt = LocalDateTime.now();
@@ -85,7 +100,7 @@ public class MaterialRequestService {
     @Transactional
     public void cancel(MaterialRequest r, User by) {
         if (!r.isEditable()) throw new IllegalStateException(r.number + " can't be cancelled any more.");
-        if (!by.getId().equals(r.requestedById) && !canApprove(by)) throw new IllegalStateException("Only " + r.requestedBy + " or the Project Manager can cancel this request.");
+        if (!by.getId().equals(r.requestedById) && !canApprove(by)) throw new IllegalStateException("Only " + r.requestedBy + " or an approver can cancel this request.");
         r.status = "CANCELLED"; r.decidedBy = by.getName(); r.decidedAt = LocalDateTime.now();
         requests.save(r);
     }
@@ -93,7 +108,7 @@ public class MaterialRequestService {
     /** Starts the canvass with the requested items; the canvass shows the MRF number. */
     @Transactional
     public Canvass toCanvass(MaterialRequest r, User by) {
-        if (!r.isApproved()) throw new IllegalStateException("The Project Manager has to approve " + r.number + " first.");
+        if (!r.isApproved()) throw new IllegalStateException("The Operations Manager and the CEO have to approve " + r.number + " first.");
         var job = r.jobOrderId == null ? null : lookups.jobMap().get(r.jobOrderId);
         Canvass c = purchasing.createCanvass(cut("Materials for " + (job == null ? "warehouse stock" : job.label()), 200), r.jobOrderId, r.neededBy,
                 "From material request " + r.number + " by " + r.requestedBy + ".", r.number, by.getName());

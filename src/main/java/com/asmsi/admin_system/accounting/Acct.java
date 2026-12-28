@@ -50,5 +50,6 @@ public final class Acct {
     public static final String SUBCONTRACT_COSTS = "5030";
 
     public static final String INVENTORY_LOSSES = "6150";
+    public static final String MATERIALS_ADMIN = "6170";
     public static final String MISC_EXPENSE = "6190";
 }

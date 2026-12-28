@@ -29,6 +29,10 @@ public interface JobOrderRepository extends JpaRepository<JobOrder, Long> {
 
     Optional<JobOrder> findByQuotationId(Long quotationId);
 
+    /** The highest number with this prefix ("JO26-%"); null when there is none yet. */
+    @Query("select max(j.jobOrderNumber) from JobOrder j where j.jobOrderNumber like :p")
+    String lastNumber(@org.springframework.data.repository.query.Param("p") String like);
+
     /** Rows of [status, count]. */
     @Query("select j.status, count(j) from JobOrder j group by j.status")
     List<Object[]> countByStatusGrouped();

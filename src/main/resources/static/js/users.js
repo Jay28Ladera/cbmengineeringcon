@@ -77,6 +77,7 @@
                   : 'Not on the org chart: they keep access to all modules until linked to a box.');
     (d.followDepartment ? follow : custom).checked = true;
     setModules(d.followDepartment ? deptMods : (d.modules || []));
+    setPages(d.followDepartment ? d.departmentOff : d.pagesOff);
     sync();
     window.CBM.openDialog('editUserDialog');
   }
@@ -84,6 +85,17 @@
   function setModules(list) {
     document.querySelectorAll('#editModuleGrid input[name=modules]').forEach(function (cb) {
       cb.checked = list.indexOf(cb.value) !== -1;
+    });
+  }
+
+  function setPages(off) {
+    document.querySelectorAll('#editPages input[name=pages]').forEach(function (cb) { cb.checked = (off || []).indexOf(cb.value) === -1; });
+  }
+  // Only the pages of ticked modules are listed.
+  function syncPages() {
+    document.querySelectorAll('#editPages [data-module]').forEach(function (g) {
+      var m = document.querySelector('#editModuleGrid input[value="' + g.getAttribute('data-module') + '"]');
+      g.hidden = !m || !m.checked;
     });
   }
 
@@ -97,6 +109,8 @@
     document.querySelectorAll('#editModuleGrid input[name=modules]').forEach(function (cb) {
       cb.disabled = admin || follow;
     });
+    document.querySelectorAll('#editPages input[name=pages]').forEach(function (cb) { cb.disabled = admin || follow; });
+    syncPages();
     document.getElementById('editModuleGrid').classList.toggle('is-readonly', follow && !admin);
   }
 
@@ -110,10 +124,12 @@
     var t = event.target;
     if (!t || !t.closest || !t.closest('#editUserForm')) return;
     if (t.id === 'editAdmin') sync();
-    if (t.id === 'editFollow' && current) { setModules(current.departmentModules || []); sync(); }
+    if (t.name === 'modules') syncPages();
+    if (t.id === 'editFollow' && current) { setModules(current.departmentModules || []); setPages(current.departmentOff); sync(); }
     if (t.id === 'editCustom' && current) {
       // Start from what they have now (their department's modules, or their saved custom set).
       setModules(current.followDepartment ? (current.departmentModules || []) : (current.modules || []));
+      setPages(current.followDepartment ? current.departmentOff : current.pagesOff);
       sync();
     }
   });

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Warehouse Report')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Inventory" data-title="Warehouse Report">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Inventory</div><h1 class="page-title">Warehouse report</h1>
+          <p class="page-sub">Warehouse stock used by each job order, at cost and with the markup, and what went to admin expense. The company's total cost stays at the real cost; the markup is only what the job order is charged.</p></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, null, false)}"></form>
+      </div>
+      <section class="kpi-grid hr-kpis">
+        <div class="kpi"><div class="kpi-label">Charged to job orders</div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(toJobs, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">Cost with markup</div></div>
+        <div class="kpi accent"><div class="kpi-label">Markup earned</div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(markup, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">On top of the batch cost</div></div>
+        <div class="kpi"><div class="kpi-label">Admin expense</div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(admin, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">Issued without a job order</div></div>
+      </section>
+      <section class="panel mb-4">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-briefcase"></i>By job order</h2></div>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>Charged to</th><th class="money">Cost</th><th class="money">Markup</th><th class="money">Total</th></tr></thead>
+          <tbody><tr th:each="s : ${sums}"><td th:text="${s.label()}"></td><td class="money" th:text="${'₱' + #numbers.formatDecimal(s.cost(), 1, 'COMMA', 2, 'POINT')}"></td><td class="money" th:text="${'₱' + #numbers.formatDecimal(s.markup(), 1, 'COMMA', 2, 'POINT')}"></td><td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(s.charged(), 1, 'COMMA', 2, 'POINT')}"></td></tr>
+            <tr th:if="${#lists.isEmpty(sums)}"><td colspan="4" class="text-muted">Nothing was issued in this period.</td></tr></tbody>
+        </table></div>
+      </section>
+      <section class="panel" th:unless="${#lists.isEmpty(rows)}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Issuances</h2></div>
+        <div class="table-wrap"><table class="data-table">
+          <thead><tr><th>No.</th><th>Date</th><th>Charged to</th><th>From</th><th class="money">Cost</th><th class="money">Markup</th><th class="money">Total</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}">
+            <td><a class="mono" th:href="@{/Inventory/StockIssuance/{id}(id=${r.issue().id})}" th:text="${r.issue().number}"></a></td>
+            <td class="text-nowrap" th:text="${#temporals.format(r.issue().issuedOn, 'MMM d, yyyy')}"></td>
+            <td><div th:text="${r.job() != null ? r.job().label : 'Admin expense'}"></div><div class="cell-sub" th:text="${r.issue().purpose}"></div></td>
+            <td th:text="${r.place()}"></td>
+            <td class="money" th:text="${'₱' + #numbers.formatDecimal(r.cost(), 1, 'COMMA', 2, 'POINT')}"></td>
+            <td class="money"><span th:text="${'₱' + #numbers.formatDecimal(r.markup(), 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub" th:if="${r.issue().markupPct}" th:text="${r.issue().markupPct.stripTrailingZeros().toPlainString() + '%'}"></div></td>
+            <td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(r.charged(), 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+        </table></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

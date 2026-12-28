@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Applicant')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Applicant">
+      <div class="page-header">
+        <div><div class="page-eyebrow"><a th:href="@{/HR/Applicants}">Applicants</a></div><h1 class="page-title" th:text="${a.fullName}"></h1>
+          <p class="page-sub" th:text="${a.position + ' · applied ' + #temporals.format(a.appliedAt, 'MMM d, yyyy h:mm a')}"></p></div>
+        <div class="page-actions"><form th:action="@{/HR/Applicants/{id}/delete(id=${a.id})}" method="post" data-confirm="Remove this application and its files?" data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-ghost" type="submit"><i class="bi bi-trash"></i>Remove</button></form></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4"><div class="panel-body"><dl class="meta-grid">
+        <div><dt>Contact number</dt><dd th:text="${a.phone}"></dd></div><div><dt>Email</dt><dd th:text="${a.email ?: '—'}"></dd></div><div><dt>Address</dt><dd th:text="${a.address}"></dd></div></dl>
+        <p class="pre-line mb-0 mt-3" th:if="${a.message}" th:text="${a.message}"></p></div></section>
+      <section class="panel mb-4"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-check"></i>Hiring</h2></div>
+        <form class="panel-body" th:action="@{/HR/Applicants/{id}(id=${a.id})}" method="post"><div class="row g-3 align-items-end">
+          <div class="col-md-3"><label class="form-label" for="as1">Status</label><select id="as1" name="status" class="form-select"><option th:each="s : ${statuses}" th:value="${s.key}" th:selected="${s.key == a.status}" th:text="${s.value}"></option></select></div>
+          <div class="col-md-7"><label class="form-label" for="as2">Notes</label><textarea id="as2" name="notes" class="form-control" rows="2" maxlength="1500" placeholder="Interview date, result…" th:text="${a.notes}"></textarea></div>
+          <div class="col-md-2"><button class="btn btn-primary w-100" type="submit">Save</button></div></div>
+          <div class="form-hint" th:if="${a.updatedAt}" th:text="${'Last change by ' + a.updatedBy + ' · ' + #temporals.format(a.updatedAt, 'MMM d, h:mm a')}"></div>
+          <p class="small mb-0 mt-2" th:if="${a.status == 'HIRED'}">Add them to <a th:href="@{/HR/Employees}">Employees</a> or the <a th:href="@{/organization-chart}">organizational chart</a> to include them in payroll.</p>
+        </form></section>
+      <section th:replace="~{fragments/files :: panel('APPLICANT', ${a.id})}"></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

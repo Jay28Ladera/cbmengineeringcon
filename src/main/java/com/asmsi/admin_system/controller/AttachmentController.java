@@ -29,6 +29,10 @@ public class AttachmentController {
     }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.PettyCashVoucherRepository pettyVouchers;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.SupplierRepository suppliers;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.RemittanceRepository remittances;
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.LeaveRequestRepository leaveRequests;
 
     /** A page with only the files of one record (used for employees, whose details open in a dialog). */
     @GetMapping("/{type}/{id}")
@@ -40,11 +44,16 @@ public class AttachmentController {
             case EMPLOYEE -> employees.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)).getFullName();
             case PETTY -> pettyVouchers.findById(id).map(v -> v.number + " · " + v.payee + " · ₱" + String.format("%,.2f", v.amount))
                     .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            case LEAVE -> leaveRequests.findById(id).map(l -> employees.findById(l.getEmployeeId()).map(e -> e.getFullName()).orElse("(removed)")
+                            + " · " + com.asmsi.admin_system.payroll.LeaveService.label(l.getKind()) + " · " + l.getStartDate())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            case TAXFORM -> suppliers.findById(id / 100000).map(s -> s.name + " · Q" + id % 10 + " " + id % 100000 / 10).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+            case REMITTANCE -> remittances.findById(id).map(r -> r.number + " · " + r.kind + " · ₱" + String.format("%,.2f", r.amount)).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
             default -> o.getLabel();
         });
         model.addAttribute("ownerKind", o.getLabel());
         model.addAttribute("backPath", o.pathFor(id));
-        model.addAttribute("activePage", switch (o) { case EMPLOYEE -> "employees"; case PETTY -> "petty-cash"; default -> "files"; });
+        model.addAttribute("activePage", switch (o) { case EMPLOYEE -> "employees"; case PETTY -> "petty-cash"; case LEAVE -> "leave"; default -> "files"; });
         return "files";
     }
 
@@ -61,7 +70,10 @@ public class AttachmentController {
 
     @GetMapping("/open/{id}")
     public ResponseEntity<byte[]> open(@PathVariable Long id) {
-        var d = attachments.open(id, auth.getCurrentUser()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        return send(attachments.open(id, auth.getCurrentUser()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)));
+    }
+
+    static ResponseEntity<byte[]> send(AttachmentService.Download d) {
         // Pictures on Cloudinary: send the browser there (the access check above still applies).
         if (d.url() != null) return ResponseEntity.status(HttpStatus.FOUND).location(java.net.URI.create(d.url())).header(HttpHeaders.CACHE_CONTROL, "private, no-store").build();
         var disposition = (d.inline() ? ContentDisposition.inline() : ContentDisposition.attachment()).filename(d.file().fileName, StandardCharsets.UTF_8).build();
@@ -97,12 +109,13 @@ public class AttachmentController {
         AttachmentService.Owner o;
         try { o = AttachmentService.owner(type); } catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
         // Site report photos are added only with their report (JobOrders/{id}/reports).
-        if (o == AttachmentService.Owner.SITE_REPORT) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (o == AttachmentService.Owner.SITE_REPORT || o == AttachmentService.Owner.ISSUE) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (!attachments.canOpen(auth.getCurrentUser(), o)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your access does not include these files.");
         return o;
     }
 
     private static String home(AttachmentService.Owner o, Long id) {
-        return o == AttachmentService.Owner.EMPLOYEE || o == AttachmentService.Owner.PETTY ? "/Files/" + o.name() + "/" + id : o.pathFor(id) + "#files";
+        return o == AttachmentService.Owner.EMPLOYEE || o == AttachmentService.Owner.LEAVE || o == AttachmentService.Owner.PETTY
+                || o == AttachmentService.Owner.REMITTANCE || o == AttachmentService.Owner.TAXFORM || o == AttachmentService.Owner.LOAN ? "/Files/" + o.name() + "/" + id : o.pathFor(id) + "#files";
     }
 }

@@ -77,7 +77,7 @@ public class JobOrderMaterials {
         Map<Long, Integer> isCount = new HashMap<>();
         for (StockIssueLine l : issueLines.findByIssueIdIn(isList.stream().map(i -> i.id).toList())) { isTotals.merge(l.issueId, l.getAmount(), BigDecimal::add); isCount.merge(l.issueId, 1, Integer::sum); }
         List<IssueLine> is = new ArrayList<>();
-        for (StockIssue i : isList) is.add(new IssueLine(i, isTotals.getOrDefault(i.id, BigDecimal.ZERO), isCount.getOrDefault(i.id, 0)));
+        for (StockIssue i : isList) is.add(new IssueLine(i, isTotals.getOrDefault(i.id, BigDecimal.ZERO).add(i.getMarkup()), isCount.getOrDefault(i.id, 0)));
         List<ToolLine> out = new ArrayList<>();
         List<ToolIssue> outIssues = toolIssues.findByJobOrderIdOrderByIdDesc(jobOrderId).stream().filter(ToolIssue::isOut).toList();
         Map<Long, Tool> toolMap = new HashMap<>();

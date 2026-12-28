@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Status of a job order; a completed one also says whether the client has paid in full. -->
+<th:block th:fragment="status(st, money)">
+  <span class="status" th:classappend="${'status-' + #strings.toLowerCase(st)}" th:text="${st == 'COMPLETED' ? (money != null and money.fullyPaid ? 'COMPLETED' : 'WORK DONE') : #strings.replace(st, '_', ' ')}"></span>
+  <div class="cell-sub" th:if="${st == 'COMPLETED' and (money == null or !money.fullyPaid)}"
+       th:text="${money == null or money.contract().signum() == 0 ? 'Not billed yet' : '₱' + #numbers.formatDecimal(money.toCollect, 1, 'COMMA', 2, 'POINT') + ' to collect'}"></div>
+</th:block>
+
+<!-- Billing requests from the project side that Accounting has not acted on. -->
+<section class="panel mb-4" th:fragment="billingRequests(requests, jobMap)" th:unless="${#lists.isEmpty(requests)}">
+  <div class="panel-header"><h2 class="panel-title"><i class="bi bi-send"></i>Billing requests <span class="count-badge" th:text="${#lists.size(requests)}"></span></h2></div>
+  <div class="table-wrap"><table class="data-table"><tbody>
+    <tr th:each="r : ${requests}">
+      <td><a th:if="${jobMap != null}" th:href="@{/Accounting/Billing/job/{id}(id=${r.jobOrderId})}" th:text="${jobMap.get(r.jobOrderId) != null ? jobMap.get(r.jobOrderId).label() : 'Job order'}"></a>
+        <div class="cell-main" th:text="${r.kindLabel + (r.progressPct != null ? ' · ' + r.progressPct + '% done' : '')}"></div><div class="cell-sub pre-line" th:text="${r.note}"></div></td>
+      <td class="small text-muted" th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></td>
+      <td class="actions"><form th:action="@{/Accounting/BillingRequests/{id}/close(id=${r.id})}" method="post" data-confirm="Close this request without billing it?" data-confirm-ok="Close request">
+        <button class="btn btn-sm btn-ghost" type="submit">Close</button></form></td></tr>
+  </tbody></table></div>
+</section>
+</body>
+</html>

@@ -37,6 +37,7 @@ public class BirController {
         this.bir = bir; this.company = company; this.suppliers = suppliers; this.collections = collections; this.billing = billing;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService attachments;
     @org.springframework.beans.factory.annotation.Autowired private BirItemRepository items;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AuthUtil auth;
 
@@ -89,6 +90,11 @@ public class BirController {
         model.addAttribute("next", qt.q() == 4 ? new BirService.Quarter(qt.year() + 1, 1) : new BirService.Quarter(qt.year(), qt.q() + 1));
         model.addAttribute("items", items.findByYearAndQuarterOrderByDueDateAscIdAsc(qt.year(), qt.q()));
         model.addAttribute("payees", payees);
+        // files of "2307 to give": one set per payee and quarter
+        List<Long> ids = payees.stream().filter(p -> p.supplier != null).map(p -> p.supplier.id * 100000 + qt.year() * 10 + qt.q()).distinct().toList();
+        Map<Long, Long> proofs = attachments.counts("TAXFORM", ids);
+        model.addAttribute("proofs", proofs);
+        model.addAttribute("missing2307", ids.stream().filter(i -> !proofs.containsKey(i)).count());
         model.addAttribute("atcs", bir.byAtc(payees));
         model.addAttribute("ewtTotal", payees.stream().map(BirService.Payee::getTotalTax).reduce(BigDecimal.ZERO, BigDecimal::add));
         model.addAttribute("clients", bir.clientCwt(qt));

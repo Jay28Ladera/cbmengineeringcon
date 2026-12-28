@@ -12,6 +12,8 @@ import java.util.List;
  * <pre>
  *  Receiving             Dr Inventory                      Cr Goods received, not yet billed
  *  Issue to a job        Dr Materials used (job)           Cr Inventory
+ *  Issue, no job order   Dr Materials used (admin)         Cr Inventory
+ *  Warehouse markup      Dr Materials used (job)           Cr Materials used (no job): the company total stays at cost
  *  Return from a site    Dr Inventory                      Cr Materials used (job)
  *  Opening balance       Dr Inventory                      Cr Opening balance equity
  *  Damaged / lost        Dr Inventory losses               Cr Inventory
@@ -30,7 +32,8 @@ public class InventoryPosting {
     public void on(StockEvent e) {
         switch (e.kind()) {
             case "RECEIPT_VOID" -> { ledger.reverseSource("RECEIPT", e.docId(), "Receipt voided" + (e.reason() == null ? "" : ": " + e.reason()), e.by()); return; }
-            case "ISSUE_VOID" -> { ledger.reverseSource("ISSUE", e.docId(), "Issuance voided" + (e.reason() == null ? "" : ": " + e.reason()), e.by()); return; }
+            case "ISSUE_VOID" -> { ledger.reverseSource("ISSUE", e.docId(), "Issuance voided" + (e.reason() == null ? "" : ": " + e.reason()), e.by());
+                ledger.reverseSource("ISSUE_MARKUP", e.docId(), "Issuance voided" + (e.reason() == null ? "" : ": " + e.reason()), e.by()); return; }
             default -> { }
         }
         Long inv = ledger.id(Acct.INVENTORY);
@@ -44,8 +47,13 @@ public class InventoryPosting {
             }
             case "ISSUE" -> {
                 memo = "Materials issued " + e.docNumber() + (e.reason() == null ? "" : " · " + e.reason());
-                l.add(JournalLine.dr(ledger.id(Acct.MATERIALS_USED), e.amount(), memo).job(e.jobOrderId()));
+                l.add(JournalLine.dr(ledger.id(e.jobOrderId() == null ? Acct.MATERIALS_ADMIN : Acct.MATERIALS_USED), e.amount(), memo).job(e.jobOrderId()));
                 l.add(JournalLine.cr(inv, e.amount(), memo).job(e.jobOrderId()));
+            }
+            case "ISSUE_MARKUP" -> {
+                memo = "Warehouse markup " + e.docNumber();
+                l.add(JournalLine.dr(ledger.id(Acct.MATERIALS_USED), e.amount(), memo).job(e.jobOrderId()));
+                l.add(JournalLine.cr(ledger.id(Acct.MATERIALS_USED), e.amount(), memo));
             }
             case "ADJUSTMENT" -> {
                 String reason = e.reason() == null ? "" : e.reason();

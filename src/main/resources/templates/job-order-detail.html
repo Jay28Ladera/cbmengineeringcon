@@ -29,7 +29,8 @@
         <li th:unless="${#lists.isEmpty(prerequisites)}" th:classappend="${jobOrder.cleared} ? (${st == 'PLANNED'} ? 'current' : 'done') : ''"><span class="dot"><i class="bi bi-check2"></i></span>Cleared to proceed</li>
         <li th:classappend="${st == 'IN_PROGRESS'} ? 'current' : (${st == 'COMPLETED'} ? 'done' : (${st == 'ON_HOLD'} ? 'stopped' : ''))">
           <span class="dot" th:text="${st == 'ON_HOLD'} ? '‖' : '2'">2</span><span th:text="${st == 'ON_HOLD'} ? 'On hold' : 'Project implementation'">Project implementation</span></li>
-        <li th:classappend="${st == 'COMPLETED'} ? 'done' : ''"><span class="dot">3</span>Completed</li>
+        <li th:classappend="${st == 'COMPLETED'} ? 'done' : ''"><span class="dot">3</span>Work completed</li>
+        <li th:classappend="${st == 'COMPLETED'} ? (${money.fullyPaid} ? 'done' : 'current') : ''"><span class="dot">4</span>Fully paid</li>
       </ol>
 
       <div class="next-step" th:unless="${#lists.isEmpty(nextStatuses)}">
@@ -49,7 +50,55 @@
           </form>
         </div>
       </div>
-      <div class="alert alert-success mb-3" th:if="${st == 'COMPLETED'}">This job order is completed.</div>
+      <div class="alert alert-success mb-3" th:if="${st == 'COMPLETED' and money.fullyPaid}">This job order is complete: the work is done and the contract is fully paid.</div>
+      <div class="alert alert-warning mb-3" th:if="${st == 'COMPLETED' and !money.fullyPaid}">
+        <b>The work is done, but not everything is collected yet.</b>
+        <span th:if="${money.contract().signum() > 0}" th:text="${'₱' + #numbers.formatDecimal(money.toCollect, 1, 'COMMA', 2, 'POINT') + ' of the contract is still to be paid' + (money.retentionUnbilled.signum() > 0 ? ', including ₱' + #numbers.formatDecimal(money.retentionUnbilled, 1, 'COMMA', 2, 'POINT') + ' retention held.' : '.')}"></span>
+        <span th:unless="${money.contract().signum() > 0}">Accounting has not set its billing terms.</span></div>
+
+      <section class="panel mb-4 no-print" id="billing-request">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-receipt"></i>Billing requests <span class="count-badge" th:text="${#lists.size(billingRequests)}">0</span></h2>
+          <div class="table-toolbar"><button type="button" class="btn btn-sm btn-outline" data-open-dialog="billingRequestDialog"><i class="bi bi-send"></i>Request billing</button></div>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(billingRequests)}"><table class="data-table"><tbody>
+          <tr th:each="r : ${billingRequests}">
+            <td><div class="cell-main" th:text="${r.kindLabel + (r.progressPct != null ? ' · ' + r.progressPct + '% done' : '')}"></div><div class="cell-sub pre-line" th:text="${r.note}"></div></td>
+            <td class="small text-muted" th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></td>
+            <td><span class="status" th:classappend="${r.open} ? 'status-sent' : (${r.status == 'BILLED'} ? 'status-accepted' : 'status-rejected')" th:text="${r.statusLabel}"></span></td></tr>
+        </tbody></table></div>
+        <div class="panel-body small text-muted" th:if="${#lists.isEmpty(billingRequests)}">When the work is ready to be billed, ask Accounting here.</div>
+      </section>
+      <dialog class="app-dialog app-dialog-sm" id="billingRequestDialog" aria-labelledby="brTitle">
+        <form th:action="@{/JobOrders/{id}/billing-request(id=${jobOrder.id})}" method="post">
+          <header class="dialog-header"><div><h2 id="brTitle">Request billing</h2><p>Accounting is notified and prepares the billing.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billingRequestDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-7"><label class="form-label" for="brKind">Bill for</label><select id="brKind" name="kind" class="form-select">
+              <option value="PROGRESS">Progress billing</option><option value="DOWNPAYMENT">Downpayment</option><option value="RETENTION">Retention release</option></select></div>
+            <div class="col-5"><label class="form-label" for="brPct">Work done (%)</label><input id="brPct" type="number" min="0" max="100" name="progressPct" class="form-control" th:value="${lastProgress}" /></div>
+            <div class="col-12"><label class="form-label" for="brNote">Note</label><textarea id="brNote" name="note" class="form-control" rows="3" maxlength="1000" placeholder="e.g. 2F ducting finished and accepted by the client."></textarea></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billingRequestDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send request</button></footer>
+        </form>
+      </dialog>
+
+      <section class="panel mb-4 no-print" id="issues">
+        <div class="panel-header">
+          <h2 class="panel-title"><i class="bi bi-exclamation-triangle"></i>Problems <span class="count-badge" th:text="${#lists.size(jobIssues)}">0</span></h2>
+          <div class="table-toolbar"><a class="btn btn-sm btn-outline" th:href="@{/Issues/new(job=${jobOrder.id})}"><i class="bi bi-plus-lg"></i>Report a problem</a></div>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(jobIssues)}"><table class="data-table">
+          <thead><tr><th>Problem</th><th>Kind</th><th>Reported</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="i : ${jobIssues}" class="row-link" th:attr="data-href=@{/Issues/{id}(id=${i.id})}">
+            <td><a th:href="@{/Issues/{id}(id=${i.id})}" th:text="${i.title}"></a> <span class="status status-rejected" th:if="${i.urgent and i.open}">Urgent</span></td>
+            <td th:text="${i.categoryLabel}"></td>
+            <td class="small" th:text="${i.reportedBy + ', ' + #temporals.format(i.reportedAt, 'MMM d')}"></td>
+            <td><span class="status" th:classappend="${i.open} ? 'status-sent' : 'status-accepted'" th:text="${i.open ? 'Open' : 'Resolved'}"></span></td></tr></tbody>
+        </table></div>
+        <div class="panel-body small text-muted" th:if="${#lists.isEmpty(jobIssues)}">No problems reported on this job order.</div>
+      </section>
+
+      <section th:replace="~{fragments/safety :: panel}"></section>
 
       <section class="panel mb-4 no-print" id="prerequisites">
         <div class="panel-header">
@@ -104,12 +153,12 @@
             <tbody>
               <tr th:each="m : ${crew}" th:with="e=${m.employee()}">
                 <td><div class="cell-main" th:text="${e.fullName}"></div>
-                  <div class="cell-sub" th:text="${(e.position ?: '') + (e.driver ? ' · driver' : '')}"></div></td>
+                  <div class="cell-sub" th:text="${(e.position ?: '') + (e.driver ? ' · driver' : '') + (m.office() ? ' · office, pay goes to admin expenses' : '')}"></div></td>
                 <td class="small text-muted" th:text="${m.assignedBy() != null ? 'Added by ' + m.assignedBy() + ', ' + #temporals.format(m.assignedAt(), 'MMM d, yyyy') : 'Charged here in the last payroll'}"></td>
-                <td class="actions text-nowrap"><button type="button" class="btn btn-sm btn-outline" data-fill="crewMove" th:unless="${#lists.isEmpty(transferTargets)}"
+                <td class="actions text-nowrap"><button type="button" class="btn btn-sm btn-outline" data-fill="crewMove" th:unless="${m.office() or #lists.isEmpty(transferTargets)}"
                         th:attr="data-f-employee-id=${e.id},data-title=${'Transfer ' + e.fullName}"><i class="bi bi-arrow-left-right"></i>Transfer</button>
                   <form class="d-inline" th:action="@{/JobOrders/{id}/crew/{e}/remove(id=${jobOrder.id},e=${e.id})}" method="post"
-                      th:attr="data-confirm=${'Take ' + e.fullName + ' off this crew? Their pay will go to the office until they are put on another job order.'}" data-confirm-ok="Take off" data-confirm-tone="danger">
+                      th:attr="data-confirm=${'Take ' + e.fullName + ' off this job order?' + (m.office() ? '' : ' Their pay will go to the office until they are put on another job order.')}" data-confirm-ok="Take off" data-confirm-tone="danger">
                   <button class="btn btn-sm btn-ghost btn-icon" type="submit" th:attr="aria-label=${'Take ' + e.fullName + ' off the crew'}"><i class="bi bi-x-lg"></i></button></form></td>
               </tr>
             </tbody>
@@ -117,7 +166,7 @@
         </div>
         <div class="panel-body">
           <p class="small text-muted mb-0" th:if="${#lists.isEmpty(crew)}">No one is on this job order yet. Add the people who work on it.</p>
-          <p class="small text-muted mb-0" th:unless="${#lists.isEmpty(crew)}">Their pay is charged to this job order when payroll is posted (Accounting › Payroll). A person is on one job order at a time.</p>
+          <p class="small text-muted mb-0" th:unless="${#lists.isEmpty(crew)}">Their pay is charged to this job order when payroll is posted (Accounting › Payroll). A site employee is on one job order at a time. Office (admin) employees can be on several, and their pay stays an admin expense.</p>
         </div>
       </section>
 
@@ -213,7 +262,7 @@
         <header class="doc-head">
           <div class="doc-brand">
             <img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" />
-            <div><div class="name">CBM Engineering<br />&amp; Construction</div><div class="kind">Job order</div></div>
+            <div><div class="name" th:text="${company != null ? company.documentName : 'CBM Engineering'}">CBM Engineering</div><div class="kind">Job order</div></div>
           </div>
           <div class="doc-meta">
             <div class="doc-no" th:text="${jobOrder.jobOrderNumber}"></div>

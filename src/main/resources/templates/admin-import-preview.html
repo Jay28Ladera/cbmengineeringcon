@@ -8,7 +8,7 @@
     <div th:replace="~{fragments/header :: header(${username})}"></div>
     <main class="content-area" th:fragment="page" data-section="Administration" data-title="Check import">
       <div class="page-header">
-        <div><div class="page-eyebrow"><a th:href="@{/Admin/Data(kind=${kind.key})}">Import &amp; Backup</a></div><h1 class="page-title" th:text="${'Check: ' + kind.label}"></h1>
+        <div><div class="page-eyebrow"><a th:if="${backTo == null}" th:href="@{/Admin/Data(kind=${kind.key})}">Import &amp; Backup</a><a th:if="${backTo != null}" th:href="@{${backTo}}" th:text="${kind.label}"></a></div><h1 class="page-title" th:text="${'Check: ' + kind.label}"></h1>
           <p class="page-sub" th:text="${fileName + ' · ' + #lists.size(p.rows()) + ' rows. Nothing is saved yet.'}"></p></div>
       </div>
       <div class="kpi-grid">
@@ -19,12 +19,12 @@
       </div>
       <div class="alert alert-info mb-3" th:each="w : ${p.warnings()}" th:text="${w}"></div>
       <section class="panel mb-3">
-        <form class="panel-body d-flex gap-3 align-items-end justify-content-between flex-wrap" th:action="@{/Admin/Data/import/{k}/apply(k=${kind.key})}" method="post"
+        <form class="panel-body d-flex gap-3 align-items-end justify-content-between flex-wrap" th:action="${backTo != null} ? @{${applyTo ?: '/'}} : @{/Admin/Data/import/{k}/apply(k=${kind.key})}" method="post"
               th:attr="data-confirm=${'Import ' + (p.count('NEW') + p.count('UPDATE')) + ' row(s)?' + (p.count('ERROR') > 0 ? ' Rows with problems are left out.' : '')}" data-confirm-ok="Import">
           <div th:if="${kind.key == 'MATERIALS' or kind.key == 'OPENING'}"><label class="form-label small mb-0" for="impDate" th:text="${kind.key == 'OPENING' ? 'Balances as of' : 'Opening stock date'}"></label>
             <input id="impDate" type="date" name="date" class="form-control" th:value="${today}" required /></div>
           <span class="small text-muted" th:unless="${kind.key == 'MATERIALS' or kind.key == 'OPENING'}">Fix the problem rows in the file and check again, or import the rest now.</span>
-          <div class="d-flex gap-2"><a class="btn btn-ghost" th:href="@{/Admin/Data(kind=${kind.key})}">Cancel</a>
+          <div class="d-flex gap-2"><a class="btn btn-ghost" th:href="${backTo != null} ? @{${backTo ?: '/'}} : @{/Admin/Data(kind=${kind.key})}">Cancel</a>
             <button class="btn btn-primary" type="submit" th:disabled="${!p.ok}"><i class="bi bi-check2-circle"></i>Import</button></div>
         </form>
       </section>

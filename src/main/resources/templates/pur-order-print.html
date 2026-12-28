@@ -28,6 +28,11 @@
     .notes { margin-top: 14px; padding: 8px 10px; background: #f3f5f8; border-radius: 4px; }
     .sign { display: flex; gap: 16mm; margin-top: 24mm; }
     .sign div { flex: 1; border-top: 1px solid #142033; padding-top: 3px; text-align: center; color: #526176; font-size: 11px; }
+    .sign.signed { gap: 8mm; }
+    .sign div { position: relative; }
+    .sign .sg { position: absolute; left: 0; right: 0; bottom: 100%; display: block; color: #142033; }
+    .sign .sg img { display: block; margin: 0 auto -6px; max-height: 14mm; max-width: 100%; }
+    .sign small { display: block; font-size: 9.5px; }
     .draft { color: #a15c00; font-weight: 700; }
     @media print { @page { size: A4; margin: 0; } body { background: #fff; } .bar { display: none; } .sheet { margin: 0; box-shadow: none; } }
       .co-line { display: block; font-size: 10px; color: #555; max-width: 420px; margin-top: 2px; line-height: 1.35; }
@@ -65,7 +70,13 @@
       </tfoot>
     </table>
     <div class="notes" th:if="${po.notes}" th:text="${po.notes}"></div>
-    <div class="sign"><div>Prepared by</div><div>Approved by</div><div>Supplier's conforme / date</div></div>
+    <div class="sign signed" th:with="sg=${so != null and so.approvedAt != null}">
+      <div><span class="sg"><b th:text="${po.createdBy}"></b></span>Prepared by</div>
+      <div><span class="sg"><img th:if="${sg and so.approvedSigUrl != null}" th:src="${so.approvedSigUrl}" alt="" /><b th:if="${sg}" th:text="${so.approvedBy}"></b></span>Approved by<small th:if="${sg}" th:text="${so.approvedTitle + ' · ' + #temporals.format(so.approvedAt, 'MMM d, yyyy')}"></small></div>
+      <div th:if="${so != null and so.notedAt != null}"><span class="sg"><img th:if="${so.notedSigUrl != null}" th:src="${so.notedSigUrl}" alt="" /><b th:text="${so.notedBy}"></b></span>Noted &amp; approved by<small th:text="${so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, yyyy')}"></small></div>
+      <div th:if="${so != null and so.processedAt != null}"><span class="sg"><img th:if="${so.processedSigUrl != null}" th:src="${so.processedSigUrl}" alt="" /><b th:text="${so.processedBy}"></b></span>Processed by<small th:text="${so.processedTitle + ' · ' + #temporals.format(so.processedAt, 'MMM d, yyyy')}"></small></div>
+      <div>Supplier's conforme / date</div>
+    </div>
   </div>
 </body>
 </html>

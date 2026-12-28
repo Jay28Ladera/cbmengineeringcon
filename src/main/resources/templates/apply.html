@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Apply for a job')}"></head>
+<body>
+<main class="auth" th:fragment="page">
+  <section th:replace="~{fragments/auth :: brand}"></section>
+  <section class="auth-panel">
+    <div class="auth-card wide" th:if="${param.sent}">
+      <h2>Thank you for applying.</h2>
+      <p class="lead-text">We received your application. Our HR team will contact you on the number you gave when there is a next step.</p>
+      <a class="btn btn-primary btn-block" th:href="@{/}">Back to the website</a>
+    </div>
+    <div class="auth-card wide" th:unless="${param.sent}">
+      <h2>Apply for a job</h2>
+      <p class="lead-text">Fill in your details and attach your résumé. Fields marked * are required.</p>
+      <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+      <form th:action="@{/apply}" method="post" enctype="multipart/form-data" data-compress="1600">
+        <div class="field"><label class="form-label" for="ap1">Job <span class="req" th:if="${#lists.isEmpty(jobs)}">*</span></label>
+          <select id="ap1" name="jobId" class="form-select" th:unless="${#lists.isEmpty(jobs)}">
+            <option th:each="j : ${jobs}" th:value="${j.id}" th:selected="${j.id == jobId}" th:text="${j.title}"></option>
+            <option value="" th:selected="${jobId == null and otherPosition != null}">Other work (type it below)</option></select>
+          <input class="form-control" th:classappend="${#lists.isEmpty(jobs)} ? '' : ' mt-2'" name="otherPosition" maxlength="160" aria-label="Kind of work you do" placeholder="Kind of work you do, if not in the list" th:value="${otherPosition}" /></div>
+        <div class="field"><label class="form-label" for="ap2">Full name <span class="req">*</span></label><input id="ap2" name="fullName" class="form-control" maxlength="160" autocomplete="name" required th:value="${fullName}" /></div>
+        <div class="field"><label class="form-label" for="ap3">Address <span class="req">*</span></label><input id="ap3" name="address" class="form-control" maxlength="300" autocomplete="street-address" required th:value="${address}" /></div>
+        <div class="row g-3">
+          <div class="col-sm-6 field"><label class="form-label" for="ap4">Contact number <span class="req">*</span></label><input id="ap4" name="phone" type="tel" class="form-control" maxlength="40" autocomplete="tel" required th:value="${phone}" /></div>
+          <div class="col-sm-6 field"><label class="form-label" for="ap5">Email</label><input id="ap5" name="email" type="email" class="form-control" maxlength="160" autocomplete="email" th:value="${email}" /></div>
+        </div>
+        <div class="field"><label class="form-label" for="ap6">Résumé <span class="req">*</span></label><input id="ap6" name="resume" type="file" class="form-control" accept=".pdf,.doc,.docx,image/*" required /></div>
+        <div class="row g-3">
+          <div class="col-sm-6 field"><label class="form-label" for="ap7">Cover letter</label><input id="ap7" name="coverLetter" type="file" class="form-control" accept=".pdf,.doc,.docx,image/*" /></div>
+          <div class="col-sm-6 field"><label class="form-label" for="ap8">Picture</label><input id="ap8" name="picture" type="file" class="form-control" accept="image/*" /></div>
+        </div>
+        <p class="form-hint mt-0">PDF, Word or a clear photo, up to 5 MB each. <span data-compress-status hidden></span></p>
+        <div class="field"><label class="form-label" for="ap9">Message</label><textarea id="ap9" name="message" class="form-control" rows="3" maxlength="1500" th:text="${message}"></textarea></div>
+        <div hidden aria-hidden="true"><label for="ap0">Website</label><input id="ap0" name="website" tabindex="-1" autocomplete="off" /></div>
+        <button type="submit" class="btn btn-primary btn-block">Send application</button>
+      </form>
+      <p class="auth-note">Your details are used only for hiring at CBM.</p>
+    </div>
+  </section>
+</main>
+<script th:src="@{/js/photos.js}" defer></script>
+</body>
+</html>

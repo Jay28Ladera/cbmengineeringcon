@@ -66,13 +66,14 @@ public class SettingsController {
                           @RequestParam(required = false) String phone, @RequestParam(required = false) String emailAddress,
                           @RequestParam(required = false) String website, @RequestParam(required = false) String payableTo,
                           @RequestParam(required = false) String signatory, @RequestParam(required = false) String signatoryTitle,
-                          @RequestParam(required = false) String signatoryTin, RedirectAttributes ra) {
+                          @RequestParam(required = false) String signatoryTin, @RequestParam(required = false) String docName, RedirectAttributes ra) {
         if (name == null || name.isBlank()) { ra.addFlashAttribute("error", "Enter the company name."); return "redirect:/Admin/Settings"; }
         settings.evict();
         CompanyInfo c = settings.company();
         c.name = cut(name, 160); c.address = cut(address, 300); c.zipCode = cut(zipCode, 10); c.tin = cut(tin, 40); c.rdoCode = cut(rdoCode, 10);
         c.phone = cut(phone, 60); c.email = cut(emailAddress, 160); c.website = cut(website, 160); c.payableTo = cut(payableTo, 160);
         c.signatory = cut(signatory, 160); c.signatoryTitle = cut(signatoryTitle, 120); c.signatoryTin = cut(signatoryTin, 40);
+        c.docName = cut(docName, 160);
         settings.saveCompany(c);
         ra.addFlashAttribute("success", "Company profile saved. It now shows on quotations, POs, vouchers, billings and BIR forms.");
         return "redirect:/Admin/Settings";
@@ -80,14 +81,20 @@ public class SettingsController {
 
     @PostMapping("/Admin/Settings/defaults")
     public String defaults(@RequestParam(required = false) String quoteTaxRate, @RequestParam(required = false) String quoteTerms,
-                           @RequestParam(required = false) String quoteValidDays, RedirectAttributes ra) {
+                           @RequestParam(required = false) String quoteValidDays, @RequestParam(required = false) String generalRates, @RequestParam(required = false) String evalCriteria, @RequestParam(required = false) String safetyChecklist,
+                           @RequestParam(required = false) String issueMarkup, RedirectAttributes ra) {
         AppSettings a = settings.app();
         try {
             BigDecimal t = quoteTaxRate == null || quoteTaxRate.isBlank() ? BigDecimal.ZERO : new BigDecimal(quoteTaxRate.trim().replace("%", ""));
             if (t.signum() < 0 || t.compareTo(BigDecimal.valueOf(100)) > 0) throw new IllegalArgumentException("The tax rate must be from 0 to 100%.");
             int d = quoteValidDays == null || quoteValidDays.isBlank() ? 30 : Integer.parseInt(quoteValidDays.trim());
             if (d < 1 || d > 365) throw new IllegalArgumentException("Validity must be from 1 to 365 days.");
-            a.quoteTaxRate = t; a.quoteValidDays = d; a.quoteTerms = cut(quoteTerms, 4000);
+            BigDecimal mk = issueMarkup == null || issueMarkup.isBlank() ? BigDecimal.ZERO : new BigDecimal(issueMarkup.trim().replace("%", ""));
+            if (mk.signum() < 0 || mk.compareTo(BigDecimal.valueOf(500)) > 0) throw new IllegalArgumentException("The warehouse markup must be from 0 to 500%.");
+            a.issueMarkup = mk;
+            a.quoteTaxRate = t; a.quoteValidDays = d; a.quoteTerms = cut(quoteTerms, 4000); a.generalRates = cut(generalRates, 4000);
+            if (evalCriteria != null) a.evalCriteria = cut(evalCriteria, 2000);
+            if (safetyChecklist != null) a.safetyChecklist = cut(safetyChecklist, 4000);
             settings.saveApp(a, who());
             ra.addFlashAttribute("success", "Quotation defaults saved. They apply to new quotations.");
         } catch (NumberFormatException e) {
@@ -128,6 +135,28 @@ public class SettingsController {
                 "This is a test from Admin › Settings. If you can read it, email from the portal works.\n\n" + name);
         if (why == null) ra.addFlashAttribute("success", "Test email sent to " + to + ". Check the inbox (and spam).");
         else ra.addFlashAttribute("error", "Not sent: " + why);
+        return "redirect:/Admin/Settings?tab=system";
+    }
+
+    @PostMapping("/Admin/Settings/files")
+    public String requireFiles(@RequestParam(defaultValue = "false") boolean required, RedirectAttributes ra) {
+        AppSettings a = settings.app();
+        a.requireFiles = required;
+        settings.saveApp(a, who());
+        ra.addFlashAttribute("success", required ? "Receipts and attachments are now required." : "Receipts and attachments are now optional.");
+        return "redirect:/Admin/Settings?tab=system";
+    }
+
+    @PostMapping("/Admin/Settings/login-code")
+    public String loginCode(@RequestParam(defaultValue = "false") boolean required, @RequestParam(defaultValue = "7") String days, RedirectAttributes ra) {
+        try {
+            int d = Integer.parseInt(days.trim());
+            if (d < 0 || d > 90) throw new NumberFormatException();
+            AppSettings a = settings.app();
+            a.loginCodeRequired = required; a.loginCodeDays = d;
+            settings.saveApp(a, who());
+            ra.addFlashAttribute("success", "Sign-in code settings saved. They apply from each person's next sign-in.");
+        } catch (NumberFormatException e) { ra.addFlashAttribute("error", "Enter a whole number of days from 0 to 90."); }
         return "redirect:/Admin/Settings?tab=system";
     }
 

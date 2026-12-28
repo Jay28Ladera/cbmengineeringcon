@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Problems')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Implementation" data-title="Problems">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Implementation</div><h1 class="page-title">Problems</h1>
+          <p class="page-sub" th:text="${handles ? 'Problems reported on the job orders and in the portal.' : 'The problems you reported and what was done about them.'}"></p></div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Issues/new}"><i class="bi bi-plus-lg"></i>Report a problem</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <nav class="seg-links px-3 pt-3" aria-label="Filter"><a th:href="@{/Issues}" th:classappend="${show != 'all'} ? 'on'">Open</a><a th:href="@{/Issues(show='all')}" th:classappend="${show == 'all'} ? 'on'">All</a></nav>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Problem</th><th>Job order</th><th>Kind</th><th>Reported</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="i : ${rows}" class="row-link" th:attr="data-href=@{/Issues/{id}(id=${i.id})}">
+            <td><a th:href="@{/Issues/{id}(id=${i.id})}" th:text="${i.title}"></a> <span class="status status-rejected" th:if="${i.urgent and i.open}">Urgent</span>
+              <div class="cell-sub" th:if="${photos.get(i.id) != null}" th:text="${photos.get(i.id) + ' file(s)'}"></div></td>
+            <td th:text="${i.jobOrderId == null ? '—' : (jobMap.get(i.jobOrderId) != null ? jobMap.get(i.jobOrderId).label() : '—')}"></td>
+            <td th:text="${i.categoryLabel}"></td>
+            <td class="small" th:text="${i.reportedBy + ', ' + #temporals.format(i.reportedAt, 'MMM d, yyyy')}"></td>
+            <td><span class="status" th:classappend="${i.open} ? 'status-sent' : 'status-accepted'" th:text="${i.open ? 'Open' : 'Resolved'}"></span></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-check2-circle"></i></div><h3>No problems here</h3><p>Anything reported will be listed here.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

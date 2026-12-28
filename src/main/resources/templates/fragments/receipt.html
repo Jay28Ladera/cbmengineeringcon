@@ -1,0 +1,9 @@
+<!--
+  File input for a receipt or proof sent together with a form (enctype="multipart/form-data" data-compress="2200").
+  Required while "Receipts and proofs are required" is on in Admin › Settings.
+-->
+<div xmlns:th="http://www.thymeleaf.org" th:fragment="field(fid, label, hint)" th:with="must=${@attachments.isRequired()}">
+  <label class="form-label" th:for="${fid}"><span th:text="${label}"></span> <span class="req" th:if="${must}">*</span></label>
+  <input class="form-control" type="file" name="receipts" th:id="${fid}" accept="image/*,application/pdf" multiple th:required="${must}" />
+  <div class="form-hint"><span th:text="${hint}"></span> <span class="text-muted" data-compress-status hidden></span></div>
+</div>

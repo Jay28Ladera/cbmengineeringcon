@@ -85,6 +85,7 @@ public class VoucherService {
         // amounts already on other active vouchers count against each bill's balance
         Map<Long, BigDecimal> onOthers = new HashMap<>();
         for (Pay p : use) {
+            if (p.ewtRate() != null && p.ewtRate().compareTo(HUNDRED) >= 0) throw new IllegalArgumentException("Withholding tax is a rate: type 2 for 2%.");
             BigDecimal pending = BigDecimal.ZERO;
             for (VoucherLine vl : lines.findByBillId(p.billId())) {
                 if (v.id != null && vl.voucherId.equals(v.id)) continue;

@@ -29,19 +29,23 @@ public class LoginStepController {
         if (me == null) return "redirect:/login";
         if (session.getAttribute(LoginStepService.PENDING) == null) return "redirect:/home";
         UserLoginStep s = steps.of(me.getId());
-        if (!s.isOn()) { session.removeAttribute(LoginStepService.PENDING); return "redirect:/home"; } // reset by an administrator
-        model.addAttribute("byEmail", s.isEmail());
+        if (!steps.needed(me.getId())) { session.removeAttribute(LoginStepService.PENDING); return "redirect:/home"; } // reset by an administrator
+        model.addAttribute("byEmail", !s.isApp());
+        model.addAttribute("days", steps.days());
+        model.addAttribute("notSent", !s.isApp() && session.getAttribute(LoginStepService.SEND_ERROR) != null);
         model.addAttribute("to", mask(me.getEmail()));
         return "login-code";
     }
 
     @PostMapping("/login/code")
-    public String verify(@AuthenticationPrincipal User me, @RequestParam(required = false) String code, HttpSession session, RedirectAttributes ra) {
+    public String verify(@AuthenticationPrincipal User me, @RequestParam(required = false) String code, HttpSession session,
+                         jakarta.servlet.http.HttpServletRequest request, jakarta.servlet.http.HttpServletResponse response, RedirectAttributes ra) {
         if (me == null) return "redirect:/login";
         if (session.getAttribute(LoginStepService.PENDING) == null) return "redirect:/home";
         try {
             steps.verify(me, code, session);
             session.removeAttribute(LoginStepService.PENDING);
+            steps.rememberDevice(me, request, response);
             return "redirect:/home";
         } catch (IllegalArgumentException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -52,7 +56,7 @@ public class LoginStepController {
     @PostMapping("/login/code/resend")
     public String resend(@AuthenticationPrincipal User me, HttpSession session, RedirectAttributes ra) {
         if (me == null) return "redirect:/login";
-        if (steps.of(me.getId()).isEmail()) sendAndTell(me, session, ra);
+        if (!steps.of(me.getId()).isApp()) sendAndTell(me, session, ra);
         return "redirect:/login/code";
     }
 
@@ -81,7 +85,8 @@ public class LoginStepController {
                     ra.addFlashAttribute("stepSetup", null);
                     ra.addFlashAttribute("success", "Done. A code is emailed to you each time you sign in.");
                 }
-                case "off" -> { steps.turnOff(u.getId()); ra.addFlashAttribute("success", "The second sign-in step is off. Only your password is needed."); }
+                case "off" -> { steps.turnOff(u.getId()); ra.addFlashAttribute("success", steps.isRequired()
+                        ? "The authenticator app is off. Your sign-in code is emailed to you instead." : "The second sign-in step is off. Only your password is needed."); }
                 default -> { }
             }
         } catch (IllegalArgumentException e) { ra.addFlashAttribute("error", e.getMessage()); }
@@ -90,6 +95,7 @@ public class LoginStepController {
 
     private boolean sendAndTell(User u, HttpSession session, RedirectAttributes ra) {
         String why = steps.sendCode(u, session);
+        if (why == null) session.removeAttribute(LoginStepService.SEND_ERROR);
         if (why == null) ra.addFlashAttribute("success", "A code was sent to " + mask(u.getEmail()) + ".");
         else ra.addFlashAttribute("error", "The code couldn't be emailed. Try again, or contact an administrator.");
         return why == null;

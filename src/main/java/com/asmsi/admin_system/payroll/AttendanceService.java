@@ -126,7 +126,7 @@ public class AttendanceService {
 
     // ================================================================ file import
 
-    /** Reads an attendance export: ZKTeco attlog.dat / .txt, CSV, or Excel (.xlsx / .xls). */
+    /** Reads an attendance export: ZKTeco attlog.dat / .txt, CSV, Excel (.xlsx / .xls), or Deli's attendance record (.xls). */
     public List<Punch> parse(String filename, InputStream in) throws Exception {
         String name = filename == null ? "" : filename.toLowerCase(Locale.ROOT);
         List<List<String>> rows = new ArrayList<>();
@@ -163,7 +163,91 @@ public class AttendanceService {
                 else rows.add(Arrays.asList(line.trim().split("\\s+")));
             }
         }
-        return toPunches(rows);
+        List<Punch> deli = deliRecord(rows);
+        return deli != null ? deli : toPunches(rows);
+    }
+
+    private static final Pattern DELI_PERIOD = Pattern.compile("(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2})\\s*[~～]\\s*(\\d{4}[-/]\\d{1,2}[-/]\\d{1,2})");
+    private static final Pattern DELI_TIME = Pattern.compile("(?<!\\d)([01]?\\d|2[0-3]):([0-5]\\d)(?!\\d)");
+
+    /**
+     * Deli's "Employee Attendance Record": the period on top ("Attendance date:2026-12-11~2026-12-23"), then for
+     * each person a line with "User ID:" and "Name:", a line of day numbers, and the times under each day. A cell
+     * can hold several times, and the machine repeats them; each time is taken once. Null when it isn't this layout.
+     */
+    static List<Punch> deliRecord(List<List<String>> rows) {
+        LocalDate from = null, to = null;
+        String pin = null, name = null;
+        Map<Integer, LocalDate> days = new HashMap<>();
+        Set<Punch> out = new LinkedHashSet<>();
+        boolean found = false;
+        for (List<String> r : rows) {
+            String id = labelled(r, "user id");
+            if (id == null) for (String c : r) {
+                var m = c == null ? null : DELI_PERIOD.matcher(c);
+                if (m == null || !m.find()) continue;
+                from = isoDate(m.group(1)); to = isoDate(m.group(2)); pin = null; days.clear();
+            }
+            if (from == null || to == null) continue;
+            if (id != null) { pin = id; name = labelled(r, "name"); days.clear(); found = true; continue; }
+            if (pin == null || pin.isEmpty()) continue;
+            List<String> filled = r.stream().filter(c -> c != null && !c.isBlank()).toList();
+            if (filled.isEmpty()) continue;
+            if (filled.stream().allMatch(c -> c.trim().matches("\\d{1,2}"))) {
+                // day numbers run in order through the period, also across a month end (… 30, 31, 1, 2 …)
+                days.clear();
+                LocalDate d = from;
+                for (int c = 0; c < r.size(); c++) {
+                    if (cell(r, c).isEmpty()) continue;
+                    int n = Integer.parseInt(cell(r, c));
+                    LocalDate x = d;
+                    while (!x.isAfter(to) && x.getDayOfMonth() != n) x = x.plusDays(1);
+                    if (x.isAfter(to)) throw new IllegalArgumentException("day " + n + " of ID " + pin + " is outside the attendance dates " + from + " to " + to + ".");
+                    days.put(c, x);
+                    d = x.plusDays(1);
+                }
+                continue;
+            }
+            for (var e : days.entrySet()) {
+                var m = DELI_TIME.matcher(cell(r, e.getKey()));
+                while (m.find()) out.add(new Punch(pin, e.getValue().atTime(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2))), null, name));
+            }
+        }
+        return found ? new ArrayList<>(out) : null;
+    }
+
+    /** The value beside a label such as "User ID:" (in the same cell or the next filled one); null when the label isn't there. */
+    private static String labelled(List<String> r, String label) {
+        for (int c = 0; c < r.size(); c++) {
+            String v = cell(r, c);
+            int colon = v.indexOf(':');
+            if (colon < 0 || !v.substring(0, colon).trim().equalsIgnoreCase(label)) continue;
+            String rest = v.substring(colon + 1).trim();
+            if (!rest.isEmpty()) return rest;
+            for (int n = c + 1; n < r.size(); n++) if (!cell(r, n).isEmpty()) return cell(r, n).endsWith(":") ? "" : cell(r, n);
+            return "";
+        }
+        return null;
+    }
+
+    private static LocalDate isoDate(String s) {
+        String[] p = s.split("[-/]");
+        return LocalDate.of(Integer.parseInt(p[0]), Integer.parseInt(p[1]), Integer.parseInt(p[2]));
+    }
+
+    /** Scans within this many minutes of each other are one time-in or time-out. */
+    static final int SAME_SCAN_MINUTES = 5;
+
+    /** The day's punches in order, repeated scans counted once: the first scan of the time-in, the last scan of the others. */
+    static List<LocalDateTime> scans(Collection<LocalDateTime> raw) {
+        List<LocalDateTime> p = new ArrayList<>();
+        LocalDateTime before = null;
+        for (LocalDateTime t : raw == null ? List.<LocalDateTime>of() : raw.stream().sorted().toList()) {
+            if (before == null || Duration.between(before, t).toSeconds() >= SAME_SCAN_MINUTES * 60L) p.add(t);
+            else if (p.size() > 1) p.set(p.size() - 1, t);
+            before = t;
+        }
+        return p;
     }
 
     private static final Pattern PIN_HEAD = Pattern.compile("^(ac-?no\\.?|no\\.?|user ?id|userid|pin|enroll(ment)? ?(no\\.?|number|id)|id|emp(loyee)? ?(id|no\\.?|number|code)|badge( ?no\\.?)?|person ?id|card ?no\\.?|ac no\\.?|acno)$");
@@ -317,9 +401,7 @@ public class AttendanceService {
     static Map<LocalDate, List<LocalDateTime>> pairOvernight(Map<LocalDate, List<LocalDateTime>> byDate, boolean driver) {
         TreeMap<LocalDate, List<LocalDateTime>> days = new TreeMap<>();
         for (var en : byDate.entrySet()) {
-            List<LocalDateTime> p = new ArrayList<>(); // punches less than a minute apart count once
-            for (LocalDateTime t : en.getValue().stream().sorted().toList()) if (p.isEmpty() || Duration.between(p.get(p.size() - 1), t).toSeconds() >= 60) p.add(t);
-            days.put(en.getKey(), p);
+            days.put(en.getKey(), scans(en.getValue()));
         }
         for (LocalDate d : new ArrayList<>(days.keySet())) {
             List<LocalDateTime> today = days.get(d), next = days.get(d.plusDays(1));
@@ -348,7 +430,7 @@ public class AttendanceService {
 
     /**
      * Works out a day from its punches with the work schedule in Pay rules:
-     * first punch = time in, last punch = time out (punches less than a minute apart count once).
+     * first punch = time in, last punch = time out (repeated scans count once, see {@link #scans}).
      * <ul>
      *   <li>Late = minutes after the shift start, when arriving before the lunch break (lates are charged
      *       separately, so they don't also reduce REG).</li>
@@ -369,9 +451,7 @@ public class AttendanceService {
      * OT part is only paid once the OT is approved.
      */
     public static Day compute(LocalDate date, List<LocalDateTime> raw, PayrollSettings s, boolean driver) {
-        List<LocalDateTime> p = new ArrayList<>();
-        List<LocalDateTime> sorted = raw == null ? List.of() : raw.stream().sorted().toList();
-        for (LocalDateTime t : sorted) if (p.isEmpty() || Duration.between(p.get(p.size() - 1), t).toSeconds() >= 60) p.add(t);
+        List<LocalDateTime> p = scans(raw);
         if (p.isEmpty()) return new Day(date, p, null, null, BigDecimal.ZERO, BigDecimal.ZERO, 0, "NONE");
         LocalTime in = p.get(0).toLocalTime();
         if (p.size() == 1) return new Day(date, p, in, null, BigDecimal.ZERO, BigDecimal.ZERO, 0, "INCOMPLETE");

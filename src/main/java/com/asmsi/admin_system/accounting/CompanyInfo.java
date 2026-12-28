@@ -21,6 +21,9 @@ public class CompanyInfo {
     /** Name on client cheques; blank = the registered name. */
     @Column(name = "payable_to", length = 160) public String payableTo;
 
+    /** Name printed on quotations and job orders; the registered name stays on BIR forms, billings and vouchers. */
+    @Column(name = "doc_name", length = 160) public String docName;
+    public String getDocumentName() { return docName == null || docName.isBlank() ? "CBM Engineering" : docName; }
     public String getPayee() { return payableTo == null || payableTo.isBlank() ? name : payableTo; }
     /** One line for document headers: address · phone · email · TIN. */
     public String getContactLine() {

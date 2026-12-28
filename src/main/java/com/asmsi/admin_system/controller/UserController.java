@@ -42,6 +42,8 @@ public class UserController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.repository.UserLoginStepRepository loginSteps;
     @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.LoginStepService stepService;
+    @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.service.PositionStepService positionSteps;
     private final AuthUtil authUtil;
     private final AccessService accessService;
@@ -138,6 +140,8 @@ public class UserController {
             d.put("department", n == null ? null : n.getDepartment());
             d.put("departmentModules", n == null || n.getDepartment() == null ? List.of()
                     : modulesOf.apply(n.getDepartment()).stream().map(Enum::name).toList());
+            d.put("departmentOff", n == null || n.getDepartment() == null ? Set.of() : accessService.departmentOff(n.getDepartment()));
+            d.put("pagesOff", ua == null ? Set.of() : com.asmsi.admin_system.service.PortalPages.parse(ua.getPagesOff()));
             d.put("followDepartment", follow);
             d.put("modules", ua == null ? List.of() : AccessService.parse(ua.getModules()).stream().map(Enum::name).toList());
             editData.put(String.valueOf(u.getId()), d);
@@ -170,6 +174,7 @@ public class UserController {
         model.addAttribute("staff", staff);
         model.addAttribute("staffWithoutAccount", staff.stream().filter(s -> "none".equals(s.state())).count());
         model.addAttribute("modules", AccessModule.values());
+        model.addAttribute("pages", com.asmsi.admin_system.service.PortalPages.byModule());
         model.addAttribute("usersJson", json.writeValueAsString(editData).replace("<", "\\u003c"));
         return "user-management";
     }
@@ -220,7 +225,7 @@ public class UserController {
         if (quoteApprovers.existsById(userId)) quoteApprovers.deleteById(userId);
         if (paymentApprovers.existsById(userId)) paymentApprovers.deleteById(userId);
         canvassSigners.deleteAll(canvassSigners.findByUserId(userId));
-        loginSteps.findById(userId).ifPresent(loginSteps::delete);
+        stepService.turnOff(userId);
         accessService.changed();
     }
 
@@ -241,6 +246,8 @@ public class UserController {
             @RequestParam(required = false, name = "flow") List<String> flow,
             @RequestParam(defaultValue = "false") boolean resetTwoStep,
             @RequestParam(required = false, name = "modules") List<String> modules,
+            @RequestParam(required = false, name = "pages") List<String> pages,
+            @RequestParam(required = false) String pagesShown,
             RedirectAttributes redirect) {
 
         User existing = userService.getUserById(id);
@@ -286,13 +293,14 @@ public class UserController {
         else if (paymentApprovers.existsById(id)) paymentApprovers.deleteById(id);
         flows.assign(id, steps);
         positionSteps.sync();
-        if (resetTwoStep) loginSteps.findById(id).ifPresent(loginSteps::delete);
+        if (resetTwoStep) stepService.turnOff(id);
 
         UserAccess ua = userAccess.findById(id).orElse(new UserAccess(id));
         ua.setFollowDepartment(followDepartment);
         Set<AccessModule> chosen = EnumSet.noneOf(AccessModule.class);
         if (modules != null) for (String m : modules) { AccessModule parsed = AccessModule.parse(m); if (parsed != null) chosen.add(parsed); }
         if (!followDepartment) ua.setModules(AccessService.join(chosen));
+        if (!followDepartment && pagesShown != null) ua.setPagesOff(com.asmsi.admin_system.service.PortalPages.offFrom(pages));
         userAccess.save(ua);
         accessService.changed();
 

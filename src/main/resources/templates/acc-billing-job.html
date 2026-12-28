@@ -29,6 +29,7 @@
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
       <div th:unless="${saved}" class="alert alert-info mb-3">Check the billing terms below (taken from the accepted quotation) and save them to start billing this job.</div>
 
+      <section th:replace="~{fragments/jobs :: billingRequests(${requests}, null)}"></section>
       <div class="kpi-grid" th:if="${saved}">
         <div class="kpi"><div class="kpi-label">Contract<i class="bi bi-file-earmark-text"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(s.contract(), 1, 'COMMA', 2, 'POINT')}"></div>
           <div class="kpi-note" th:text="${s.pctBilled + '% accomplished and billed'}"></div></div>

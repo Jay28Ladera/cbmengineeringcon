@@ -111,6 +111,12 @@ public class Employee {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
 
+    /** ADMIN = office: pay is an admin expense. SITE = pay is charged to the job order they work on. Null (older records) = SITE. */
+    @Column(name = "work_type", length = 8) private String workType;
+    public String getWorkType() { return "ADMIN".equals(workType) ? "ADMIN" : "SITE"; }
+    public void setWorkType(String v) { workType = "ADMIN".equals(v) ? "ADMIN" : "SITE"; }
+    public boolean isOffice() { return "ADMIN".equals(workType); }
+
     @PrePersist
     void onCreate() { createdAt = LocalDateTime.now(); updatedAt = createdAt; }
 

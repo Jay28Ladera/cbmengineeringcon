@@ -13,8 +13,9 @@ import java.util.*;
 import static com.asmsi.admin_system.service.MailLayout.esc;
 
 /**
- * Emails for leave and overtime: the approvers when one is filed, and the employee when it is decided.
- * An employee gets mail only when their box on the org chart is linked to a portal account.
+ * Emails for leave, overtime, loans and cash advances: the approvers when one is filed, and the employee when it is decided.
+ * An employee gets mail at their portal account or the address on their org chart box, and for a leave, loan or cash advance
+ * from the request form, also at the address they typed there. Everyone with an account sees the same message in their bell.
  */
 @Service
 public class HrNotices {
@@ -38,21 +39,45 @@ public class HrNotices {
         String subject = "Leave for approval: " + name + " · " + dates(l);
         String html = "<p><b>" + esc(name) + "</b> filed " + esc(LeaveService.label(l.getKind())) + " for <b>" + esc(dates(l)) + "</b> ("
                 + esc(days(l)) + ")" + (by != null && !name.equalsIgnoreCase(nz(by.getName())) ? ", encoded by " + esc(by.getName()) : "") + ".</p>"
-                + (blank(l.getReason()) ? "" : quote(l.getReason()))
+                + (blank(l.getReason()) ? "" : quote(l.getReason())) + concerns(l)
                 + "<p>It counts on the pay sheet once it's approved.</p>";
         toApprovers(FlowService.Step.LEAVE_APPROVE, by, subject, html, "/HR/Leave?show=pending", "Open leave approvals");
     }
 
-    public void leaveDecided(LeaveRequest l, boolean approved, String note, User by) {
-        userOf(l.getEmployeeId()).ifPresent(u -> {
-            if (by != null && u.getId().equals(by.getId())) return;
-            String subject = "Leave " + (approved ? "approved" : "not approved") + ": " + dates(l);
-            String html = "<p>Hi " + esc(first(u.getName())) + ",</p><p>Your " + esc(LeaveService.label(l.getKind())) + " for <b>" + esc(dates(l))
-                    + "</b> (" + esc(days(l)) + ") was <b>" + (approved ? "approved" : "not approved") + "</b>"
-                    + (by == null ? "" : " by " + esc(by.getName())) + ".</p>" + (blank(note) ? "" : quote(note));
-            send(u, by, subject, html, "/MyHR", "Open My HR");
-        });
+    /** Returns what to tell the approver about the email, see {@link #toEmployee}. */
+    public String leaveDecided(LeaveRequest l, boolean approved, String note, User by) {
+        return toEmployee(l.getEmployeeId(), l.contactEmail, by, "Leave " + (approved ? "approved" : "not approved") + ": " + dates(l),
+                "<p>Your " + esc(LeaveService.label(l.getKind())) + " for <b>" + esc(dates(l)) + "</b> (" + esc(days(l)) + ") was <b>"
+                        + (approved ? "approved" + (l.isPaid() ? "" : " without pay") : "not approved") + "</b>" + (by == null ? "" : " by " + esc(by.getName())) + ".</p>"
+                        + (blank(note) ? "" : quote(note)));
     }
+
+    /** Sent on the request form, where no login is needed: the employee hears about it, also when someone else used their ID. */
+    public void received(LeaveRequest l) {
+        toEmployee(l.getEmployeeId(), l.contactEmail, null, "Leave filed: " + dates(l), "<p>We received your " + esc(LeaveService.label(l.getKind())) + " for <b>" + esc(dates(l))
+                + "</b> (" + esc(days(l)) + "). You will get another email when it is decided.</p>" + NOT_YOU);
+    }
+    public void received(DeductionPlan d) {
+        toEmployee(d.getEmployeeId(), d.contactEmail, null, what(d) + " request received", "<p>We received your request for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount())
+                + "</b>. The Project Manager, the Operations Manager and the CEO have to approve it. You will get another email when it is decided.</p>" + NOT_YOU);
+    }
+    private static final String NOT_YOU = "<p>If you did not send this, tell HR right away.</p>";
+
+    /** What the approver should look at: filed late, or more days than are left. */
+    private String concerns(LeaveRequest l) {
+        List<String> out = new ArrayList<>();
+        Long ahead = LeaveService.shortNotice(l);
+        if (ahead != null) out.add("Short notice: filed " + ahead + (ahead == 1 ? " day" : " days") + " ahead.");
+        if (l.isPaid()) {
+            LeaveService.Balance b = leaves.balance(l.getEmployeeId(), l.getStartDate().getYear(), l.getKind());
+            if (b.credits().signum() > 0) out.add(plain(b.getLeft()) + " of " + plain(b.credits()) + " days left in " + l.getStartDate().getYear()
+                    + (l.getDays().compareTo(b.getLeft()) > 0 ? ", so this goes over by " + plain(l.getDays().subtract(b.getLeft().max(java.math.BigDecimal.ZERO))) : "") + ".");
+        }
+        return out.isEmpty() ? "" : "<p style='color:#b3121a'><b>" + esc(String.join(" ", out)) + "</b></p>";
+    }
+    private static String plain(java.math.BigDecimal v) { return v.signum() == 0 ? "0" : v.stripTrailingZeros().toPlainString(); }
+
+    @org.springframework.beans.factory.annotation.Autowired private LeaveService leaves;
 
     // ---------------------------------------------------------------- overtime
 
@@ -71,19 +96,51 @@ public class HrNotices {
     public void otDecided(Collection<OtRequest> decided, boolean approved, User by) {
         Map<Long, List<OtRequest>> byEmployee = new LinkedHashMap<>();
         for (OtRequest r : decided) byEmployee.computeIfAbsent(r.getEmployeeId(), k -> new ArrayList<>()).add(r);
-        byEmployee.forEach((emp, list) -> userOf(emp).ifPresent(u -> {
-            if (by != null && u.getId().equals(by.getId())) return;
+        byEmployee.forEach((emp, list) -> {
             list.sort(Comparator.comparing(OtRequest::getWorkDate));
             StringBuilder rows = new StringBuilder("<ul>");
             for (OtRequest r : list) rows.append("<li>").append(esc(day(r)))
                     .append(r.getHours() == null ? "" : " · " + esc(r.getHours().stripTrailingZeros().toPlainString()) + " h").append("</li>");
             rows.append("</ul>");
             String subject = "Overtime " + (approved ? "approved" : "not approved") + (list.size() == 1 ? ": " + day(list.get(0)) : " (" + list.size() + " days)");
-            String html = "<p>Hi " + esc(first(u.getName())) + ",</p><p>Your overtime was <b>" + (approved ? "approved" : "not approved") + "</b>"
+            String html = "<p>Your overtime was <b>" + (approved ? "approved" : "not approved") + "</b>"
                     + (by == null ? "" : " by " + esc(by.getName())) + ":</p>" + rows
                     + (approved ? "<p>It is now on your time sheet.</p>" : "");
-            send(u, by, subject, html, "/MyHR", "Open My HR");
-        }));
+            toEmployee(emp, null, by, subject, html);
+        });
+    }
+
+    // ---------------------------------------------------------------- loans and cash advances
+
+    @org.springframework.beans.factory.annotation.Autowired private NoticeService bell;
+
+    private static String what(DeductionPlan d) { return "CASH_ADVANCE".equals(d.getKind()) ? "Cash advance" : "Loan"; }
+    private static String peso(java.math.BigDecimal v) { return "₱" + String.format("%,.2f", v == null ? java.math.BigDecimal.ZERO : v); }
+
+    public void loanStep(DeductionPlan d, FlowService.Step step, User by) {
+        String name = employeeName(d.getEmployeeId());
+        toApprovers(step, by, what(d) + " for approval: " + name + " · " + peso(d.getTotalAmount()),
+                "<p><b>" + esc(name) + "</b> asks for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount()) + "</b>, paid back "
+                        + peso(d.getPerCutoff()) + " every cut-off from " + DAY.format(d.getStartDate()) + ".</p>" + (blank(d.getDescription()) ? "" : quote(d.getDescription())),
+                "/HR/Loans", "Open loans");
+    }
+
+    public String loanApproved(DeductionPlan d, User by) {
+        String name = employeeName(d.getEmployeeId());
+        for (User u : bell.peopleOf(AccessModule.HR)) if (by == null || !u.getId().equals(by.getId()))
+            send(u, by, what(d) + " approved, ready to release: " + name + " · " + peso(d.getTotalAmount()),
+                    "<p>Hi " + esc(first(u.getName())) + ",</p><p>The " + what(d).toLowerCase() + " of <b>" + esc(name) + "</b> for <b>" + peso(d.getTotalAmount()) + "</b> has all its approvals. HR can release it now.</p>", "/HR/Loans", "Open loans");
+        return toEmployee(d.getEmployeeId(), d.contactEmail, by, what(d) + " approved: " + peso(d.getTotalAmount()), "<p>Your " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount()) + "</b> was <b>approved</b>. HR will tell you when to get it.</p>");
+    }
+
+    public String loanReturned(DeductionPlan d, User by) {
+        bell.toModule(AccessModule.HR, by, "loan", what(d) + " not approved", employeeName(d.getEmployeeId()) + " · " + d.returnNote, "/HR/Loans");
+        return toEmployee(d.getEmployeeId(), d.contactEmail, by, what(d) + " not approved", "<p>Your request for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount()) + "</b> was <b>not approved</b>. Please ask HR about it.</p>");
+    }
+
+    public String loanReleased(DeductionPlan d, User by) {
+        return toEmployee(d.getEmployeeId(), d.contactEmail, by, what(d) + " released: " + peso(d.getTotalAmount()), "<p>Your " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount())
+                + "</b> was released on " + DAY.format(d.releasedOn) + ". " + peso(d.getPerCutoff()) + " is deducted every cut-off from " + DAY.format(d.getStartDate()) + " until it is paid.</p>");
     }
 
     // ---------------------------------------------------------------- helpers
@@ -96,10 +153,29 @@ public class HrNotices {
     }
 
     private void send(User to, User by, String subject, String html, String path, String button) {
-        if (to == null || blank(to.getEmail())) return;
+        if (to != null && !blank(to.getEmail())) mail(to.getEmail(), by, subject, html, path, button);
+    }
+
+    private void mail(String to, User by, String subject, String html, String path, String button) {
         String link = email.link(path);
-        email.sendHtml(to.getEmail(), null, by == null ? null : by.getEmail(), subject, MailLayout.page(html, link, button),
+        email.sendHtml(to.trim(), null, by == null ? null : by.getEmail(), subject, MailLayout.page(html, link, button),
                 subject + "\n\n" + html.replaceAll("<[^>]+>", " ").replaceAll("\\s+", " ").trim() + "\n\n" + link);
+    }
+
+    /**
+     * To the employee: their account (or the address on their org chart box), and the address typed on the request form.
+     * Also when they decided it themselves, so there is always an email. Returns a sentence for the person who decided:
+     * where the email goes, or that the employee has no address.
+     */
+    private String toEmployee(Long employeeId, String typed, User by, String subject, String html) {
+        User u = userOf(employeeId).orElse(null);
+        String own = u != null ? u.getEmail() : employees.findById(employeeId).map(Employee::getOrgNodeId).flatMap(nodes::findById).map(OrganizationNode::getEmailAddress).orElse(null);
+        String hi = "<p>Hi " + esc(u != null ? first(u.getName()) : employeeName(employeeId)) + ",</p>";
+        if (!blank(own)) mail(own, by, subject, hi + html, u != null ? "/MyHR" : "/employee-requests", u != null ? "Open My HR" : "Open the request form");
+        if (!blank(typed) && !typed.trim().equalsIgnoreCase(nz(own).trim())) mail(typed, by, subject, hi + html, "/employee-requests", "Open the request form");
+        else typed = null;
+        String to = String.join(" and ", java.util.stream.Stream.of(own, typed).filter(a -> !blank(a)).map(String::trim).toList());
+        return to.isEmpty() ? " No email was sent: " + employeeName(employeeId) + " has no email address. Add one to their box on the org chart." : " An email goes to " + to + ".";
     }
 
     /** The portal account of an employee: through their box on the org chart. */

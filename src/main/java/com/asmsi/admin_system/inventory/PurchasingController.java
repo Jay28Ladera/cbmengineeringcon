@@ -104,25 +104,33 @@ public class PurchasingController {
 
     // ================================================================ Canvasses
 
-    public record CanvassRow(Canvass canvass, Lookups.JobRef job, int items, long suppliers) {}
+    public record CanvassRow(Canvass canvass, Lookups.JobRef job, int items, long suppliers, List<String> quoteRefs) {}
 
     @GetMapping("/Canvasses")
     @Transactional(readOnly = true)
-    public String canvasses(@RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
+    public String canvasses(@RequestParam(required = false) String page, @RequestParam(required = false) String q, jakarta.servlet.http.HttpServletRequest request, Model model) {
         Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
         // newest first, a page at a time; items and suppliers are counted for that page only
-        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"), canvasses::findAll);
+        var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"),
+                p -> blank(q) ? canvasses.findAll(p) : canvasses.search("%" + q.trim().toLowerCase(Locale.ROOT) + "%", p));
+        model.addAttribute("q", q == null ? "" : q.trim());
+        Map<Long, List<String>> refs = new HashMap<>();
         model.addAttribute("pager", com.asmsi.admin_system.service.Pager.of(request, loaded));
         List<Long> ids = loaded.getContent().stream().map(c -> c.id).toList();
         Map<Long, Integer> itemCount = new HashMap<>();
         Map<Long, Long> supCount = new HashMap<>();
         if (!ids.isEmpty()) {
             for (Object[] r : canvassItems.countByCanvass(ids)) itemCount.put((Long) r[0], ((Number) r[1]).intValue());
-            for (Object[] r : canvassSuppliers.countByCanvass(ids)) supCount.put((Long) r[0], ((Number) r[1]).longValue());
+            Map<Long, Supplier> names = lookups.supplierMap();
+            for (CanvassSupplier s : canvassSuppliers.findByCanvassIdInOrderByIdAsc(ids)) {
+                supCount.merge(s.canvassId, 1L, Long::sum);
+                if (!blank(s.quoteRef)) refs.computeIfAbsent(s.canvassId, k -> new ArrayList<>())
+                        .add((names.get(s.supplierId) == null ? "" : names.get(s.supplierId).name + ": ") + s.quoteRef);
+            }
         }
         List<CanvassRow> rows = new ArrayList<>();
         for (Canvass c : loaded.getContent())
-            rows.add(new CanvassRow(c, jobs.get(c.jobOrderId), itemCount.getOrDefault(c.id, 0), supCount.getOrDefault(c.id, 0L)));
+            rows.add(new CanvassRow(c, jobs.get(c.jobOrderId), itemCount.getOrDefault(c.id, 0), supCount.getOrDefault(c.id, 0L), refs.getOrDefault(c.id, List.of())));
         model.addAttribute("rows", rows);
         model.addAttribute("jobOrders", lookups.openJobOrders());
         model.addAttribute("activePage", "canvasses");
@@ -134,7 +142,9 @@ public class PurchasingController {
                                 @RequestParam(required = false) String neededBy, @RequestParam(required = false) String notes,
                                 @RequestParam(required = false) String mrNo, RedirectAttributes ra) {
         if (blank(title)) { ra.addFlashAttribute("error", "Enter what the canvass is for."); return "redirect:/Purchasing/Canvasses"; }
-        Canvass c = purchasing.createCanvass(cut(title, 200), id(jobOrderId), date(neededBy), cut(notes, 1000), mrNo, user());
+        Canvass c;
+        try { c = purchasing.createCanvass(cut(title, 200), id(jobOrderId), date(neededBy), cut(notes, 1000), mrNo, user()); }
+        catch (IllegalStateException ex) { ra.addFlashAttribute("error", ex.getMessage()); return "redirect:/Purchasing/Canvasses"; }
         ra.addFlashAttribute("success", "Canvass " + c.number + " created. Add the items and the suppliers to compare.");
         return "redirect:/Purchasing/Canvasses/" + c.id;
     }
@@ -179,12 +189,13 @@ public class PurchasingController {
         model.addAttribute("addable", addable);
         model.addAttribute("job", c.jobOrderId == null ? null : lookups.jobMap().get(c.jobOrderId));
         model.addAttribute("materials", materials.findByActiveTrueOrderByNameAsc());
+        model.addAttribute("materialMap", lookups.materialMap());
         model.addAttribute("orders", orders.findByCanvassId(c.id));
         model.addAttribute("draft", "DRAFT".equals(c.status));
         // Per supplier, a JSON list of {i: itemId, p: price, b: brand, n: notAvailable} to fill the edit-quote form
         Map<Long, List<Map<String, Object>>> qp = new HashMap<>();
         for (CanvassItem it : g.items()) for (CanvassSupplier sr : g.suppliers()) {
-            BigDecimal p = g.price(it.id, sr.supplierId);
+            BigDecimal p = g.typedPrice(it.id, sr.supplierId);
             boolean na = g.isNotAvailable(it.id, sr.supplierId);
             String b = g.brand(it.id, sr.supplierId);
             if (p == null && !na && b == null) continue;
@@ -218,15 +229,28 @@ public class PurchasingController {
 
     @PostMapping("/Canvasses/{id}/items")
     public String canvassItems(@PathVariable Long id, @RequestParam(name = "line_id", required = false) List<String> ids,
-                               @RequestParam(name = "line_material", required = false) List<String> mat,
+                               @RequestParam(name = "line_matname", required = false) List<String> typed,
                                @RequestParam(name = "line_desc", required = false) List<String> desc,
                                @RequestParam(name = "line_qty", required = false) List<String> qty,
                                @RequestParam(name = "line_unit", required = false) List<String> unit,
                                @RequestParam(name = "line_remarks", required = false) List<String> remarks, RedirectAttributes ra) {
         return withCanvass(id, ra, c -> {
             List<Long> idList = new ArrayList<>();
-            for (int i = 0; i < size(ids, desc); i++) idList.add(Forms.id(at(ids, i)));
-            purchasing.saveItems(c, idList, lines(mat, desc, qty, unit, null), remarks == null ? new ArrayList<>() : remarks);
+            // the material is typed by hand: a name from the list links it, anything else stays free text
+            Map<String, Long> known = new HashMap<>();
+            for (Material m : materials.findByActiveTrueOrderByNameAsc()) {
+                known.putIfAbsent(m.name.trim().toLowerCase(Locale.ROOT), m.id);
+                known.put((m.code + " · " + m.name).trim().toLowerCase(Locale.ROOT), m.id);
+            }
+            List<PurchasingService.LineInput> in = new ArrayList<>();
+            for (int i = 0; i < size(ids, desc, typed); i++) {
+                idList.add(Forms.id(at(ids, i)));
+                String t = at(typed, i), d = at(desc, i);
+                Long mid = blank(t) ? null : known.get(t.trim().toLowerCase(Locale.ROOT));
+                if (blank(d) && !blank(t)) d = mid == null ? t.trim() : lookups.materialMap().get(mid).name;
+                in.add(new PurchasingService.LineInput(mid, d, num(at(qty, i)), at(unit, i), null));
+            }
+            purchasing.saveItems(c, idList, in, remarks == null ? new ArrayList<>() : remarks);
             return "Items saved.";
         });
     }
@@ -290,7 +314,7 @@ public class PurchasingController {
             BigDecimal dd = num(deliveryDays), td = num(termDays);
             Boolean vatIncl = "VAT".equals(vat) ? Boolean.TRUE : "NONVAT".equals(vat) ? Boolean.FALSE : null;
             purchasing.saveSupplierQuote(c, sid, quoteRef, date(quoteDate), dd == null ? null : dd.intValue(), date(validUntil), terms,
-                    vatIncl, paymentMode, td == null ? null : td.intValue(), pdc, p, brands, na, user());
+                    vatIncl, "EX".equals(vat), paymentMode, td == null ? null : td.intValue(), pdc, p, brands, na, user());
             Supplier s = suppliers.findById(sid).orElse(null);
             return "Saved the quote of " + (s == null ? "the supplier" : s.name) + ".";
         });
@@ -439,6 +463,8 @@ public class PurchasingController {
     public String printPo(@PathVariable Long id, Model model) {
         PurchaseOrder po = orders.findById(id).orElseThrow(() -> new ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND));
         poModel(po, orderLines.findByPoIdOrderBySortOrderAscIdAsc(id), model);
+        // the signatures of those who approved the canvass it came from
+        model.addAttribute("so", po.canvassId == null ? new CanvassSignoff() : canvassApprovals.signoff(po.canvassId));
         return "pur-order-print";
     }
 

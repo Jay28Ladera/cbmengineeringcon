@@ -90,6 +90,7 @@
     setRateType(d ? d.rateType : 'DAILY');
     setv('empWorkDays', d && d.workDays === 5 ? '5' : '6');
     if ($('empDriver')) $('empDriver').checked = !!(d && d.driver);
+    setv('empWorkType', d ? d.workType || 'SITE' : 'SITE');
     setv('empDaily', d ? d.dailyRate || '' : '');
     setv('empMonthly', d ? d.monthlyRate || '' : '');
     if ($('empDaily')) $('empDaily').placeholder = d && !d.dailyRate && d.computedDaily && d.computedDaily !== '0' ? 'auto: ' + d.computedDaily : '';
@@ -176,7 +177,9 @@
   // ================================================================== Loans
   function loanPreview() {
     var p = $('loanPreview'); if (!p) return;
-    var total = num($('loanTotal').value), per = num($('loanPer').value);
+    var total = num($('loanTotal').value), per = num($('loanPer').value), n = $('loanCutoffs') ? Math.floor(num($('loanCutoffs').value)) : 0;
+    if (!per && total > 0 && n > 0) { p.textContent = 'About ₱' + (Math.ceil(total / n * 100) / 100).toFixed(2) + ' every cut-off for ' + n + ' cut-off(s).'; return; }
+    if (!per && total > 0 && $('loanKind').value === 'CASH_ADVANCE') { p.textContent = 'Taken in full on the next cut-off.'; return; }
     p.textContent = per > 0 && total > 0 ? 'About ' + Math.ceil(total / per) + ' cut-off(s) to finish.'
       : (per > 0 ? 'No total: deducted every cut-off until you stop it.' : '');
   }
@@ -186,7 +189,7 @@
     if (!add && !ed) return;
     var f = $('loanForm'); f.reset();
     $('loanId').value = ed ? ed.getAttribute('data-id') : '';
-    $('loanDialogTitle').textContent = ed ? 'Edit schedule' : 'Add schedule';
+    $('loanDialogTitle').textContent = ed ? 'Edit' : 'New loan or deduction';
     if (ed) {
       $('loanEmployee').value = ed.getAttribute('data-employee');
       $('loanKind').value = ed.getAttribute('data-kind');
@@ -198,7 +201,7 @@
     loanPreview();
     open('loanDialog');
   });
-  document.addEventListener('input', function (e) { if (e.target.id === 'loanTotal' || e.target.id === 'loanPer') loanPreview(); });
+  document.addEventListener('input', function (e) { if (e.target.id === 'loanTotal' || e.target.id === 'loanPer' || e.target.id === 'loanCutoffs' || e.target.id === 'loanKind') loanPreview(); });
 
   // ================================================================== Time sheet
   var TS = null; // { panel, days: [{working,sunday}], hpd, grace, dirty: Set<tr> }
@@ -213,7 +216,7 @@
     panel.querySelectorAll('thead th.ts-day').forEach(function (th) {
       days.push({ date: th.getAttribute('data-date'), working: th.getAttribute('data-working') === 'true', sunday: th.getAttribute('data-sunday') === 'true' });
     });
-    TS = { panel: panel, days: days, hpd: num(panel.getAttribute('data-hpd')) || 8, grace: num(panel.getAttribute('data-grace')),
+    TS = { panel: panel, days: days, hpd: num(panel.getAttribute('data-hpd')) || 8, grace: num(panel.getAttribute('data-grace')), lateAbsent: num(panel.getAttribute('data-late-absent')),
            locked: panel.getAttribute('data-locked') === 'true', dirty: new Set() };
     panel.querySelectorAll('tr.ts-row').forEach(function (tr) {
       tr.querySelectorAll('td input').forEach(function (i) { i.setAttribute('autocomplete', 'off'); if (!i.classList.contains('rem')) i.setAttribute('inputmode', 'decimal'); });
@@ -229,6 +232,8 @@
     var reg = 0, ot = 0, sun = 0, late = 0, abs = 0;
     for (var k = 0; k < d.length; k++) {
       var r = num(inp[k * 3].value), o = num(inp[k * 3 + 1].value), l = num(inp[k * 3 + 2].value);
+      // Too late to count as present (the pay sheet also checks for approved leave)
+      if (d[k].working && TS.lateAbsent > 0 && l >= TS.lateAbsent) { ot += o; abs += hpd; continue; }
       if (d[k].sunday) sun += r; else { reg += r; ot += o; }
       late += Math.max(0, l - TS.grace);
       if (d[k].working && r < hpd) abs += hpd - r;
@@ -531,3 +536,16 @@
     }
   });
 })();
+
+/* Evaluation: the overall grade while scoring (the server works it out again) */
+document.addEventListener('change', function (e) {
+  var f = e.target.closest && e.target.closest('[data-eval-form]');
+  if (!f) return;
+  var w = 0, p = 0, open = 0;
+  f.querySelectorAll('tr[data-weight]').forEach(function (tr) {
+    var x = parseFloat(tr.getAttribute('data-weight')) || 0, c = tr.querySelector('input:checked');
+    if (!c) { open++; return; }
+    w += x; p += x * parseInt(c.value, 10);
+  });
+  f.querySelector('[data-eval-grade]').textContent = w ? (Math.round(p * 200 / w) / 10) + '%' + (open ? ' so far' : '') : '—';
+});

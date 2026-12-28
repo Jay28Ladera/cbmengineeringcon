@@ -30,6 +30,8 @@
               <div class="row g-3">
                 <div class="col-md-8"><label class="form-label" for="coName">Registered name</label><input id="coName" name="name" class="form-control" maxlength="160" required th:value="${co.name}" /></div>
                 <div class="col-md-4"><label class="form-label" for="coTin">TIN</label><input id="coTin" name="tin" class="form-control" maxlength="40" placeholder="000-000-000-00000" th:value="${co.tin}" /></div>
+                <div class="col-md-12"><label class="form-label" for="coDoc">Name on quotations and job orders</label><input id="coDoc" name="docName" class="form-control" maxlength="160" th:value="${co.documentName}" />
+                  <div class="form-text">BIR forms, billings and vouchers keep the registered name.</div></div>
                 <div class="col-md-8"><label class="form-label" for="coAddr">Registered address</label><input id="coAddr" name="address" class="form-control" maxlength="300" th:value="${co.address}" /></div>
                 <div class="col-md-2"><label class="form-label" for="coZip">ZIP</label><input id="coZip" name="zipCode" class="form-control" maxlength="10" th:value="${co.zipCode}" /></div>
                 <div class="col-md-2"><label class="form-label" for="coRdo">RDO</label><input id="coRdo" name="rdoCode" class="form-control" maxlength="10" th:value="${co.rdoCode}" /></div>
@@ -77,6 +79,18 @@
                 <div class="col-12"><label class="form-label" for="dTerms">Terms and notes</label>
                   <textarea id="dTerms" name="quoteTerms" rows="9" maxlength="4000" class="form-control" placeholder="Payment terms: 30% downpayment, progress billing…&#10;Inclusions / exclusions…&#10;Warranty…" th:text="${app.quoteTerms}"></textarea>
                   <div class="form-text">Copied into each new quotation, where it can still be edited. Existing quotations don't change.</div></div>
+                <div class="col-12"><label class="form-label" for="dRates">General labor rates (per day)</label>
+                  <textarea id="dRates" name="generalRates" rows="5" maxlength="4000" class="form-control mono" placeholder="Helper = 650&#10;Aircon technician = 900" th:text="${app.generalRates}"></textarea>
+                  <div class="form-text">One per line: position = rate. When costing labor on a quotation you can pick these or the actual HR rates.</div></div>
+                <div class="col-12"><label class="form-label" for="dEval">Employee evaluation criteria</label>
+                  <textarea id="dEval" name="evalCriteria" rows="6" maxlength="2000" class="form-control mono" th:text="${app.evalCriteria ?: app.CRITERIA}"></textarea>
+                  <div class="form-text">One per line: criterion = weight. Earlier evaluations keep the criteria they were made with.</div></div>
+                <div class="col-12"><label class="form-label" for="dSafety">Safety inspection checklist</label>
+                  <textarea id="dSafety" name="safetyChecklist" rows="8" maxlength="4000" class="form-control" th:text="${app.safetyText}"></textarea>
+                  <div class="form-text">One item per line. Used for inspections on job orders. Clear it to go back to the standard list.</div></div>
+                <div class="col-md-6"><label class="form-label" for="dMarkup">Warehouse markup on job orders (%)</label>
+                  <input id="dMarkup" name="issueMarkup" class="form-control" inputmode="decimal" th:value="${app.issueMarkup.stripTrailingZeros().toPlainString()}" />
+                  <div class="form-text">Added to the cost when a job order uses warehouse stock. It can be changed on each issuance.</div></div>
               </div>
               <div class="mt-4 d-flex align-items-center gap-3"><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save defaults</button>
                 <span class="small text-muted" th:if="${app.updatedAt != null}" th:text="${'Last saved by ' + app.updatedBy + ' · ' + #temporals.format(app.updatedAt, 'MMM d, yyyy h:mm a')}"></span></div>
@@ -177,6 +191,32 @@
                 </th:block>
               </dl>
             </div>
+          </section>
+        </div>
+        <div class="col-lg-6">
+          <section class="panel">
+            <div class="panel-header"><h2 class="panel-title"><i class="bi bi-shield-lock"></i>Sign-in code</h2></div>
+            <form class="panel-body" th:action="@{/Admin/Settings/login-code}" method="post">
+              <label class="oc-switch"><input type="checkbox" name="required" value="true" th:checked="${app.loginCodeRequired}" /><span></span>Everyone enters a code when signing in</label>
+              <p class="small text-muted mt-2">The code is emailed, unless the person set up an authenticator app in My profile. Check that every account has a working email address first.</p>
+              <div class="d-flex gap-2 align-items-end">
+                <div><label class="form-label small mb-0" for="codeDays">Ask again after</label>
+                  <div class="input-group"><input id="codeDays" name="days" type="number" min="0" max="90" class="form-control" style="width:90px" th:value="${app.loginCodeDays}" required /><span class="input-group-text">days</span></div></div>
+                <button class="btn btn-ghost" type="submit">Save</button>
+              </div>
+              <div class="form-text">Counted per browser. 0 asks at every sign-in.</div>
+              <p class="small text-danger mt-2 mb-0" th:unless="${mailOn}">Email isn't set up, so the code is not asked for yet.</p>
+            </form>
+          </section>
+        </div>
+        <div class="col-lg-6">
+          <section class="panel">
+            <div class="panel-header"><h2 class="panel-title"><i class="bi bi-paperclip"></i>Receipts and attachments</h2></div>
+            <form class="panel-body" th:action="@{/Admin/Settings/files}" method="post">
+              <label class="oc-switch"><input type="checkbox" name="required" value="true" th:checked="${app.requireFiles}" /><span></span>Require a file on money records</label>
+              <p class="small text-muted mt-2">Client billings, collections, supplier bills, payments, petty cash, remittances and signed 2307s can't be completed without one.</p>
+              <button class="btn btn-ghost" type="submit">Save</button>
+            </form>
           </section>
         </div>
         <div class="col-lg-6">

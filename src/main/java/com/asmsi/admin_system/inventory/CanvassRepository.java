@@ -7,6 +7,11 @@ import java.util.Optional;
 
 public interface CanvassRepository extends JpaRepository<Canvass, Long> {
     List<Canvass> findAllByOrderByIdDesc();
+    java.util.Optional<Canvass> findFirstByMrNoIgnoreCaseOrderByIdAsc(String mrNo);
+    /** By canvass no., MRF no., what it is for, a supplier's name or a supplier's own quote no. */
+    @Query("select c from Canvass c where lower(c.number) like :q or lower(c.mrNo) like :q or lower(c.title) like :q or exists "
+            + "(select 1 from CanvassSupplier s, Supplier p where s.canvassId = c.id and p.id = s.supplierId and (lower(s.quoteRef) like :q or lower(p.name) like :q))")
+    org.springframework.data.domain.Page<Canvass> search(@org.springframework.data.repository.query.Param("q") String q, org.springframework.data.domain.Pageable page);
     List<Canvass> findByJobOrderIdOrderByIdDesc(Long jobOrderId);
     List<Canvass> findByStatusInOrderByIdAsc(java.util.Collection<String> statuses);
 

@@ -65,10 +65,57 @@
     var rm = e.target.closest('[data-remove-line]');
     if (rm) {
       var tr = rm.closest('tr'), tb = tr.parentNode, tbl = tr.closest('table');
+      var bf = rm.closest('[data-batch-form]');
       if (tb.children.length > 1) tr.remove();
       else tr.querySelectorAll('input:not([type=hidden]), select').forEach(function (i) { i.value = i.tagName === 'SELECT' ? '' : (i.name === 'line_unit' ? 'pc' : ''); });
       recalc(tbl);
+      if (bf) batchCalc(bf);
     }
+  });
+
+  // ---- issue and transfer forms: batches of the chosen location, oldest first, each at its own price
+  function batchesFor(form, material) {
+    var office = form.elements.officeId ? form.elements.officeId.value : '';
+    return Array.prototype.filter.call(form.querySelectorAll('#batchSource option'), function (o) {
+      return o.getAttribute('data-material') === material && (!office || o.getAttribute('data-office') === office);
+    });
+  }
+  function plainQty(n) { return String(Math.round(n * 1000) / 1000); }
+  function batchCalc(form) {
+    var cost = 0;
+    form.querySelectorAll('tbody [data-batch-line]').forEach(function (tr) {
+      var pick = tr.querySelector('.material-pick'), sel = tr.querySelector('.batch-pick'), o = pick.options[pick.selectedIndex];
+      var list = pick.value ? batchesFor(form, pick.value) : [], unit = (o && o.getAttribute('data-unit')) || '';
+      var key = pick.value + '|' + (form.elements.officeId ? form.elements.officeId.value : '');
+      if (sel.getAttribute('data-key') !== key) {
+        sel.setAttribute('data-key', key);
+        var was = sel.value;
+        while (sel.options.length > 1) sel.remove(1);
+        list.forEach(function (b) {
+          var x = document.createElement('option');
+          x.value = b.value; x.textContent = b.textContent + ' · ' + plainQty(num(b.getAttribute('data-left'))) + ' ' + unit + ' @ ₱' + peso.format(num(b.getAttribute('data-cost')));
+          sel.appendChild(x);
+        });
+        sel.value = was; if (sel.selectedIndex < 0) sel.value = '';
+      }
+      if (sel.value) list = list.filter(function (b) { return b.value === sel.value; });
+      var left = 0; list.forEach(function (b) { left += num(b.getAttribute('data-left')); });
+      var want = num(tr.querySelector('.bl-qty').value), need = want, amount = 0;
+      list.forEach(function (b) { var q = Math.min(need, num(b.getAttribute('data-left'))); if (q > 0) { amount += q * num(b.getAttribute('data-cost')); need -= q; } });
+      tr.querySelector('.bl-left').textContent = pick.value ? plainQty(left) + ' ' + unit : '—';
+      tr.querySelector('.bl-left').classList.toggle('text-danger', want > left + 0.0005);
+      tr.querySelector('.bl-price').textContent = list.length ? peso.format(want > 0 && need <= 0.0005 ? amount / want : num(list[0].getAttribute('data-cost'))) : '—';
+      tr.querySelector('.bl-amount').textContent = amount ? peso.format(amount) : '';
+      cost += amount;
+    });
+    function put(s, v) { var e = form.querySelector(s); if (e) e.textContent = peso.format(v); }
+    var job = form.elements.jobOrderId && form.elements.jobOrderId.value, mk = job && form.elements.markupPct ? cost * num(form.elements.markupPct.value) / 100 : 0;
+    form.querySelectorAll('[data-markup]').forEach(function (x) { x.hidden = !job; });
+    put('[data-bl-cost]', cost); put('[data-bl-markup]', mk); put('[data-bl-total]', cost + mk);
+    var lab = form.querySelector('[data-bl-label]'); if (lab) lab.textContent = job ? 'Charged to the job order' : 'Admin expense';
+  }
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { var f = e.target.closest && e.target.closest('[data-batch-form]'); if (f) batchCalc(f); });
   });
 
   document.addEventListener('change', function (e) {
@@ -143,6 +190,7 @@
     });
     var adj = document.querySelector('#adjDialog form');
     if (adj) adjSync(adj);
+    document.querySelectorAll('[data-batch-form]').forEach(batchCalc);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   document.addEventListener('app:navigated', init);
@@ -162,7 +210,30 @@
     var sel = $('q1'), box = document.querySelector('[data-new-supplier]');
     if (box && sel) box.hidden = sel.disabled || !!sel.value;
   }
-  function recalc(dlg) { var p = dlg.querySelector('.p'); if (p) p.dispatchEvent(new Event('input', { bubbles: true })); }
+  function recalc(dlg) { var p = dlg.querySelector('.p'); if (p) p.dispatchEvent(new Event('input', { bubbles: true })); quoteVat(); }
+  // "Add VAT 12%": the typed prices are before VAT
+  function quoteVat() {
+    var dlg = $('quoteDialog'); if (!dlg || !$('q8')) return;
+    var on = $('q8').value === 'EX', sum = 0, f = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    dlg.querySelectorAll('[data-quote-vat]').forEach(function (r) { r.hidden = !on; });
+    dlg.querySelectorAll('tbody tr').forEach(function (tr) { sum += (parseFloat(tr.querySelector('.q').value) || 0) * (parseFloat(tr.querySelector('.p').value.replace(/,/g, '')) || 0); });
+    dlg.querySelector('[data-qv-tax]').textContent = f.format(sum * 0.12);
+    dlg.querySelector('[data-qv-total]').textContent = f.format(sum * 1.12);
+  }
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target.closest && e.target.closest('#quoteDialog')) quoteVat(); });
+  });
+  // canvass items: the material is typed; a name from the list fills the description and unit
+  document.addEventListener('change', function (e) {
+    var t = e.target;
+    if (!t.hasAttribute || !t.hasAttribute('data-material-text')) return;
+    var tr = t.closest('tr'), d = tr.querySelector('[name=line_desc]'), u = tr.querySelector('[name=line_unit]'), v = t.value.trim(), hit = null;
+    Array.prototype.forEach.call(document.querySelectorAll('#cvMaterials option'), function (o) {
+      if (o.value.toLowerCase() === v.toLowerCase() || (o.getAttribute('data-name') || '').toLowerCase() === v.toLowerCase()) hit = o;
+    });
+    if (d && v && (!d.value || d.dataset.auto === '1')) { d.value = hit ? hit.getAttribute('data-name') : v; d.dataset.auto = '1'; }
+    if (hit && u && hit.getAttribute('data-unit')) u.value = hit.getAttribute('data-unit');
+  });
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     var add = e.target.closest('[data-add-quote]'), ed = e.target.closest('[data-edit-quote]');

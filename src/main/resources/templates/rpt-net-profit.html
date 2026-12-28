@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Net profit')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Reports" data-title="Net profit">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Reports</div><h1 class="page-title">Job orders, admin expenses and net profit</h1>
+          <p class="page-sub">What all job orders earned and cost, and the admin expenses (office salaries, rent, supplies and others) paid from their net.</p></div>
+        <form th:replace="~{fragments/report :: filter(${from}, ${to}, ${'by=' + by}, false)}"></form>
+      </div>
+      <div class="btn-group mb-3 no-print">
+        <a class="btn btn-sm" th:each="g : ${ {'MONTH','QUARTER','YEAR'} }" th:classappend="${g == by} ? 'btn-primary' : 'btn-outline'"
+           th:href="@{/Reports/NetProfit(by=${g},from=${g == 'YEAR' ? null : from},to=${to})}" th:text="${g == 'MONTH' ? 'Monthly' : (g == 'QUARTER' ? 'Quarterly' : 'Yearly')}"></a>
+      </div>
+      <div class="kpi-grid mb-4">
+        <div class="kpi"><div class="kpi-label">Net of all job orders<i class="bi bi-briefcase"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(total.jobNet, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(total.revenue(), 1, 'COMMA', 2, 'POINT') + ' earned, ₱' + #numbers.formatDecimal(total.jobCost(), 1, 'COMMA', 2, 'POINT') + ' spent'}"></div></div>
+        <div class="kpi"><div class="kpi-label">Admin expenses<i class="bi bi-building"></i></div><div class="kpi-value" style="font-size:1.6rem" th:text="${'₱' + #numbers.formatDecimal(total.admin(), 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">Not on any job order</div></div>
+        <div class="kpi"><div class="kpi-label">Net profit<i class="bi bi-graph-up"></i></div><div class="kpi-value" style="font-size:1.6rem" th:classappend="${total.net.signum() < 0} ? ' text-danger'" th:text="${'₱' + #numbers.formatDecimal(total.net, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note" th:text="${#temporals.format(from, 'MMM d, yyyy') + ' to ' + #temporals.format(to, 'MMM d, yyyy')}"></div></div>
+      </div>
+      <section class="panel mb-4">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-calendar3"></i><span th:text="${by == 'MONTH' ? 'By month' : (by == 'QUARTER' ? 'By quarter' : 'By year')}"></span></h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Period</th><th class="money">Job order revenue</th><th class="money">Job order expenses</th><th class="money">Net of job orders</th><th class="money">Admin expenses</th><th class="money">Other, net</th><th class="money">Net profit</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}"><td th:text="${r.label()}"></td>
+            <td class="money" th:each="v : ${ {r.revenue(), r.jobCost(), r.jobNet, r.admin(), r.other()} }" th:text="${#numbers.formatDecimal(v, 1, 'COMMA', 2, 'POINT')}"></td>
+            <td class="money fw-semibold" th:classappend="${r.net.signum() < 0} ? ' text-danger'" th:text="${#numbers.formatDecimal(r.net, 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+          <tfoot><tr class="tb-total"><td>Total</td>
+            <td class="money" th:each="v : ${ {total.revenue(), total.jobCost(), total.jobNet, total.admin(), total.other()} }" th:text="${#numbers.formatDecimal(v, 1, 'COMMA', 2, 'POINT')}"></td>
+            <td class="money fw-semibold" th:text="${#numbers.formatDecimal(total.net, 1, 'COMMA', 2, 'POINT')}"></td></tr></tfoot>
+        </table></div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(rows)}">Nothing posted in this period.</div>
+        <div class="panel-body border-top text-muted small">Net profit is the same figure as the income statement for these dates. "Other, net" is income and costs on no job order, including the markup job orders paid on stock.</div>
+      </section>
+      <div class="row g-4">
+        <div class="col-lg-7"><section class="panel">
+          <div class="panel-header"><h2 class="panel-title"><i class="bi bi-briefcase"></i>Job orders</h2></div>
+          <div class="table-wrap" th:unless="${#lists.isEmpty(jobs)}"><table class="data-table">
+            <thead><tr><th>Job order</th><th class="money">Revenue</th><th class="money">Expenses</th><th class="money">Net</th></tr></thead>
+            <tbody><tr th:each="j : ${jobs}" class="row-link" th:attr="data-href=@{/Reports/ProjectProfitability/{id}(id=${j.jobId()})}"><td><a th:href="@{/Reports/ProjectProfitability/{id}(id=${j.jobId()})}" th:text="${j.label()}"></a></td>
+              <td class="money" th:text="${#numbers.formatDecimal(j.revenue(), 1, 'COMMA', 2, 'POINT')}"></td><td class="money" th:text="${#numbers.formatDecimal(j.cost, 1, 'COMMA', 2, 'POINT')}"></td>
+              <td class="money fw-semibold" th:classappend="${j.grossProfit.signum() < 0} ? ' text-danger'" th:text="${#numbers.formatDecimal(j.grossProfit, 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+          </table></div>
+          <div class="panel-body text-muted small" th:if="${#lists.isEmpty(jobs)}">Nothing posted to job orders in this period.</div>
+        </section></div>
+        <div class="col-lg-5"><section class="panel">
+          <div class="panel-header"><h2 class="panel-title"><i class="bi bi-building"></i>Operating expenses</h2><a class="small no-print" th:href="@{/Reports/AdminExpenseListing(from=${from},to=${to})}">Every entry</a></div>
+          <div class="table-wrap" th:unless="${#lists.isEmpty(statement.opex().lines())}"><table class="data-table"><tbody>
+            <tr th:each="l : ${statement.opex().lines()}"><td th:text="${l.account().name}"></td><td class="money" th:text="${#numbers.formatDecimal(l.amount(), 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody></table></div>
+          <div class="panel-body text-muted small">Includes site expenses charged to a job order, which are counted under that job order above.</div>
+        </section></div>
+      </div>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

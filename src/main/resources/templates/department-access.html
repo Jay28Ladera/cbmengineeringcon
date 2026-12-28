@@ -12,7 +12,7 @@
         <div>
           <div class="page-eyebrow">Administration</div>
           <h1 class="page-title">Department access</h1>
-          <p class="page-sub">Tick what each department can open. Everyone with a login gets their department's modules,
+          <p class="page-sub">Tick what each department can open. Under a department's name, "Pages" switches single pages of a module off. Everyone with a login gets their department's modules,
             unless you set different access for them on <a th:href="@{/users}">Users</a>. Admins always have full access.</p>
         </div>
         <div class="page-actions">
@@ -40,7 +40,13 @@
                   <input type="hidden" th:name="${'dept_' + i.index}" th:value="${r.name}" />
                   <div class="cell-main"><span th:text="${r.name}"></span><span class="dept-new" th:unless="${r.saved}">New</span></div>
                   <div class="cell-sub" th:if="${r.onChart}" th:text="${r.people + (r.people == 1 ? ' person' : ' people') + ' · ' + r.accounts + (r.accounts == 1 ? ' login' : ' logins')}"></div>
-                  <div class="cell-sub" th:unless="${r.onChart}">No longer used on the org chart</div>
+                  <div class="cell-sub" th:unless="${r.onChart}">Not on the org chart yet</div>
+                  <details class="dept-pages">
+                    <summary th:text="${r.offCount() == 0 ? 'Pages: all' : 'Pages: ' + r.offCount() + ' off'}"></summary>
+                    <input type="hidden" th:name="${'pagesShown_' + i.index}" value="1" />
+                    <div class="page-ticks" th:each="g : ${pages}"><b th:text="${g.key.label}"></b>
+                      <label th:each="p : ${g.value}"><input type="checkbox" th:name="${'pages_' + i.index}" th:value="${p.path()}" th:checked="${!r.off.contains(p.path())}" /> <span th:text="${p.label()}"></span></label></div>
+                  </details>
                 </td>
                 <td th:each="m : ${modules}">
                   <input type="checkbox" th:name="${'mods_' + i.index}" th:value="${m.key}" th:checked="${r.modules.contains(m.key)}"

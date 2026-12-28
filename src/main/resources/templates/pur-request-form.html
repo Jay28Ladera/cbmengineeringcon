@@ -11,7 +11,7 @@
         <div>
           <div class="page-eyebrow"><a th:href="@{/MaterialRequests}">Material requests</a></div>
           <h1 class="page-title" th:text="${r.id == null ? 'New material request' : 'Edit ' + r.number}"></h1>
-          <p class="page-sub">It goes to the Project Manager for approval by email, with a copy to the QS.</p>
+          <p class="page-sub">It goes to the Operations Manager, then the CEO, for approval. The QS gets a copy.</p>
         </div>
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>

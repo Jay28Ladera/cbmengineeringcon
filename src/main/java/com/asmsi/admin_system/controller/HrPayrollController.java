@@ -205,6 +205,7 @@ public class HrPayrollController {
         model.addAttribute("workingDays", days.stream().filter(Day::working).count());
         model.addAttribute("hoursPerDay", s.getHoursPerDay());
         model.addAttribute("graceMinutes", s.getLateGraceMinutes());
+        model.addAttribute("lateAbsentMinutes", s.getLateAbsentMinutes());
         model.addAttribute("colspan", days.size() * 3 + 8);
         return "hr-timesheet";
     }
@@ -443,7 +444,8 @@ public class HrPayrollController {
                                @RequestParam(defaultValue = "false") boolean otApproval,
                                @RequestParam(defaultValue = "false") boolean holidayNeedsAttendance,
                                @RequestParam(defaultValue = "false") boolean ndFromLogs,
-                               @RequestParam(defaultValue = "0") Integer latesAllowedMonth, RedirectAttributes redirect) {
+                               @RequestParam(defaultValue = "0") Integer latesAllowedMonth,
+                               @RequestParam(required = false) Integer lateAbsentMinutes, RedirectAttributes redirect) {
         PayrollSettings s = payroll.settings();
         s.setOtMultiplier(nonNeg(otMultiplier)); s.setSundayMultiplier(nonNeg(sundayMultiplier));
         s.setSundayOtMultiplier(nonNeg(sundayOtMultiplier));
@@ -469,6 +471,7 @@ public class HrPayrollController {
         s.setHolidayNeedsAttendance(holidayNeedsAttendance);
         s.setNdFromLogs(ndFromLogs);
         s.setLatesAllowedMonth(Math.max(0, Math.min(31, latesAllowedMonth)));
+        if (lateAbsentMinutes != null) s.setLateAbsentMinutes(Math.max(0, Math.min(480, lateAbsentMinutes)));
         settingsRepo.save(s);
         redirect.addFlashAttribute("success", "Pay rules saved. Open pay sheets use them right away; locked ones keep their figures.");
         return "redirect:/HR/PayrollSettings";
@@ -486,6 +489,8 @@ public class HrPayrollController {
     @GetMapping("/Holidays")
     public String holidays(@RequestParam(required = false) Integer year, Model model) {
         int y = year == null ? LocalDate.now().getYear() : year;
+        usualHolidays.ensure(y);
+        model.addAttribute("missingUsual", PhilippineHolidays.of(y).stream().filter(d -> !holidays.existsByDate(d.date())).map(PhilippineHolidays.Day::name).toList());
         model.addAttribute("year", y);
         model.addAttribute("holidays", holidays.findByDateBetweenOrderByDateAsc(LocalDate.of(y, 1, 1), LocalDate.of(y, 12, 31)));
         model.addAttribute("activePage", "holidays");
@@ -509,6 +514,17 @@ public class HrPayrollController {
         return "redirect:/HR/Holidays?year=" + y;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private PhilippineHolidays usualHolidays;
+
+    @PostMapping("/Holidays/usual")
+    @Transactional
+    public String addUsual(@RequestParam int year, RedirectAttributes redirect) {
+        if (year < 2000 || year > 2100) return "redirect:/HR/Holidays";
+        int n = usualHolidays.addMissing(year);
+        redirect.addFlashAttribute("success", n == 0 ? "The usual holidays are all on the list." : "Added " + n + " usual Philippine holiday(s).");
+        return "redirect:/HR/Holidays?year=" + year;
+    }
+
     @PostMapping("/Holidays/{id}/delete")
     @Transactional
     public String deleteHoliday(@PathVariable Long id, RedirectAttributes redirect) {
@@ -516,88 +532,5 @@ public class HrPayrollController {
         Holiday h = holidays.findById(id).orElse(null);
         if (h != null) { y = h.getDate().getYear(); holidays.delete(h); redirect.addFlashAttribute("success", "Removed " + h.getName() + "."); }
         return "redirect:/HR/Holidays?year=" + y;
-    }
-
-    // ================================================================ Loans & deductions
-
-    public record PlanRow(DeductionPlan plan, Employee employee, String kindLabel, BigDecimal paid, int installments) {}
-
-    @Transactional
-    @GetMapping("/Loans")
-    public String loans(Model model) {
-        payroll.syncFromOrgChart();
-        Map<Long, Employee> emp = new HashMap<>();
-        for (Employee e : employees.findAll()) emp.put(e.getId(), e);
-        List<PlanRow> list = new ArrayList<>();
-        Map<Long, List<PayAdjustment>> posted = new HashMap<>();
-        for (PayAdjustment a : adjustments.findByPlanIdIsNotNull()) posted.computeIfAbsent(a.getPlanId(), k -> new ArrayList<>()).add(a);
-        for (DeductionPlan d : plans.findAllByOrderByActiveDescStartDateDesc()) {
-            BigDecimal paid = BigDecimal.ZERO; int n = 0;
-            for (PayAdjustment a : posted.getOrDefault(d.getId(), List.of())) { paid = paid.add(a.getAmount()); n++; }
-            PayItem k = PayItem.parse(d.getKind());
-            list.add(new PlanRow(d, emp.get(d.getEmployeeId()), k == null ? d.getKind() : k.getLabel(), paid, n));
-        }
-        List<PayItem> kinds = new ArrayList<>();
-        for (PayItem k : PayItem.values()) if (k.isPlanKind()) kinds.add(k);
-        model.addAttribute("plans", list);
-        model.addAttribute("employees", payroll.sorted(employees.findByActiveTrue()));
-        model.addAttribute("kinds", kinds);
-        model.addAttribute("today", LocalDate.now().toString());
-        model.addAttribute("activePage", "loans");
-        return "hr-loans";
-    }
-
-    @PostMapping("/Loans")
-    @Transactional
-    public String saveLoan(@RequestParam(required = false) Long id, @RequestParam Long employeeId, @RequestParam String kind,
-                           @RequestParam(required = false) String description, @RequestParam(required = false) BigDecimal totalAmount,
-                           @RequestParam BigDecimal perCutoff, @RequestParam String startDate, RedirectAttributes redirect) {
-        PayItem k = PayItem.parse(kind);
-        LocalDate start = parseDate(startDate);
-        if (k == null || !k.isPlanKind() || perCutoff == null || perCutoff.signum() <= 0 || start == null || !employees.existsById(employeeId)) {
-            redirect.addFlashAttribute("error", "Choose the employee and type, and enter the amount per cut-off and the start date.");
-            return "redirect:/HR/Loans";
-        }
-        DeductionPlan d = id == null ? new DeductionPlan() : plans.findById(id).orElse(null);
-        if (d == null) return "redirect:/HR/Loans";
-        BigDecimal total = totalAmount == null || totalAmount.signum() <= 0 ? null : PayrollCalculator.money(totalAmount);
-        BigDecimal paid = BigDecimal.ZERO;
-        if (d.getId() != null) for (PayAdjustment a : adjustments.findByPlanIdOrderByPeriodIdAsc(d.getId())) paid = paid.add(a.getAmount());
-        if (total != null && total.compareTo(paid) < 0) {
-            redirect.addFlashAttribute("error", "The total can't be less than the ₱" + paid.toPlainString() + " already deducted.");
-            return "redirect:/HR/Loans";
-        }
-        d.setEmployeeId(employeeId); d.setKind(k.name()); d.setDescription(cut(description, 200));
-        d.setTotalAmount(total); d.setPerCutoff(PayrollCalculator.money(perCutoff)); d.setStartDate(start);
-        d.setBalance(total == null ? null : total.subtract(paid));
-        d.setActive(total == null || d.getBalance().signum() > 0);
-        plans.save(d);
-        redirect.addFlashAttribute("success", (id == null ? "Added " : "Saved ") + k.getLabel().toLowerCase() + " schedule.");
-        return "redirect:/HR/Loans";
-    }
-
-    @PostMapping("/Loans/{id}/toggle")
-    @Transactional
-    public String toggleLoan(@PathVariable Long id, RedirectAttributes redirect) {
-        plans.findById(id).ifPresent(d -> {
-            if (!d.isActive() && !d.isOpenEnded() && (d.getBalance() == null || d.getBalance().signum() <= 0)) {
-                redirect.addFlashAttribute("error", "That schedule is fully paid.");
-                return;
-            }
-            d.setActive(!d.isActive());
-            plans.save(d);
-            redirect.addFlashAttribute("success", d.isActive() ? "Deductions resumed." : "Deductions stopped. Nothing more will be taken until you resume it.");
-        });
-        return "redirect:/HR/Loans";
-    }
-
-    @PostMapping("/Loans/{id}/delete")
-    @Transactional
-    public String deleteLoan(@PathVariable Long id, RedirectAttributes redirect) {
-        plans.findById(id).ifPresent(d -> {
-            if (adjustments.existsByPlanId(id)) redirect.addFlashAttribute("error", "Installments were already deducted from this schedule. Stop it instead of deleting it.");
-            else { plans.delete(d); redirect.addFlashAttribute("success", "Schedule deleted."); }
-        });
-        return "redirect:/HR/Loans";
     }
 }

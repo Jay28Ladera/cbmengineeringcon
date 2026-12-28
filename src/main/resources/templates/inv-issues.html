@@ -8,19 +8,20 @@
     <div th:replace="~{fragments/header :: header(${username})}"></div>
     <main class="content-area" th:fragment="page" data-section="Inventory" data-title="Stock Issuance">
       <div class="page-header">
-        <div><div class="page-eyebrow">Inventory</div><h1 class="page-title">Stock issuance</h1><p class="page-sub">Materials released from the warehouse. Issued to a job order, their cost (at average cost) is charged to that job.</p></div>
-        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Inventory/StockIssuance/new}"><i class="bi bi-box-arrow-up-right"></i>Issue materials</a></div>
+        <div><div class="page-eyebrow">Inventory</div><h1 class="page-title">Stock issuance</h1><p class="page-sub">Materials released from the warehouse. Issued to a job order, their batch cost and the markup are charged to that job. Without a job order, they are an admin expense.</p></div>
+        <div class="page-actions"><a class="btn btn-outline" th:href="@{/Inventory/WarehouseReport}"><i class="bi bi-bar-chart-line"></i>Warehouse report</a><a class="btn btn-primary" th:href="@{/Inventory/StockIssuance/new}"><i class="bi bi-box-arrow-up-right"></i>Issue materials</a></div>
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
       <section class="panel">
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}">
           <table class="data-table">
-            <thead><tr><th>No.</th><th>Date</th><th>Job order</th><th>Received by</th><th class="money">Cost</th><th></th></tr></thead>
+            <thead><tr><th>No.</th><th>Date</th><th>Charged to</th><th>From</th><th>Received by</th><th class="money">Charged</th><th></th></tr></thead>
             <tbody><tr th:each="r : ${rows}" th:with="x=${r.issue()}" class="row-link" th:attr="data-href=@{/Inventory/StockIssuance/{id}(id=${x.id})}" th:classappend="${x.voided} ? ' row-void'">
               <td><a class="mono" th:href="@{/Inventory/StockIssuance/{id}(id=${x.id})}" th:text="${x.number}"></a></td>
               <td th:text="${#temporals.format(x.issuedOn, 'MMM d, yyyy')}"></td>
-              <td><div th:text="${r.job() != null ? r.job().label : '—'}"></div><div class="cell-sub" th:text="${x.purpose}"></div></td>
+              <td><div th:text="${r.job() != null ? r.job().label : 'Admin expense'}"></div><div class="cell-sub" th:text="${x.purpose}"></div></td>
+              <td th:text="${x.officeId != null and placeMap[x.officeId] != null ? placeMap[x.officeId].name : '—'}"></td>
               <td th:text="${x.issuedTo ?: '—'}"></td>
               <td class="money"><span th:text="${'₱' + #numbers.formatDecimal(r.total(), 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub" th:text="${r.lines() + ' item(s)'}"></div></td>
               <td><span th:if="${x.voided}" class="status status-rejected">Voided</span></td>

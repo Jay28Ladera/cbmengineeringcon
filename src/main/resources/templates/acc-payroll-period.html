@@ -41,7 +41,8 @@
             <td class="money" th:text="${#numbers.formatDecimal(e.earned().subtract(l.netPay), 1, 'COMMA', 2, 'POINT')}"></td>
             <td class="money fw-semibold" th:text="${#numbers.formatDecimal(l.netPay, 1, 'COMMA', 2, 'POINT')}"></td>
             <td class="money small text-muted" th:text="${e.employer().signum() == 0 ? '—' : #numbers.formatDecimal(e.employer(), 1, 'COMMA', 2, 'POINT')}"></td>
-            <td><select class="form-select form-select-sm" th:name="${'job_' + l.employeeId}" th:disabled="${x != null}" th:attr="aria-label=${'Charge ' + l.name + ' to'}">
+            <td th:if="${officeStaff.contains(l.employeeId)}"><span class="code-chip">ADMIN</span> <span class="small text-muted">Admin expense (6010)</span></td>
+            <td th:unless="${officeStaff.contains(l.employeeId)}"><select class="form-select form-select-sm" th:name="${'job_' + l.employeeId}" th:disabled="${x != null}" th:attr="aria-label=${'Charge ' + l.name + ' to'}">
               <option value="">Office (salaries 6010)</option>
               <option th:each="j : ${jobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${e.jobId() == j.id()}"></option></select></td></tr></tbody>
         </table></div>

@@ -12,18 +12,58 @@
         <div>
           <div class="page-eyebrow">Human Resources</div>
           <h1 class="page-title">Loans &amp; deductions</h1>
-          <p class="page-sub">Loans, cash advances, sinking fund and other installments. The amount per cut-off shows on every pay sheet from the start date and comes off the balance when the payroll is locked.</p>
+          <p class="page-sub">A loan or cash advance is approved by the PM, then the OM, then the CEO, and HR releases it. From then on it shows on the pay sheet every cut-off and comes off the balance when the payroll is locked.</p>
         </div>
         <div class="page-actions">
-          <button class="btn btn-primary" type="button" data-hr-new-loan><i class="bi bi-plus-lg"></i>Add schedule</button>
+          <button class="btn btn-primary" type="button" data-hr-new-loan th:if="${hrAccess}"><i class="bi bi-plus-lg"></i>New loan or cash advance</button>
         </div>
       </div>
 
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
+      <section class="panel mb-4" th:unless="${#lists.isEmpty(requests)}">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-hourglass-split"></i>For approval and release <span class="count-badge" th:text="${#lists.size(requests)}">0</span></h2>
+          <span class="small text-muted" th:text="${'PM: ' + pmNames + ' · OM: ' + omNames + ' · CEO: ' + ceoNames}"></span></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Employee</th><th>Type</th><th class="money">Amount</th><th class="money">Per cut-off</th><th>Approvals</th><th>Status</th><th class="actions"></th></tr></thead>
+            <tbody>
+              <tr th:each="r : ${requests}" th:with="d=${r.plan()},n=${r.employee() != null ? r.employee().fullName : '(removed employee)'}">
+                <td><div class="cell-main" th:text="${n}"></div><div class="cell-sub" th:text="${'First deduction ' + #temporals.format(d.startDate, 'MMM d, yyyy') + (d.requestedBy != null ? ' · filed by ' + d.requestedBy : '')}"></div></td>
+                <td><div th:text="${r.kindLabel()}"></div><div class="cell-sub" th:text="${d.description}"></div></td>
+                <td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(d.totalAmount, 1, 'COMMA', 2, 'POINT')}"></td>
+                <td class="money" th:text="${#numbers.formatDecimal(d.perCutoff, 1, 'COMMA', 2, 'POINT')}"></td>
+                <td class="small">
+                  <div th:if="${d.pmBy}" th:text="${'PM ' + d.pmBy + ', ' + #temporals.format(d.pmAt, 'MMM d')}"></div>
+                  <div th:if="${d.omBy}" th:text="${'OM ' + d.omBy + ', ' + #temporals.format(d.omAt, 'MMM d')}"></div>
+                  <div th:if="${d.ceoBy}" th:text="${'CEO ' + d.ceoBy + ', ' + #temporals.format(d.ceoAt, 'MMM d')}"></div>
+                  <div class="text-danger" th:if="${d.returnNote}" th:text="${d.returnedBy + ': ' + d.returnNote}"></div>
+                  <a th:if="${hrAccess}" th:href="@{/Files/LOAN/{id}(id=${d.id})}"><i class="bi bi-paperclip"></i><span th:text="${(fileCounts.get(d.id) ?: 0) + ' file(s)'}"></span></a>
+                </td>
+                <td><span class="status" th:classappend="${d.stateClass}" th:text="${d.stateLabel}"></span></td>
+                <td class="actions">
+                  <th:block th:if="${r.canDecide()}">
+                    <form class="d-inline" th:action="@{/HR/Loans/{id}/approve(id=${d.id})}" method="post"><button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check2"></i>Approve</button></form>
+                    <button type="button" class="btn btn-sm btn-ghost" data-fill="loanReturn" data-title="Not approved" th:attr="data-f-id=${d.id}">Not approved</button>
+                  </th:block>
+                  <button type="button" class="btn btn-sm btn-primary" th:if="${d.approved and hrAccess}" data-fill="loanRelease" data-title="Release" th:attr="data-f-id=${d.id},data-f-start-date=${d.startDate},data-f-date=${today}">Release</button>
+                  <th:block th:if="${r.canEdit()}">
+                    <button type="button" class="btn btn-sm btn-ghost" data-hr-edit-loan
+                            th:attr="data-id=${d.id},data-employee=${d.employeeId},data-kind=${d.kind},data-description=${d.description},data-total=${d.totalAmount},data-per=${d.perCutoff},data-start=${d.startDate}">Edit</button>
+                    <form class="d-inline" th:action="@{/HR/Loans/{id}/delete(id=${d.id})}" method="post" data-confirm="Delete this request?" data-confirm-tone="danger" data-confirm-ok="Delete">
+                      <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Delete"><i class="bi bi-trash"></i></button></form>
+                  </th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="panel">
-        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-wallet2"></i>Schedules <span class="count-badge" th:text="${#lists.size(plans)}">0</span></h2></div>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-wallet2"></i>Released and being deducted <span class="count-badge" th:text="${#lists.size(plans)}">0</span></h2>
+          <span class="small text-muted" th:text="${'Loans and advances still owed: ₱' + #numbers.formatDecimal(owed, 1, 'COMMA', 2, 'POINT')}"></span></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(plans)}">
           <table class="data-table">
             <thead><tr><th>Employee</th><th>Type</th><th class="money">Total</th><th class="money">Per cut-off</th><th class="money">Deducted</th><th class="money">Balance</th><th>Status</th><th class="actions"></th></tr></thead>
@@ -35,12 +75,11 @@
                 <td class="money" th:text="${#numbers.formatDecimal(d.perCutoff, 1, 'COMMA', 2, 'POINT')}"></td>
                 <td class="money"><span th:text="${#numbers.formatDecimal(r.paid(), 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub" th:text="${r.installments() + ' cut-off(s)'}"></div></td>
                 <td class="money fw-semibold" th:text="${d.balance == null ? '—' : #numbers.formatDecimal(d.balance, 1, 'COMMA', 2, 'POINT')}"></td>
-                <td>
-                  <span th:if="${d.active}" class="status status-new">Deducting</span>
-                  <span th:if="${!d.active and d.balance != null and d.balance.signum() <= 0}" class="status status-accepted">Paid</span>
-                  <span th:if="${!d.active and (d.balance == null or d.balance.signum() > 0)}" class="status">Stopped</span>
-                </td>
+                <td><span class="status" th:classappend="${d.stateClass}" th:text="${d.stateLabel}"></span>
+                  <div class="cell-sub" th:if="${d.releasedOn}" th:text="${'Released ' + #temporals.format(d.releasedOn, 'MMM d, yyyy') + ' by ' + d.releasedBy + (d.releaseRef != null ? ' · ' + d.releaseRef : '')}"></div></td>
                 <td class="actions">
+                  <a class="btn btn-sm btn-ghost btn-icon" th:if="${hrAccess and d.moneyOut}" th:href="@{/Files/LOAN/{id}(id=${d.id})}" aria-label="Files"><i class="bi bi-paperclip"></i></a>
+                  <th:block th:if="${payAccess}">
                   <button type="button" class="btn btn-sm btn-outline" data-hr-edit-loan
                           th:attr="data-id=${d.id},data-employee=${d.employeeId},data-kind=${d.kind},data-description=${d.description},data-total=${d.totalAmount},data-per=${d.perCutoff},data-start=${d.startDate}">Edit</button>
                   <form class="d-inline" th:action="@{/HR/Loans/{id}/toggle(id=${d.id})}" method="post" th:if="${d.active or d.balance == null or d.balance.signum() > 0}">
@@ -49,6 +88,7 @@
                   <form class="d-inline" th:action="@{/HR/Loans/{id}/delete(id=${d.id})}" method="post" th:if="${r.installments() == 0}" data-confirm="Delete this schedule?" data-confirm-tone="danger" data-confirm-ok="Delete">
                     <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Delete"><i class="bi bi-trash"></i></button>
                   </form>
+                  </th:block>
                 </td>
               </tr>
             </tbody>
@@ -56,16 +96,16 @@
         </div>
         <div class="empty-state" th:if="${#lists.isEmpty(plans)}">
           <div class="empty-icon"><i class="bi bi-wallet"></i></div>
-          <h3>No schedules yet</h3>
-          <p>Add a loan or cash advance once, and its installment is deducted every cut-off until it's paid. One-time deductions can be added straight on the pay sheet.</p>
+          <h3>Nothing released yet</h3>
+          <p>File a loan or cash advance once. After it is approved and released, its installment is deducted every cut-off until it's paid.</p>
         </div>
       </section>
 
       <dialog class="app-dialog app-dialog-md" id="loanDialog" aria-labelledby="loanDialogTitle">
-        <form th:action="@{/HR/Loans}" method="post" id="loanForm">
+        <form th:action="@{/HR/Loans}" method="post" id="loanForm" enctype="multipart/form-data" data-compress="2200">
           <input type="hidden" name="id" id="loanId" />
           <header class="dialog-header">
-            <div><h2 id="loanDialogTitle">Add schedule</h2><p>Deducted every cut-off from the start date.</p></div>
+            <div><h2 id="loanDialogTitle">New loan or deduction</h2><p>Deducted every cut-off from the first deduction date, once released.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="loanDialog"><i class="bi bi-x-lg"></i></button>
           </header>
           <div class="dialog-body">
@@ -82,9 +122,14 @@
                 <select class="form-select" name="kind" id="loanKind"><option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.label}"></option></select>
               </div>
               <div class="col-12"><label class="form-label" for="loanDesc">Description</label><input class="form-control" name="description" id="loanDesc" maxlength="200" placeholder="e.g. Nozzle replacement" /></div>
-              <div class="col-md-4"><label class="form-label" for="loanTotal">Total amount (₱)</label><input class="form-control" type="number" min="0" step="0.01" name="totalAmount" id="loanTotal" /><div class="form-hint">Blank = no end (e.g. sinking fund)</div></div>
-              <div class="col-md-4"><label class="form-label" for="loanPer">Per cut-off (₱) <span class="req">*</span></label><input class="form-control" type="number" min="0.01" step="0.01" name="perCutoff" id="loanPer" required /></div>
-              <div class="col-md-4"><label class="form-label" for="loanStart">Start <span class="req">*</span></label><input class="form-control" type="date" name="startDate" id="loanStart" th:value="${today}" required /></div>
+              <div class="col-md-4"><label class="form-label" for="loanTotal">Total amount (₱)</label><input class="form-control" type="number" min="0" step="0.01" name="totalAmount" id="loanTotal" /><div class="form-hint" th:if="${payAccess}">Blank = no end (sinking fund only)</div></div>
+              <div class="col-md-4"><label class="form-label" for="loanPer">Per cut-off (₱)</label><input class="form-control" type="number" min="0.01" step="0.01" name="perCutoff" id="loanPer" /><div class="form-hint">Cash advance: blank = all on the next cut-off</div></div>
+              <div class="col-md-4"><label class="form-label" for="loanCutoffs">or in how many cut-offs</label><input class="form-control" type="number" min="1" max="240" step="1" name="cutoffs" id="loanCutoffs" /></div>
+              <div class="col-md-4"><label class="form-label" for="loanStart">First deduction <span class="req">*</span></label><input class="form-control" type="date" name="startDate" id="loanStart" th:value="${today}" required /></div>
+            </div>
+            <div class="row g-3 mt-0">
+              <div class="col-md-8"><label class="form-label" for="loanFiles">Signed request (optional)</label><input class="form-control" type="file" name="files" id="loanFiles" multiple /></div>
+              <div class="col-12" th:if="${payAccess}"><label class="oc-switch"><input type="checkbox" name="alreadyReleased" value="true" /><span></span>Already given before the portal: start deducting without approval</label></div>
             </div>
             <p class="form-hint mt-3 mb-0" id="loanPreview"></p>
           </div>
@@ -92,6 +137,29 @@
             <button type="button" class="btn btn-ghost" data-close-dialog="loanDialog">Cancel</button>
             <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save</button>
           </footer>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog app-dialog-sm" id="loanReturn" aria-labelledby="loanReturnTitle">
+        <form th:action="@{/HR/Loans/return}" method="post">
+          <input type="hidden" name="id" />
+          <header class="dialog-header"><div><h2 id="loanReturnTitle">Not approved</h2><p>HR sees the reason and can change the request.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="loanReturn"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><label class="form-label" for="loanReturnNote">Reason <span class="req">*</span></label><textarea class="form-control" id="loanReturnNote" name="note" rows="3" maxlength="400" required></textarea></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="loanReturn">Cancel</button><button type="submit" class="btn btn-primary">Save</button></footer>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog app-dialog-sm" id="loanRelease" aria-labelledby="loanReleaseTitle">
+        <form th:action="@{/HR/Loans/release}" method="post" enctype="multipart/form-data" data-compress="2200">
+          <input type="hidden" name="id" />
+          <header class="dialog-header"><div><h2 id="loanReleaseTitle">Release</h2><p>Record that the employee got the money.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="loanRelease"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-6"><label class="form-label" for="relDate">Released on</label><input class="form-control" type="date" id="relDate" name="date" /></div>
+            <div class="col-6"><label class="form-label" for="relStart">First deduction</label><input class="form-control" type="date" id="relStart" name="startDate" /></div>
+            <div class="col-12"><label class="form-label" for="relRef">Reference (voucher, GCash, check no.)</label><input class="form-control" id="relRef" name="reference" maxlength="120" /></div>
+            <div class="col-12"><label class="form-label" for="relFiles">Signed acknowledgment or proof <span class="req" th:if="${appSettings.requireFiles}">*</span></label><input class="form-control" type="file" id="relFiles" name="files" multiple th:required="${appSettings.requireFiles}" /></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="loanRelease">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Release</button></footer>
         </form>
       </dialog>
     </main>

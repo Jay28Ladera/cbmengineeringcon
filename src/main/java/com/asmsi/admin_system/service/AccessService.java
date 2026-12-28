@@ -44,20 +44,34 @@ public class AccessService {
     }
 
     /** What a person can open, and why (shown on the Users page). */
-    public record Access(boolean admin, Set<AccessModule> modules, String source, String department) implements java.io.Serializable {
+    public record Access(boolean admin, Set<AccessModule> modules, String source, String department, Set<String> off) implements java.io.Serializable {
+        public Access(boolean admin, Set<AccessModule> modules, String source, String department) { this(admin, modules, source, department, Set.of()); }
+        /** The page is not one of those switched off inside its module. */
+        public boolean opens(String url) { if (admin || off.isEmpty()) return true; String p = PortalPages.of(url); return p == null || !off.contains(p); }
+        private String offNote() { long n = PortalPages.all().stream().filter(i -> modules.contains(i.module()) && off.contains(i.path())).count(); return n == 0 ? "" : " (" + n + (n == 1 ? " page" : " pages") + " off)"; }
         public boolean can(AccessModule m) { return admin || modules.contains(m); }
         public Set<String> keys() { return modules.stream().map(Enum::name).collect(Collectors.toSet()); }
         public String summary() {
             if (admin) return "Full access (admin)";
             if (modules.isEmpty()) return "Dashboard and org chart only";
-            if (modules.size() == ALL.size()) return "All modules";
-            return modules.stream().map(AccessModule::getLabel).collect(Collectors.joining(", "));
+            if (modules.size() == ALL.size()) return "All modules" + offNote();
+            return modules.stream().map(AccessModule::getLabel).collect(Collectors.joining(", ")) + offNote();
         }
     }
 
     private record Cached(long version, Long userId, Access access) implements java.io.Serializable {}
 
-    public void changed() { version.incrementAndGet(); }
+    public void changed() { version.incrementAndGet(); deptOff.clear(); }
+
+    private final java.util.concurrent.ConcurrentHashMap<String, Set<String>> deptOff = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Pages switched off for a department. */
+    public Set<String> departmentOff(String department) {
+        return deptOff.computeIfAbsent(DepartmentAccess.keyOf(department), k -> departmentAccess.findByDepartmentKey(k).or(() -> k.contains("safety") ? engineering() : Optional.empty())
+                .map(d -> PortalPages.parse(d.getPagesOff())).orElse(Set.of()));
+    }
+    private Optional<DepartmentAccess> engineering() {
+        return departmentAccess.findAll().stream().filter(d -> d.getDepartmentKey().contains("engineer")).findFirst();
+    }
 
     public long version() { return version.get(); }
 
@@ -89,10 +103,10 @@ public class AccessService {
         if (isAdminRole(user.getRole())) return new Access(true, ALL, "Admin", dept);
         UserAccess ua = saved.get();
         if (ua != null && !ua.isFollowDepartment()) {
-            return new Access(false, parse(ua.getModules()), "Custom", dept);
+            return new Access(false, parse(ua.getModules()), "Custom", dept, PortalPages.parse(ua.getPagesOff()));
         }
         if (dept != null) {
-            return new Access(false, deptModules.apply(dept), "Department", dept);
+            return new Access(false, deptModules.apply(dept), "Department", dept, departmentOff(dept));
         }
         if (boxes.stream().anyMatch(n -> !n.isResigned())) {
             // On the chart but no department written on their box.
@@ -123,7 +137,9 @@ public class AccessService {
     public Set<AccessModule> departmentModules(String department) {
         return departmentAccess.findByDepartmentKey(DepartmentAccess.keyOf(department))
                 .map(d -> parse(d.getModules()))
-                .orElseGet(() -> suggested(department));
+                // Safety works under Engineering: until it has its own ticks it opens what Engineering opens
+                .orElseGet(() -> DepartmentAccess.keyOf(department).contains("safety")
+                        ? engineering().map(d -> parse(d.getModules())).orElseGet(() -> suggested("engineering")) : suggested(department));
     }
 
     public boolean isSaved(String department) {

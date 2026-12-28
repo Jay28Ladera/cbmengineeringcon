@@ -56,6 +56,24 @@ public class ClientBillingController {
         public BigDecimal getTotal() { return current.add(d30).add(d60).add(d90).add(over90); }
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private BillingRequestRepository requests;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService files;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.NoticeService notices;
+
+    /** Closes a request from the project side without billing it. */
+    @PostMapping("/BillingRequests/{id}/close")
+    @Transactional
+    public String closeRequest(@PathVariable Long id, RedirectAttributes ra) {
+        BillingRequest r = requests.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        if (r.isOpen()) {
+            r.status = "CLOSED"; r.closedBy = me().getName(); r.closedAt = java.time.LocalDateTime.now();
+            requests.save(r);
+            notices.add(r.requestedById, "DECISION", "Billing request closed by " + r.closedBy, r.getKindLabel(), "/JobOrders/" + r.jobOrderId);
+            ra.addFlashAttribute("success", "Request closed.");
+        }
+        return "redirect:/Accounting/Billing/job/" + r.jobOrderId;
+    }
+
     @GetMapping("/Billing")
     @Transactional(readOnly = true)
     public String billing(@RequestParam(required = false) String page, @RequestParam(required = false) String jobPage,
@@ -93,6 +111,8 @@ public class ClientBillingController {
         model.addAttribute("open", openPager.slice(open));
         model.addAttribute("openPager", openPager);
         model.addAttribute("pending", billings.findByStatusInOrderByDueDateAscIdAsc(ClientBillingService.PENDING));
+        model.addAttribute("requests", requests.findByStatusOrderByIdAsc("OPEN"));
+        model.addAttribute("retentionDue", service.retentionDue());
         model.addAttribute("aging", new Aging(a[0], a[1], a[2], a[3], a[4]));
         model.addAttribute("ar", ar); model.addAttribute("overdue", overdue); model.addAttribute("held", held); model.addAttribute("unbilled", unbilled);
         model.addAttribute("jobMap", lookups.jobMap());
@@ -119,6 +139,7 @@ public class ClientBillingController {
         model.addAttribute("pendingBilling", bl.stream().filter(b -> ClientBillingService.PENDING.contains(b.status)).findFirst().orElse(null));
         model.addAttribute("collections", collections.findByJobOrderIdOrderByIdAsc(jobId));
         model.addAttribute("bankMap", bankMap());
+        model.addAttribute("requests", requests.findByJobOrderIdAndStatus(jobId, "OPEN"));
         model.addAttribute("activePage", "client-billing");
         return "acc-billing-job";
     }
@@ -151,6 +172,11 @@ public class ClientBillingController {
                 case "RETENTION" -> service.draftRetention(jobId, num(amount), me());
                 default -> service.draftProgress(jobId, me());
             };
+            for (BillingRequest r : requests.findByJobOrderIdAndStatus(jobId, "OPEN")) if (r.kind.equals(b.kind)) {
+                r.status = "BILLED"; r.closedBy = me().getName(); r.closedAt = java.time.LocalDateTime.now(); r.billingId = b.id;
+                requests.save(r);
+                notices.add(r.requestedById, "INFO", "Accounting started " + b.getTitle().toLowerCase() + " (" + b.number + ")", "From your billing request", "/JobOrders/" + jobId);
+            }
             return "redirect:/Accounting/Billing/" + b.id + "/edit";
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -306,7 +332,8 @@ public class ClientBillingController {
                                  @RequestParam(required = false) String chequeNo, @RequestParam(required = false) String chequeBank,
                                  @RequestParam(required = false) String chequeDate, @RequestParam(required = false) String orNo,
                                  @RequestParam(defaultValue = "false") boolean form2307, @RequestParam(required = false) String memo,
-                                 @RequestParam Map<String, String> form, RedirectAttributes ra) {
+                                 @RequestParam(name = "files", required = false) List<org.springframework.web.multipart.MultipartFile> uploads,
+                                 @RequestParam Map<String, String> form, RedirectAttributes ra) throws java.io.IOException {
         ClientCollection x = new ClientCollection();
         x.jobOrderId = id(jobOrderId); x.receivedDate = Optional.ofNullable(date(receivedDate)).orElse(LocalDate.now());
         x.method = blank(method) ? "CHEQUE" : method; x.bankId = id(bankId);
@@ -321,7 +348,9 @@ public class ClientBillingController {
             applies.add(new ClientBillingService.Apply(bid, num(e.getValue()), num(form.get("cwt_" + bid))));
         }
         try {
+            boolean any = files.check(uploads, files.isRequired(), "Attach the proof of payment (deposit slip, cheque copy or official receipt).");
             ClientCollection saved = service.collect(x, applies, me());
+            if (any) files.add(com.asmsi.admin_system.service.AttachmentService.Owner.COLLECTION, saved.id, uploads, "Deposit slip", null, me());
             ra.addFlashAttribute("success", "Collection " + saved.number + " recorded: ₱" + ClientBillingService.peso(saved.cash) + " received"
                     + (saved.cwt.signum() > 0 ? " + ₱" + ClientBillingService.peso(saved.cwt) + " tax withheld" : "") + ".");
             return "redirect:/Accounting/Collections/" + saved.id;

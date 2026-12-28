@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Safety record')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Implementation" data-title="Safety record">
+      <div class="page-header"><div><div class="page-eyebrow" th:text="${jobOrder.jobOrderNumber}"></div><h1 class="page-title" th:text="${r.kindLabel}"></h1>
+        <p class="page-sub" th:text="${#temporals.format(r.heldOn, 'EEEE, MMMM d, yyyy') + ' · recorded by ' + r.recordedBy}"></p></div>
+        <div class="page-actions no-print"><a class="btn btn-ghost" th:href="@{/JobOrders/{id}(id=${jobOrder.id})} + '#safety'"><i class="bi bi-arrow-left"></i>Job order</a>
+          <button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+          <form th:if="${canRemove}" class="d-inline" th:action="@{/JobOrders/safety/{id}/remove(id=${r.id})}" method="post" data-confirm="Remove this safety record? This cannot be undone." data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-ghost" type="submit"><i class="bi bi-trash"></i>Remove</button></form></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4" th:if="${r.inspection}">
+        <div class="panel-header"><h2 class="panel-title">Checklist</h2><span class="status" th:classappend="${r.unsafe > 0} ? 'status-rejected' : 'status-accepted'" th:text="${r.unsafe > 0 ? r.unsafe + ' unsafe' : 'All OK'}"></span></div>
+        <div class="table-wrap"><table class="data-table"><tbody>
+          <tr th:each="a : ${r.answers}"><td><span th:text="${a.item()}"></span><div class="cell-sub flag-red" th:if="${a.result() == 'BAD'}" th:text="${a.fix()}"></div></td>
+            <td class="text-nowrap" style="width:130px"><span class="status" th:classappend="${a.result() == 'OK'} ? 'status-accepted' : (${a.result() == 'BAD'} ? 'status-rejected' : '')" th:text="${a.label()}"></span></td></tr>
+        </tbody></table></div>
+      </section>
+      <section class="panel mb-4" th:unless="${r.inspection}">
+        <div class="panel-header"><h2 class="panel-title" th:text="${r.topic}"></h2></div>
+        <div class="panel-body"><div class="form-label" th:text="${#lists.size(r.people) + ' attended'}"></div><ul class="safety-names"><li th:each="p : ${r.people}" th:text="${p}"></li></ul></div>
+      </section>
+      <section class="panel mb-4" th:if="${r.notes}"><div class="panel-header"><h2 class="panel-title">Notes</h2></div><div class="panel-body pre-line" th:text="${r.notes}"></div></section>
+      <section th:replace="~{fragments/files :: panel('SAFETY', ${r.id})}"></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

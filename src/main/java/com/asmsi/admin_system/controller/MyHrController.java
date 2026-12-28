@@ -28,7 +28,7 @@ import static com.asmsi.admin_system.controller.HrEmployeeController.*;
 public class MyHrController {
 
     public record Slip(PayrollPeriod period, BigDecimal gross, BigDecimal deductions, BigDecimal net) {}
-    public record LeaveRow(LeaveRequest leave, String kindLabel) {}
+    public record LeaveRow(LeaveRequest leave, String kindLabel, boolean certificateNeeded, boolean certificateAttached) {}
 
     private final EmployeeRepository employees;
     private final OrganizationNodeRepository nodes;
@@ -79,7 +79,12 @@ public class MyHrController {
             if (l != null) slips.add(new Slip(p, l.grossPay, l.totalDeductions, l.netPay));
         }
         List<LeaveRow> leaves = new ArrayList<>();
-        for (LeaveRequest l : leaveRequests.findTop50ByEmployeeIdOrderByStartDateDesc(e.getId())) leaves.add(new LeaveRow(l, LeaveService.label(l.getKind())));
+        List<LeaveRequest> filed = leaveRequests.findTop50ByEmployeeIdOrderByStartDateDesc(e.getId());
+        Map<Long, Long> certificates = files.counts("LEAVE", filed.stream().map(LeaveRequest::getId).toList());
+        for (LeaveRequest l : filed) leaves.add(new LeaveRow(l, LeaveService.label(l.getKind()),
+                l.isPaid() && LeaveService.needsCertificate(l.getKind()), certificates.containsKey(l.getId())));
+        model.addAttribute("filingRules", LeaveService.filingRules());
+        model.addAttribute("filingJson", leave.filingJson(e));
         List<LeaveService.Balance> balances = new ArrayList<>();
         for (LeaveKind k : LeaveService.allKinds()) if (k.usesCredits) {
             LeaveService.Balance b = leave.balance(e.getId(), year, k.code);
@@ -117,6 +122,23 @@ public class MyHrController {
             return "Leave filed. You'll see here when it's approved.";
         });
     }
+
+    /** The employee's own medical certificate, for a leave still waiting for approval. */
+    @PostMapping("/leave/{id}/certificate")
+    public String certificate(@PathVariable Long id, @AuthenticationPrincipal User me,
+                              @RequestParam(name = "files", required = false) List<org.springframework.web.multipart.MultipartFile> uploads, RedirectAttributes ra) {
+        return act(me, ra, e -> {
+            LeaveRequest l = leaveRequests.findById(id).orElse(null);
+            if (l == null || !e.getId().equals(l.getEmployeeId())) throw new IllegalArgumentException("That leave isn't yours.");
+            if (!l.isPending()) throw new IllegalArgumentException("This leave is already decided. Give the certificate to HR.");
+            files.check(uploads, true, "Choose a file to attach.");
+            try { files.addOwn(com.asmsi.admin_system.service.AttachmentService.Owner.LEAVE, id, uploads, "Medical certificate", me); }
+            catch (java.io.IOException ex) { throw new IllegalStateException("The file couldn't be read. Try again."); }
+            return "Certificate attached.";
+        });
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService files;
 
     @PostMapping("/leave/{id}/cancel")
     public String cancelLeave(@PathVariable Long id, @AuthenticationPrincipal User me, RedirectAttributes ra) {

@@ -25,9 +25,21 @@ import static com.asmsi.admin_system.controller.HrEmployeeController.*;
 @RequestMapping("/HR")
 public class HrLeaveController {
 
-    public record LeaveRow(LeaveRequest leave, Employee employee, String kindLabel) {}
+    public record LeaveRow(LeaveRequest leave, Employee employee, String kindLabel, BigDecimal left) {
+        /** Days ahead it was filed, when that is less than the leave type asks for. */
+        public Long getShortNotice() { return leave.isPending() || leave.isApproved() ? LeaveService.shortNotice(leave) : null; }
+        /** Days past what the employee has left, for a pending paid leave. Null when it fits or the kind has no limit. */
+        public BigDecimal getOver() {
+            if (left == null || !leave.isPending() || !leave.isPaid()) return null;
+            BigDecimal o = leave.getDays().subtract(left.max(BigDecimal.ZERO));
+            return o.signum() > 0 ? o : null;
+        }
+        public boolean isCertificateNeeded() { return leave.isPaid() && LeaveService.needsCertificate(leave.getKind()); }
+    }
     public record CreditRow(Employee employee, Map<String, BigDecimal> credits, Map<String, BigDecimal> used) {
-        public BigDecimal credit(String k) { return credits.getOrDefault(k, BigDecimal.ZERO); }
+        /** Set for this employee; null when they follow the leave type's days per year. */
+        public BigDecimal own(String k) { return credits.get(k); }
+        public BigDecimal credit(String k) { return credits.getOrDefault(k, LeaveService.standardDays(k)); }
         public BigDecimal usedOf(String k) { return used.getOrDefault(k, BigDecimal.ZERO); }
         public BigDecimal left(String k) { return credit(k).subtract(usedOf(k)); }
     }
@@ -41,6 +53,8 @@ public class HrLeaveController {
     private boolean approvesOt() { return flows.canOrAdmin(me(), com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE); }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.HrNotices notices;
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService files;
 
     public record OtRow(OtRequest ot, Employee employee) {}
 
@@ -71,9 +85,14 @@ public class HrLeaveController {
         for (Employee e : employees.findAll()) emp.put(e.getId(), e);
 
         List<LeaveRow> rows = new ArrayList<>();
-        for (LeaveRequest l : requests.overlapping(LocalDate.of(y, 1, 1), LocalDate.of(y, 12, 31))) {
-            if ("pending".equals(show) && !l.isPending()) continue;
-            rows.add(new LeaveRow(l, emp.get(l.getEmployeeId()), LeaveService.label(l.getKind())));
+        // what waits for approval is listed whatever its year: a January leave is often filed in December
+        boolean waiting = "pending".equals(show);
+        List<LeaveRequest> near = requests.overlapping(LocalDate.of(y - 1, 1, 1), LocalDate.of(y + 1, 12, 31));
+        for (LeaveRequest l : near) {
+            if (waiting ? !l.isPending() : l.getEndDate().getYear() < y || l.getStartDate().getYear() > y) continue;
+            BigDecimal left = null;
+            if (l.isPending()) { LeaveService.Balance b = leave.balance(l.getEmployeeId(), l.getStartDate().getYear(), l.getKind()); if (b.credits().signum() > 0) left = b.getLeft(); }
+            rows.add(new LeaveRow(l, emp.get(l.getEmployeeId()), LeaveService.label(l.getKind()), left));
         }
         List<Employee> active = new ArrayList<>();
         for (Employee e : payroll.sorted(emp.values())) if (e.isActive()) active.add(e);
@@ -94,8 +113,12 @@ public class HrLeaveController {
         model.addAttribute("show", show);
         var pager = com.asmsi.admin_system.service.Pager.of(request, page, rows.size());
         model.addAttribute("pager", pager);
-        model.addAttribute("rows", pager.slice(rows));
-        model.addAttribute("pendingCount", rows.stream().filter(r -> r.leave().isPending()).count());
+        List<LeaveRow> shown = pager.slice(rows);
+        model.addAttribute("rows", shown);
+        model.addAttribute("certificates", files.counts("LEAVE", shown.stream().map(r -> r.leave().getId()).toList()));
+        model.addAttribute("filingRules", LeaveService.filingRules());
+        model.addAttribute("filingJson", leave.filingJson(null));
+        model.addAttribute("pendingCount", near.stream().filter(LeaveRequest::isPending).count());
         model.addAttribute("employees", active);
         model.addAttribute("kinds", LeaveService.activeKinds());
         model.addAttribute("creditKinds", creditKinds);
@@ -124,22 +147,22 @@ public class HrLeaveController {
     }
 
     @PostMapping("/Leave/{id}/approve")
-    public String approve(@PathVariable Long id, @RequestParam(required = false) String note, RedirectAttributes redirect) {
-        return decide(id, true, note, redirect);
+    public String approve(@PathVariable Long id, @RequestParam(required = false) String note, @RequestParam(defaultValue = "false") boolean withoutPay, RedirectAttributes redirect) {
+        return decide(id, true, withoutPay, note, redirect);
     }
 
     @PostMapping("/Leave/{id}/reject")
     public String reject(@PathVariable Long id, @RequestParam(required = false) String note, RedirectAttributes redirect) {
-        return decide(id, false, note, redirect);
+        return decide(id, false, false, note, redirect);
     }
 
-    private String decide(Long id, boolean approve, String note, RedirectAttributes redirect) {
+    private String decide(Long id, boolean approve, boolean withoutPay, String note, RedirectAttributes redirect) {
         LeaveRequest l = requests.findById(id).orElse(null);
         if (l == null) return "redirect:/HR/Leave";
         try {
-            leave.decide(l, approve, note, currentUser());
-            notices.leaveDecided(l, approve, note, me());
-            redirect.addFlashAttribute("success", approve ? "Leave approved. It now counts on the pay sheet." : "Leave rejected.");
+            leave.decide(l, approve, withoutPay, note, currentUser());
+            String mailed = notices.leaveDecided(l, approve, note, me());
+            redirect.addFlashAttribute("success", (approve ? (l.isPaid() ? "Leave approved. It now counts on the pay sheet." : "Leave approved without pay.") : "Leave rejected.") + mailed);
         } catch (IllegalArgumentException | IllegalStateException ex) {
             redirect.addFlashAttribute("error", ex.getMessage());
         }
@@ -202,9 +225,10 @@ public class HrLeaveController {
     public String saveKind(@RequestParam(required = false) String code, @RequestParam(required = false) String label,
                            @RequestParam(defaultValue = "false") boolean paid, @RequestParam(defaultValue = "false") boolean usesCredits,
                            @RequestParam(required = false) BigDecimal daysPerYear, @RequestParam(defaultValue = "false") boolean active,
+                           @RequestParam(required = false) Integer noticeDays, @RequestParam(defaultValue = "false") boolean needsCertificate,
                            RedirectAttributes redirect) {
         try {
-            leave.saveKind(code, label, paid, usesCredits, daysPerYear, active);
+            leave.saveKind(code, label, paid, usesCredits, daysPerYear, active, noticeDays, needsCertificate);
             redirect.addFlashAttribute("success", "Leave type saved. Leave already filed keeps what it was filed with.");
         } catch (IllegalArgumentException ex) { redirect.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/HR/Leave#kinds";

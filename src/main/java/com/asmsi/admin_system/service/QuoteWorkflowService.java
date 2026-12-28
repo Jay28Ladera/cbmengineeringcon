@@ -244,10 +244,10 @@ public class QuoteWorkflowService {
             if (cc != null) for (String c : cc) if (c != null && c.trim().matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+") && !c.trim().equalsIgnoreCase(to.trim()) && !ccClean.contains(c.trim())) ccClean.add(c.trim());
             var inq = q.getInquiry();
             var co = settings.company();
-            String coName = co.name == null || co.name.isBlank() ? "CBM Engineering & Construction" : co.name;
+            String coName = co.getDocumentName();
             String coLine = co.getContactLine();
             String subject = "Quotation " + q.getQuotationNumber() + " · " + nz(inq.getProjectName()) + " | " + coName;
-            String body = "<p>Dear " + esc(nz(inq.getFullName())) + ",</p>"
+            String body = "<p>Dear " + esc(q.getClientName()) + ",</p>"
                     + (message == null || message.isBlank() ? "<p>Thank you for considering " + esc(coName) + ". Please find our quotation for your project below.</p>"
                                                             : "<p>" + esc(message.trim()).replace("\n", "<br>") + "</p>")
                     + summaryTable(q)
@@ -256,7 +256,7 @@ public class QuoteWorkflowService {
                     + esc(so.expiresAt.format(DAY)) + ".</p>"
                     + "<p>Regards,<br><b>" + esc(by.getName()) + "</b><br>" + esc(coName)
                     + (coLine.isEmpty() ? "" : "<br><span style='color:#6b7785;font-size:12px'>" + esc(coLine) + "</span>") + "</p>";
-            String text = "Dear " + nz(inq.getFullName()) + ",\n\n" + (message == null || message.isBlank() ? "Please find our quotation for your project." : message.trim())
+            String text = "Dear " + q.getClientName() + ",\n\n" + (message == null || message.isBlank() ? "Please find our quotation for your project." : message.trim())
                     + "\n\nQuotation " + q.getQuotationNumber() + " · total " + peso(q.getGrandTotal())
                     + "\nView and sign it here: " + link + "\n(valid until " + so.expiresAt.format(DAY) + ")\n\nRegards,\n" + by.getName() + "\n" + coName + (coLine.isEmpty() ? "" : "\n" + coLine);
             String failed = email.trySendHtml(to.trim(), ccClean, by.getEmail(), subject, wrap(body), text);
@@ -378,7 +378,7 @@ public class QuoteWorkflowService {
         return "<table cellpadding='0' cellspacing='0' style='width:100%;max-width:520px;margin:16px 0;border:1px solid #e3e8ee;border-radius:8px;font-size:14px'>"
                 + row("Quotation", q.getQuotationNumber()) + row("Project", nz(inq.getProjectName()))
                 + (inq.getProjectLocation() == null ? "" : row("Location", inq.getProjectLocation()))
-                + row("Client", nz(inq.getFullName()) + (inq.getCompany() == null || inq.getCompany().isBlank() ? "" : " · " + inq.getCompany()))
+                + row("Client", q.getClientName() + (inq.getCompany() == null || inq.getCompany().isBlank() ? "" : " · " + inq.getCompany()))
                 + "<tr><td style='padding:10px 14px;color:#6b7785'>Total</td><td style='padding:10px 14px;text-align:right;font-weight:700;font-size:16px'>" + esc(peso(q.getGrandTotal())) + "</td></tr></table>";
     }
     private static String row(String k, String v) {
@@ -390,7 +390,7 @@ public class QuoteWorkflowService {
     }
     private static String wrap(String inner) {
         return "<div style='font-family:Segoe UI,Arial,sans-serif;color:#0b1524;line-height:1.55;max-width:600px'>"
-                + "<div style='padding:14px 0;border-bottom:3px solid #c8102e;margin-bottom:18px;font-weight:700;letter-spacing:.04em'>CBM ENGINEERING &amp; CONSTRUCTION</div>"
+                + "<div style='padding:14px 0;border-bottom:3px solid #c8102e;margin-bottom:18px;font-weight:700;letter-spacing:.04em'>CBM ENGINEERING</div>"
                 + inner + "</div>";
     }
     private static String peso(BigDecimal v) { return "₱" + String.format("%,.2f", v); }

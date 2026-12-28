@@ -13,6 +13,7 @@
           <h1 class="page-title">My payslips, leave and overtime</h1>
         </div>
         <div class="page-actions" th:if="${employee}">
+          <a class="btn btn-outline" target="_blank" rel="noopener" th:href="@{/employee-requests(type='LOAN',no=${employee.employeeNo})}"><i class="bi bi-cash-coin"></i>Loan or cash advance</a>
           <button type="button" class="btn btn-outline" data-open-dialog="myOt"><i class="bi bi-clock-history"></i>File overtime</button>
           <button type="button" class="btn btn-primary" data-open-dialog="myLeave"><i class="bi bi-calendar2-plus"></i>File leave</button>
         </div>
@@ -49,7 +50,12 @@
                   <td th:text="${r.kindLabel()}"></td>
                   <td th:text="${#temporals.format(l.startDate, 'MMM d, yyyy') + (l.endDate != l.startDate ? ' – ' + #temporals.format(l.endDate, 'MMM d') : '')}"></td>
                   <td class="num" th:text="${l.days.stripTrailingZeros().toPlainString()}"></td>
-                  <td><span class="status" th:classappend="${l.approved ? 'status-accepted' : (l.pending ? 'status-new' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(l.status))}"></span><div class="cell-sub" th:if="${l.decisionNote}" th:text="${l.decisionNote}"></div></td>
+                  <td><span class="status" th:classappend="${l.approved ? 'status-accepted' : (l.pending ? 'status-new' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(l.status))}"></span><div class="cell-sub" th:if="${l.decisionNote}" th:text="${l.decisionNote}"></div>
+                    <div class="cell-sub" th:if="${r.certificateAttached()}"><i class="bi bi-paperclip"></i>Certificate attached</div>
+                    <form th:if="${l.pending and r.certificateNeeded() and !r.certificateAttached()}" class="mt-1" th:action="@{/MyHR/leave/{id}/certificate(id=${l.id})}" method="post" enctype="multipart/form-data" data-compress="2200">
+                      <label class="form-label small mb-0" th:for="${'cert' + l.id}">Medical certificate</label>
+                      <div class="d-flex gap-1"><input th:id="${'cert' + l.id}" type="file" name="files" class="form-control form-control-sm" accept=".pdf,image/*" required /><button class="btn btn-sm btn-outline" type="submit">Attach</button></div>
+                    </form></td>
                   <td class="actions"><form th:if="${l.pending}" th:action="@{/MyHR/leave/{id}/cancel(id=${l.id})}" method="post" data-confirm="Cancel this leave?" data-confirm-ok="Cancel leave" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost" type="submit">Cancel</button></form></td>
                 </tr></tbody>
               </table></div>
@@ -71,13 +77,15 @@
         </section>
 
         <dialog class="app-dialog app-dialog-sm" id="myLeave" aria-labelledby="myLeaveTitle">
-          <form th:action="@{/MyHR/leave}" method="post">
+          <form th:action="@{/MyHR/leave}" method="post" data-leave-check th:attr="data-leave=${filingJson}">
             <header class="dialog-header"><div><h2 id="myLeaveTitle">File leave</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myLeave"><i class="bi bi-x-lg"></i></button></header>
             <div class="dialog-body"><div class="row g-3">
               <div class="col-12"><label class="form-label" for="ml1">Leave</label><select id="ml1" name="kind" class="form-select" required><option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}"></option></select></div>
               <div class="col-6"><label class="form-label" for="ml2">From</label><input id="ml2" type="date" name="startDate" class="form-control" th:value="${today}" required /></div>
               <div class="col-6"><label class="form-label" for="ml3">To</label><input id="ml3" type="date" name="endDate" class="form-control" /></div>
+              <p class="col-12 leave-note mb-0" role="status" data-leave-note hidden></p>
               <div class="col-12"><label class="oc-switch"><input type="checkbox" name="halfDay" value="true" /><span></span>Half day (one day only)</label></div>
+              <div class="col-12" th:unless="${#lists.isEmpty(filingRules)}"><p class="form-hint mb-0" th:each="x : ${filingRules}" th:text="${x}"></p></div>
               <div class="col-12"><label class="form-label" for="ml4">Reason</label><input id="ml4" name="reason" class="form-control" maxlength="600" /></div>
             </div></div>
             <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="myLeave">Cancel</button><button type="submit" class="btn btn-primary">File leave</button></footer>

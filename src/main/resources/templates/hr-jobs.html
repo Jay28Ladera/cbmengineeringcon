@@ -60,7 +60,7 @@
       <dialog class="app-dialog" id="jobDialog" aria-labelledby="jbT">
         <form th:action="@{/HR/Jobs}" method="post">
           <input type="hidden" name="id" />
-          <header class="dialog-header"><div><h2 id="jbT" data-dialog-title>Job</h2><p>Applicants see this on the website, then apply by email.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="jobDialog"><i class="bi bi-x-lg"></i></button></header>
+          <header class="dialog-header"><div><h2 id="jbT" data-dialog-title>Job</h2><p>Applicants see this on the website, then apply online. Their applications are under Applicants.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="jobDialog"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body"><div class="row g-3">
             <div class="col-md-8"><label class="form-label" for="jb1">Job title <span class="req">*</span></label><input id="jb1" name="title" class="form-control" maxlength="120" required placeholder="e.g. AC Technician" /></div>
             <div class="col-md-4"><label class="form-label" for="jb2">Openings <span class="req">*</span></label><input id="jb2" name="openings" class="form-control" type="number" min="1" max="99" required /></div>

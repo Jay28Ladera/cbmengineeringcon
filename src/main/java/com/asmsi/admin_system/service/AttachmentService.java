@@ -21,9 +21,17 @@ public class AttachmentService {
         JOB("Job order", AccessModule.IMPLEMENTATION, "/JobOrders/%d", "JHA / safety", "Permit", "Drawing / plan", "Contract / client PO", "Report to client", "Photo", "Other"),
         QUOTATION("Quotation", AccessModule.INQUIRY, "/Quotations/%d", "Client request", "Drawing / plan", "Supplier quotation", "Report to client", "Other"),
         EMPLOYEE("Employee", AccessModule.HR, "/HR/Employees", "Resume / application", "Contract", "Government ID", "Certificate / training", "Medical", "Memo", "Other"),
+        LEAVE("Leave", AccessModule.HR, "/HR/Leave", "Medical certificate", "Leave form", "Other"),
         CANVASS("Canvass", AccessModule.PURCHASING, "/Purchasing/Canvasses/%d", "Supplier quotation", "Other"),
         PO("Purchase order", AccessModule.PURCHASING, "/Purchasing/Procurements/%d", "Supplier quotation", "Delivery receipt", "Invoice", "Other"),
         RECEIPT("Stock receiving", AccessModule.INVENTORY, "/Inventory/StockReceiving/%d", "Delivery receipt", "Invoice", "Photo", "Other"),
+        SAFETY("Safety record", AccessModule.IMPLEMENTATION, "/JobOrders/safety/%d", "Photo", "Attendance sheet", "Permit", "Other"),
+        ISSUE("Problem report", AccessModule.IMPLEMENTATION, "/Issues/%d", "Photo", "Document", "Other"),
+        APPLICANT("Job applicant", AccessModule.HR, "/HR/Applicants/%d", "Resume", "Cover letter", "Picture", "Certificate", "Other"),
+        REMITTANCE("Remittance", AccessModule.ACCOUNTING, "/Accounting/Remittances", "Proof of payment", "Contribution list", "Other"),
+        TAXFORM("BIR 2307 to give", AccessModule.ACCOUNTING, "/Accounting/Bir", "Signed 2307", "Proof of receipt", "Other"),
+        LOAN("Loan or cash advance", AccessModule.HR, "/HR/Loans", "Signed request", "Proof of release", "Other"),
+        ISSUANCE("Stock issuance", AccessModule.INVENTORY, "/Inventory/StockIssuance/%d", "Signed slip", "Photo", "Other"),
         BILLING("Client billing", AccessModule.ACCOUNTING, "/Accounting/Billing/%d", "Report to client", "Accomplishment report", "Signed copy", "Other"),
         VOUCHER("Payment voucher", AccessModule.ACCOUNTING, "/Accounting/Payments/%d", "Invoice", "Official receipt", "Signed 2307", "Other"),
         MRF("Material request", null, "/MaterialRequests/%d", "Signed form", "Drawing / plan", "Photo", "Other"),
@@ -112,12 +120,52 @@ public class AttachmentService {
     public boolean isAccounting(String type) { return owner(type).getModule() == AccessModule.ACCOUNTING; }
 
     public boolean canOpen(User u, Owner o) {
-        return u != null && (o.getModule() == null || access.forUser(u).can(o.getModule()));
+        return u != null && (o.getModule() == null || access.forUser(u).can(o.getModule())
+                || o == Owner.LEAVE && flows.canOrAdmin(u, FlowService.Step.LEAVE_APPROVE)); // the approver checks the certificate
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private FlowService flows;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.admin.SettingsService settings;
+
+    /** Receipts and proofs are required on money records (Admin › Settings › Email & system). */
+    public boolean isRequired() { return settings.app().isRequireFiles(); }
+
+    /** Stops a step while the record has no file yet. */
+    public void mustHave(Owner o, Long id, String message) {
+        if (isRequired() && files.countByOwner(o.name(), List.of(id)).isEmpty()) throw new IllegalStateException(message);
+    }
+
+    /** Checks files sent together with a new record before that record is saved. Returns whether there are any. */
+    public boolean check(List<MultipartFile> uploads, boolean needed, String message) {
+        boolean any = false;
+        for (MultipartFile f : uploads == null ? List.<MultipartFile>of() : uploads) {
+            if (f == null || f.isEmpty()) continue;
+            String name = f.getOriginalFilename() == null ? "file" : f.getOriginalFilename();
+            if (typeOf(name) == null) throw new IllegalArgumentException("\"" + name + "\" can't be attached. Use PDF, pictures, Word, Excel or ZIP files.");
+            if (f.getSize() > MAX_BYTES) throw new IllegalArgumentException("\"" + name + "\" is larger than 10 MB.");
+            any = true;
+        }
+        if (!any && needed) throw new IllegalArgumentException(message);
+        return any;
     }
 
     @Transactional
     public int add(Owner o, Long id, List<MultipartFile> uploads, String category, String note, User by) throws IOException {
         if (!canOpen(by, o)) throw new IllegalStateException("Your access does not include these files.");
+        return store(o, id, uploads, category, note, by);
+    }
+
+    /** Files a person adds to their own record without having the module. The caller checks that the record is theirs. */
+    @Transactional
+    public int addOwn(Owner o, Long id, List<MultipartFile> uploads, String category, User by) throws IOException {
+        if (!check(uploads, false, null)) return 0; // the file was optional
+        return store(o, id, uploads, category, null, by);
+    }
+
+    private int store(Owner o, Long id, List<MultipartFile> uploads, String category, String note, User by) throws IOException {
         if (id == null) throw new IllegalArgumentException("Save the record first, then attach files.");
         int n = 0;
         for (MultipartFile f : uploads == null ? List.<MultipartFile>of() : uploads) {
@@ -153,6 +201,14 @@ public class AttachmentService {
     @Transactional(readOnly = true)
     public Optional<Download> open(Long id, User by) {
         return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType))).flatMap(a -> a.isInCloud()
+                ? Optional.of(new Download(a, null, true, a.cloudUrl))
+                : data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType), null)));
+    }
+
+    /** A file whose access the caller has already checked (a reporter opening the photos of their own report). */
+    @Transactional(readOnly = true)
+    public Optional<Download> openChecked(Long id) {
+        return files.findById(id).flatMap(a -> a.isInCloud()
                 ? Optional.of(new Download(a, null, true, a.cloudUrl))
                 : data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType), null)));
     }

@@ -32,6 +32,10 @@ public class JobOrderController {
         model.addAttribute("q", q == null ? "" : q.trim());
         model.addAttribute("status", st);
         model.addAttribute("statusCounts", jobOrders.countByStatusGrouped());
+        java.util.Map<Long, Long> open = new java.util.HashMap<>();
+        if (!ids.isEmpty()) for (Object[] r : issues.openByJob(ids)) open.put((Long) r[0], (Long) r[1]);
+        model.addAttribute("openIssues", open);
+        model.addAttribute("money", billingService.summaries(ids));
         model.addAttribute("activePage", "job-orders");
         return "job-orders";
     }
@@ -46,6 +50,7 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.SiteReportService siteReports;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.JobCrewService crews;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.Lookups lookups;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.SafetyRecordRepository safetyRecords;
     static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
@@ -53,6 +58,35 @@ public class JobOrderController {
     static final List<String> USUAL = List.of("Job hazard analysis (JHA)", "Safety / work permit", "Client PO or signed contract", "Approved plans and drawings");
 
     private boolean canClear() { return flows.canOrAdmin(auth.getCurrentUser(), JO_CREATE); }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobIssueRepository issues;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.BillingRequestRepository billingRequests;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.NoticeService notices;
+
+    /** The project manager asks Accounting to bill the client. */
+    @PostMapping("/{id}/billing-request")
+    @Transactional
+    public String requestBilling(@PathVariable Long id, @RequestParam(defaultValue = "PROGRESS") String kind, @RequestParam(required = false) Integer progressPct,
+                                 @RequestParam(required = false) String note, RedirectAttributes redirect) {
+        var order = jobOrders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
+        String k = List.of("DOWNPAYMENT", "PROGRESS", "RETENTION").contains(kind) ? kind : "PROGRESS";
+        if (billingRequests.findByJobOrderIdAndStatus(id, "OPEN").stream().anyMatch(r -> r.kind.equals(k))) {
+            redirect.addFlashAttribute("error", "Accounting already has an open request for this.");
+        } else if (progressPct != null && (progressPct < 0 || progressPct > 100)) {
+            redirect.addFlashAttribute("error", "Progress must be 0 to 100%.");
+        } else {
+            var me = auth.getCurrentUser();
+            var r = new com.asmsi.admin_system.accounting.BillingRequest();
+            r.jobOrderId = id; r.kind = k; r.progressPct = "PROGRESS".equals(k) ? progressPct : null;
+            r.note = note == null || note.isBlank() ? null : note.trim().substring(0, Math.min(1000, note.trim().length()));
+            r.requestedBy = me.getName(); r.requestedById = me.getId();
+            billingRequests.save(r);
+            notices.toModule(com.asmsi.admin_system.entity.AccessModule.ACCOUNTING, me, "APPROVAL", "Billing requested: " + order.getJobOrderNumber() + " · " + r.getKindLabel(),
+                    me.getName() + (r.progressPct == null ? "" : " · " + r.progressPct + "% done"), "/Accounting/Billing/job/" + id);
+            redirect.addFlashAttribute("success", "Accounting was asked to bill this job order.");
+        }
+        return "redirect:/JobOrders/" + id + "#billing-request";
+    }
 
     @GetMapping("/{id}")
     public String view(@PathVariable Long id, Model model) {
@@ -81,6 +115,20 @@ public class JobOrderController {
         boolean closed = "COMPLETED".equals(order.getStatus()) || "CANCELLED".equals(order.getStatus());
         model.addAttribute("crewCandidates", closed ? List.of() : crews.candidates(id));
         model.addAttribute("transferTargets", lookups.openJobOrders().stream().filter(j -> !j.id().equals(id)).toList());
+        var problems = issues.findByJobOrderIdOrderByIdDesc(id);
+        model.addAttribute("jobIssues", problems);
+        var safety = safetyRecords.findByJobOrderIdOrderByHeldOnDescIdDesc(id);
+        java.time.LocalDate inspected = safety.stream().filter(s -> s.isInspection()).map(s -> s.heldOn).findFirst().orElse(null);
+        model.addAttribute("safety", safety);
+        model.addAttribute("safetyOpen", problems.stream().filter(i -> i.isOpen() && "SAFETY".equals(i.category)).toList());
+        model.addAttribute("lastToolbox", safety.stream().filter(s -> !s.isInspection()).map(s -> s.heldOn).findFirst().orElse(null));
+        model.addAttribute("lastInspection", inspected);
+        model.addAttribute("inspectionDue", "IN_PROGRESS".equals(order.getStatus())
+                && (inspected == null || inspected.isBefore(java.time.LocalDate.now().minusDays(JobSafetyController.INSPECT_EVERY_DAYS))));
+        model.addAttribute("safetyTopics", JobSafetyController.TOPICS);
+        model.addAttribute("jobClosed", closed);
+        model.addAttribute("billingRequests", billingRequests.findByJobOrderIdOrderByIdDesc(id));
+        model.addAttribute("money", billingService.summary(id));
         model.addAttribute("activePage", "job-orders");
         return "job-order-detail";
     }

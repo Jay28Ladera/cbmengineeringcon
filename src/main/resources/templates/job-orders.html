@@ -36,7 +36,7 @@
         </nav>
         <div class="table-wrap" th:unless="${#lists.isEmpty(jobOrders)}">
           <table class="data-table">
-            <thead><tr><th>Job order</th><th>Client</th><th>Project</th><th>Quotation</th><th class="money">Contract amount</th><th>Status</th><th class="actions"></th></tr></thead>
+            <thead><tr><th>Job order</th><th>Client</th><th>Project</th><th>Quotation</th><th class="money">Contract amount</th><th>Problems</th><th>Status</th><th class="actions"></th></tr></thead>
             <tbody>
               <tr th:each="jo : ${jobOrders}" class="row-link" th:attr="data-href=@{/JobOrders/{id}(id=${jo.id})}" th:with="q=${jo.quotation}">
                 <td><span class="doc-no fw-semibold" th:text="${jo.jobOrderNumber}"></span><div class="cell-sub" th:text="${#temporals.format(jo.createdAt, 'MMM d, yyyy')}"></div></td>
@@ -44,7 +44,8 @@
                 <td><div class="cell-main" th:text="${q.inquiry.projectName}"></div><div class="cell-sub" th:text="${q.inquiry.projectLocation}"></div></td>
                 <td><a class="mono" th:href="@{/Quotations/{id}(id=${q.id})}" th:text="${q.quotationNumber}"></a></td>
                 <td class="money" th:text="${'₱' + #numbers.formatDecimal(q.grandTotal, 1, 'COMMA', 2, 'POINT')}"></td>
-                <td><span class="status" th:classappend="${'status-' + #strings.toLowerCase(jo.status)}" th:text="${#strings.replace(jo.status, '_', ' ')}"></span></td>
+                <td><a th:if="${openIssues.get(jo.id) != null}" class="status status-rejected" th:href="@{/JobOrders/{id}(id=${jo.id})} + '#issues'" th:text="${openIssues.get(jo.id) + ' open'}"></a><span th:unless="${openIssues.get(jo.id) != null}" class="text-muted">—</span></td>
+                <td><th:block th:replace="~{fragments/jobs :: status(${jo.status}, ${money.get(jo.id)})}"></th:block></td>
                 <td class="actions"><a class="btn btn-sm btn-outline" th:href="@{/JobOrders/{id}(id=${jo.id})}">Open</a></td>
               </tr>
             </tbody>

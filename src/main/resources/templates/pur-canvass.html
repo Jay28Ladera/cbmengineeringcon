@@ -39,7 +39,7 @@
       <ol class="flow-steps">
         <li th:classappend="${!#lists.isEmpty(g.items())} ? ' done'"><b>1</b>Items</li>
         <li th:classappend="${!#lists.isEmpty(g.suppliers())} ? ' done'"><b>2</b>Suppliers and prices</li>
-        <li th:classappend="${so.approvedAt != null} ? ' done'"><b>3</b>Approved (QS)</li>
+        <li th:classappend="${so.approvedAt != null} ? ' done'"><b>3</b>Approved (OM)</li>
         <li th:classappend="${so.notedAt != null} ? ' done'"><b>4</b>Noted &amp; approved</li>
         <li th:classappend="${c.status == 'ORDERED'} ? ' done'"><b>5</b>Purchase orders</li>
       </ol>
@@ -59,13 +59,13 @@
             <span class="cv-sign-step">Approved by</span>
             <div class="cv-sign-img"><img th:if="${so.approvedSigUrl != null}" th:src="${so.approvedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.approvedBy != null ? so.approvedBy : (pendingStep == 'APPROVE' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.approvedAt != null ? so.approvedTitle + ' · ' + #temporals.format(so.approvedAt, 'MMM d, h:mm a') : 'QS / QA / Project Engineer · brands and details'}"></small>
+            <small th:text="${so.approvedAt != null ? so.approvedTitle + ' · ' + #temporals.format(so.approvedAt, 'MMM d, h:mm a') : 'Operations Manager · brands and details'}"></small>
           </div>
           <div class="cv-sign" th:classappend="${so.notedAt != null} ? ' signed' : (${pendingStep == 'NOTE'} ? ' waiting')">
             <span class="cv-sign-step">Noted &amp; approved by</span>
             <div class="cv-sign-img"><img th:if="${so.notedSigUrl != null}" th:src="${so.notedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.notedBy != null ? so.notedBy : (pendingStep == 'NOTE' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'Project / Operations Manager or GM · budget per brand'}"></small>
+            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'General Manager / CEO · budget per brand'}"></small>
           </div>
           <div class="cv-sign" th:classappend="${so.processedAt != null} ? ' signed' : (${pendingStep == 'PROCESS'} ? ' waiting')">
             <span class="cv-sign-step">Processed by</span>
@@ -114,13 +114,14 @@
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Items to price</h2></div>
         <form th:action="@{/Purchasing/Canvasses/{id}/items(id=${c.id})}" method="post">
           <div class="table-wrap">
+            <datalist id="cvMaterials"><option th:each="m : ${materials}" th:value="${m.code + ' · ' + m.name}" th:attr="data-unit=${m.unit},data-name=${m.name}"></option></datalist>
             <table class="data-table line-table" data-lines>
-              <thead><tr><th style="width:26%">Material (optional)</th><th>Description</th><th style="width:100px" class="num">Qty</th><th style="width:90px">Unit</th><th style="width:20%">Remarks</th><th style="width:44px"></th></tr></thead>
+              <thead><tr><th style="width:26%">Material (type or pick)</th><th>Description</th><th style="width:100px" class="num">Qty</th><th style="width:90px">Unit</th><th style="width:20%">Remarks</th><th style="width:44px"></th></tr></thead>
               <tbody>
                 <tr th:each="it : ${g.items()}">
                   <td><input type="hidden" name="line_id" th:value="${it.id}" />
-                    <select name="line_material" class="form-select form-select-sm material-pick"><option value="">— free text —</option>
-                      <option th:each="m : ${materials}" th:value="${m.id}" th:selected="${m.id == it.materialId}" th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                    <input name="line_matname" class="form-control form-control-sm" list="cvMaterials" data-material-text maxlength="200" autocomplete="off" placeholder="Type or pick a material"
+                           th:with="m=${it.materialId == null ? null : materialMap[it.materialId]}" th:value="${m != null ? m.code + ' · ' + m.name : it.description}" /></td>
                   <td><input name="line_desc" class="form-control form-control-sm" th:value="${it.description}" maxlength="200" /></td>
                   <td><input name="line_qty" class="form-control form-control-sm num q" th:value="${it.qty.stripTrailingZeros().toPlainString()}" inputmode="decimal" /></td>
                   <td><input name="line_unit" class="form-control form-control-sm" th:value="${it.unit}" maxlength="20" /></td>
@@ -129,8 +130,7 @@
                 </tr>
                 <tr th:if="${#lists.isEmpty(g.items())}">
                   <td><input type="hidden" name="line_id" value="" />
-                    <select name="line_material" class="form-select form-select-sm material-pick"><option value="">— free text —</option>
-                      <option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                    <input name="line_matname" class="form-control form-control-sm" list="cvMaterials" data-material-text maxlength="200" autocomplete="off" placeholder="Type or pick a material" /></td>
                   <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" placeholder="e.g. Copper pipe 3/8 x 50 ft" /></td>
                   <td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" /></td>
                   <td><input name="line_unit" class="form-control form-control-sm" value="pc" maxlength="20" /></td>
@@ -141,8 +141,7 @@
               <template>
                 <tr>
                   <td><input type="hidden" name="line_id" value="" />
-                    <select name="line_material" class="form-select form-select-sm material-pick"><option value="">— free text —</option>
-                      <option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                    <input name="line_matname" class="form-control form-control-sm" list="cvMaterials" data-material-text maxlength="200" autocomplete="off" placeholder="Type or pick a material" /></td>
                   <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" placeholder="e.g. Copper pipe 3/8 x 50 ft" /></td>
                   <td><input name="line_qty" class="form-control form-control-sm num q" inputmode="decimal" /></td>
                   <td><input name="line_unit" class="form-control form-control-sm" value="pc" maxlength="20" /></td>
@@ -201,15 +200,15 @@
                 <div><dt>Delivery</dt><dd th:text="${s.deliveryDays != null ? s.deliveryDays + ' day(s)' : '—'}"></dd></div>
                 <div><dt>Chosen from them</dt><dd class="fw-semibold" th:text="${'₱' + #numbers.formatDecimal(g.chosenTotal(s.supplierId), 1, 'COMMA', 2, 'POINT')}"></dd></div>
               </dl>
-              <p class="cv-terms cv-pay" th:if="${s.vatInclusive != null or !#strings.isEmpty(s.paymentSummary())}">
-                <span th:if="${s.vatInclusive != null}" class="cv-tag" th:classappend="${s.vatInclusive} ? ' up'" th:text="${s.vatInclusive ? 'VAT' : 'NON-VAT'}"></span>
+              <p class="cv-terms cv-pay" th:if="${s.vatChoice() != '' or !#strings.isEmpty(s.paymentSummary())}">
+                <span th:if="${s.vatChoice() != ''}" class="cv-tag" th:classappend="${s.vatChoice() != 'NONVAT'} ? ' up'" th:text="${s.vatLabel()}" th:title="${s.vatAdded ? 'Prices compared here include the 12% VAT added' : null}"></span>
                 <span th:text="${s.paymentSummary()}"></span></p>
               <p class="cv-terms" th:if="${s.terms != null or s.validUntil != null}"><span th:text="${s.terms}"></span><span th:if="${s.validUntil}" th:text="${(s.terms != null ? ' · ' : '') + 'valid until ' + #temporals.format(s.validUntil, 'MMM d')}"></span></p>
               <footer th:if="${draft}">
                 <form th:action="@{/Purchasing/Canvasses/{id}/choose-supplier(id=${c.id})}" method="post"><input type="hidden" name="supplierId" th:value="${s.supplierId}" />
                   <button class="btn btn-sm btn-outline" type="submit" th:text="${'Use for all ' + g.quoted(s.supplierId)}" th:title="${'Choose this supplier for every item they quoted'}"></button></form>
                 <button type="button" class="btn btn-sm btn-ghost" data-edit-quote
-                        th:attr="data-vat=${s.vatInclusive == null ? '' : (s.vatInclusive ? 'VAT' : 'NONVAT')},data-mode=${s.paymentMode},data-termdays=${s.termDays},data-pdc=${s.isPdc()},data-supplier=${s.supplierId},data-ref=${s.quoteRef},data-date=${s.quoteDate},data-days=${s.deliveryDays},data-valid=${s.validUntil},data-terms=${s.terms},data-prices=${quotePrices[s.supplierId]},data-name=${sup != null ? sup.name : ''}">Edit</button>
+                        th:attr="data-vat=${s.vatChoice()},data-mode=${s.paymentMode},data-termdays=${s.termDays},data-pdc=${s.isPdc()},data-supplier=${s.supplierId},data-ref=${s.quoteRef},data-date=${s.quoteDate},data-days=${s.deliveryDays},data-valid=${s.validUntil},data-terms=${s.terms},data-prices=${quotePrices[s.supplierId]},data-name=${sup != null ? sup.name : ''}">Edit</button>
                 <button type="submit" class="btn btn-sm btn-ghost btn-icon" th:attr="form=${'rm' + s.supplierId}" aria-label="Remove quote"><i class="bi bi-trash"></i></button>
               </footer>
             </article>
@@ -277,7 +276,7 @@
               <div class="col-md-3"><label class="form-label" for="q5">Delivery (days)</label><input id="q5" name="deliveryDays" class="form-control" inputmode="numeric" /></div>
               <div class="col-md-3"><label class="form-label" for="q6">Valid until</label><input id="q6" type="date" name="validUntil" class="form-control" /></div>
               <div class="col-md-3"><label class="form-label" for="q8">VAT</label>
-                <select id="q8" name="vat" class="form-select"><option value="">—</option><option value="VAT">VAT (inclusive)</option><option value="NONVAT">Non-VAT</option></select></div>
+                <select id="q8" name="vat" class="form-select"><option value="">—</option><option value="VAT">VAT (inclusive)</option><option value="EX">Add VAT 12%</option><option value="NONVAT">Non-VAT</option></select></div>
               <div class="col-md-3"><label class="form-label" for="q9">Mode of payment</label>
                 <select id="q9" name="paymentMode" class="form-select"><option value="">—</option><option value="CASH">Cash</option><option value="CHEQUE">Cheque</option></select></div>
               <div class="col-md-3"><label class="form-label" for="q10">Terms (days)</label>
@@ -297,7 +296,9 @@
                   <td class="money amt"></td>
                 </tr>
               </tbody>
-              <tfoot><tr><td colspan="5" class="text-end">Their total</td><td class="money"><b data-lines-total>0.00</b></td></tr></tfoot>
+              <tfoot><tr><td colspan="5" class="text-end">Their total</td><td class="money"><b data-lines-total>0.00</b></td></tr>
+                <tr data-quote-vat hidden><td colspan="5" class="text-end">Add VAT 12%</td><td class="money" data-qv-tax></td></tr>
+                <tr data-quote-vat hidden><td colspan="5" class="text-end">Total with VAT</td><td class="money"><b data-qv-total></b></td></tr></tfoot>
             </table>
           </div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="quoteDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save quote</button></footer>

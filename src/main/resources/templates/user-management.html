@@ -224,8 +224,8 @@
               <div class="access-admin mt-2 d-block">
                 <strong class="d-block mb-1">Signs canvass sheets</strong>
                 <small class="d-block mb-2">They see the canvass on their Approvals page and sign with their saved signature, in this order.</small>
-                <label class="d-flex gap-2 align-items-start mb-1"><input type="checkbox" name="canvassApprove" value="true" id="editCanvassApprove" /><span><b>Approved by</b> · QS / QA / Project Engineer (brands, specifications and other details)</span></label>
-                <label class="d-flex gap-2 align-items-start mb-1"><input type="checkbox" name="canvassNote" value="true" id="editCanvassNote" /><span><b>Noted &amp; approved by</b> · Project / Operations Manager or GM (the budget per brand; purchase orders can be made after this)</span></label>
+                <label class="d-flex gap-2 align-items-start mb-1"><input type="checkbox" name="canvassApprove" value="true" id="editCanvassApprove" /><span><b>Approved by</b> · Operations Manager (brands, specifications and other details)</span></label>
+                <label class="d-flex gap-2 align-items-start mb-1"><input type="checkbox" name="canvassNote" value="true" id="editCanvassNote" /><span><b>Noted &amp; approved by</b> · General Manager / CEO (the budget per brand; purchase orders can be made after this)</span></label>
                 <label class="d-flex gap-2 align-items-start"><input type="checkbox" name="canvassProcess" value="true" id="editCanvassProcess" /><span><b>Processed by</b> · Finance / Purchasing (when the payment is processed)</span></label>
               </div>
               <label class="access-admin mt-2">
@@ -237,15 +237,15 @@
               </label>
               <div class="access-admin mt-2 d-block">
                 <strong class="d-block mb-1">Assigned in these flows</strong>
-                <small class="d-block mb-2">Change these any time, e.g. when someone is on leave or changes position. While nobody is ticked for a step, administrators do it, except the quotation check, which is then skipped, and job orders, which anyone with access can create.</small>
+                <small class="d-block mb-2">Change these any time, e.g. when someone is on leave or changes position. While nobody is ticked for a step, administrators do it, except the quotation check, which is then skipped, the rate history, which nobody then sees, and job orders, which anyone with access can create.</small>
                 <label class="d-flex gap-2 align-items-start mb-1" th:each="s : ${flowSteps}"><input type="checkbox" name="flow" th:value="${s.key}" data-flow-step />
                   <span><b th:text="${s.label}"></b> · <span th:text="${s.hint}"></span></span></label>
               </div>
               <label class="access-admin mt-2" id="editTwoStepWrap" hidden>
                 <input type="checkbox" name="resetTwoStep" value="true" id="editResetTwoStep" />
                 <span>
-                  <strong>Turn off their sign-in code</strong>
-                  <small>Use this when they lost the phone with their authenticator app. They can turn it on again in My profile.</small>
+                  <strong>Reset their sign-in code</strong>
+                  <small>Use this when they lost the phone with their authenticator app. While a code is required for everyone, they get it by email instead. They can set up the app again in My profile.</small>
                 </span>
               </label>
 
@@ -264,6 +264,11 @@
                     <span><i class="bi" th:classappend="${m.icon}"></i> <strong th:text="${m.label}"></strong><br /><small class="text-muted" th:text="${m.description}"></small></span>
                   </label>
                 </div>
+                <details class="dept-pages" id="editPages"><summary>Pages inside each module</summary>
+                  <input type="hidden" name="pagesShown" value="1" />
+                  <div class="page-ticks" th:each="g : ${pages}" th:attr="data-module=${g.key.key}"><b th:text="${g.key.label}"></b>
+                    <label th:each="p : ${g.value}"><input type="checkbox" name="pages" th:value="${p.path()}" /> <span th:text="${p.label()}"></span></label></div>
+                </details>
                 <p class="form-hint mb-0">Everyone can always open the Dashboard, the Organizational Chart and their own profile.</p>
               </div>
             </section>

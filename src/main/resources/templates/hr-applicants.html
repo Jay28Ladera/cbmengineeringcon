@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Applicants')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Applicants">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">Applicants</h1>
+          <p class="page-sub">People who applied on the website, with their résumé, cover letter and picture.</p></div>
+        <div class="page-actions"><a class="btn btn-outline" th:href="@{/HR/Jobs}"><i class="bi bi-briefcase"></i>Job openings</a>
+          <a class="btn btn-outline" th:href="@{/apply}" target="_blank" rel="noopener" data-full-load><i class="bi bi-box-arrow-up-right"></i>Open the form</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-person-lines-fill"></i>Applications <span class="count-badge" th:text="${fresh + ' new'}">0</span></h2>
+          <form class="table-toolbar" method="get" th:action="@{/HR/Applicants}">
+            <div class="search-input"><i class="bi bi-search"></i><input type="search" name="q" class="form-control" th:value="${q}" placeholder="Name, position or number… (Enter)" aria-label="Search applicants" /></div>
+            <select name="status" class="form-select form-select-sm" aria-label="Status" onchange="this.form.requestSubmit()"><option value="">All</option><option th:each="s : ${statuses}" th:value="${s.key}" th:selected="${s.key == status}" th:text="${s.value}"></option></select>
+          </form></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Applicant</th><th>Position</th><th>Contact</th><th>Applied</th><th>Files</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="a : ${rows}" class="row-link" th:attr="data-href=@{/HR/Applicants/{id}(id=${a.id})}">
+            <td><a class="cell-main" th:href="@{/HR/Applicants/{id}(id=${a.id})}" th:text="${a.fullName}"></a><div class="cell-sub" th:text="${a.address}"></div></td>
+            <td th:text="${a.position}"></td><td><div th:text="${a.phone}"></div><div class="cell-sub" th:text="${a.email}"></div></td>
+            <td th:text="${#temporals.format(a.appliedAt, 'MMM d, yyyy')}"></td><td th:text="${files.get(a.id) ?: 0}"></td>
+            <td><span class="status" th:classappend="${a.status == 'NEW' ? 'status-new' : (a.status == 'HIRED' ? 'status-accepted' : (a.status == 'DECLINED' ? 'status-rejected' : 'status-sent'))}" th:text="${statuses.get(a.status)}"></span></td></tr></tbody>
+        </table></div>
+        <nav th:replace="~{fragments/pager :: pager(${pager})}"></nav>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-person-lines-fill"></i></div><h3 th:text="${q != '' or status != '' ? 'No matches' : 'No applicants yet'}"></h3><p>Applications sent from the website appear here.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

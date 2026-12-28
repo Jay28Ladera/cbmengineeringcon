@@ -44,6 +44,13 @@ public class PayrollPostingService {
                 com.asmsi.admin_system.payroll.Statutory.employerFor("PAGIBIG", l.amount("PAGIBIG"), fraction).er()};
     }
 
+    /** Employees set as Admin in HR: their pay is an admin expense. */
+    public Set<Long> officeStaff(List<PayLine> lines) {
+        Set<Long> out = new HashSet<>();
+        for (var e : employees.findAllById(lines.stream().map(x -> x.employeeId).filter(Objects::nonNull).toList())) if (e.isOffice()) out.add(e.getId());
+        return out;
+    }
+
     /** Employer shares for a whole period's lines, by employee id. */
     public Map<Long, BigDecimal[]> employerShares(List<PayLine> lines) {
         Map<Long, com.asmsi.admin_system.entity.Employee> emp = new HashMap<>();
@@ -96,8 +103,9 @@ public class PayrollPostingService {
         Long labor = ledger.id(Acct.DIRECT_LABOR), office = ledger.id(Acct.SALARIES_OFFICE), erOffice = ledger.id(Acct.EMPLOYER_CONTRIBUTIONS);
         Map<Long, BigDecimal[]> er = employerShares(lines);
         BigDecimal erTotal = BigDecimal.ZERO;
+        Set<Long> officeStaff = officeStaff(lines);
         for (PayLine l : lines) {
-            Long job = jobByEmployee.get(l.employeeId);
+            Long job = officeStaff.contains(l.employeeId) ? null : jobByEmployee.get(l.employeeId); // admin staff are never charged to a job
             BigDecimal e = earned(l);
             if (e.signum() != 0) j.add(JournalLine.dr(job != null ? labor : office, e, l.name).job(job));
             // Employer shares: part of labor cost on a job, else office expense; owed to the agencies.
@@ -116,7 +124,7 @@ public class PayrollPostingService {
             if (job != null) toJobs = toJobs.add(e);
             // remembered for the next period, but a crew assignment made on the job order page is kept:
             // posting an older period must not move the person back to the job they were on then
-            EmployeeJob keep = remember(current.get(l.employeeId), l.employeeId, job);
+            EmployeeJob keep = officeStaff.contains(l.employeeId) ? null : remember(current.get(l.employeeId), l.employeeId, job);
             if (keep != null) employeeJobs.save(keep);
         }
         credits.forEach((key, amt) -> {

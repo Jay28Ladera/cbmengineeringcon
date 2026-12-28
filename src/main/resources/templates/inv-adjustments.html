@@ -49,6 +49,7 @@
               <div class="col-6"><span class="form-label d-block">Direction</span><div class="seg"><label><input type="radio" name="direction" value="in" /><span>Add</span></label><label><input type="radio" name="direction" value="out" checked /><span>Remove</span></label></div></div>
               <div class="col-6"><label class="form-label" for="d2">Quantity <span class="req">*</span></label><input id="d2" name="qty" class="form-control" inputmode="decimal" required /></div>
               <div class="col-6" data-show-dir="in"><label class="form-label" for="d3">Unit cost (₱)</label><input id="d3" name="unitCost" class="form-control" inputmode="decimal" placeholder="Average cost" /></div>
+              <div class="col-6"><label class="form-label" for="d7">Location</label><select id="d7" name="officeId" class="form-select"><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select></div>
               <div class="col-6"><label class="form-label" for="d4">Date</label><input id="d4" type="date" name="adjustedOn" class="form-control" th:value="${today}" /></div>
               <div class="col-12" data-show-reason="RETURNED"><label class="form-label" for="d5">Returned from job order</label><select id="d5" name="jobOrderId" class="form-select"><option value="">—</option><option th:each="j : ${jobOrders}" th:value="${j.id()}" th:text="${j.label}"></option></select><div class="form-hint">Its material cost goes down by the returned value.</div></div>
             </div>

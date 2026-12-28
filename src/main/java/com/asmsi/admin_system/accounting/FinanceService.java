@@ -334,6 +334,39 @@ public class FinanceService {
                 z(v.get("site")), budget, bm, bl, bs, bo, r2(committed));
     }
 
+    /**
+     * One month, quarter or year of the net profit report: what the job orders earned and cost, the admin expenses paid
+     * from their net, and anything else not on a job (other income, stock markup recovered).
+     */
+    public record NetRow(LocalDate start, String label, BigDecimal revenue, BigDecimal jobCost, BigDecimal admin, BigDecimal other) {
+        public BigDecimal getJobNet() { return revenue.subtract(jobCost); }
+        public BigDecimal getNet() { return getJobNet().subtract(admin).add(other); }
+    }
+
+    /** by: MONTH, QUARTER or YEAR. The nets add up to the net income of the income statement for the same dates. */
+    @Transactional(readOnly = true)
+    public List<NetRow> netProfit(LocalDate from, LocalDate to, String by) {
+        Map<Long, Account> am = new HashMap<>();
+        ledger.chart().forEach(a -> am.put(a.id, a));
+        Map<LocalDate, BigDecimal[]> m = new TreeMap<>();
+        for (Object[] r : lines.byMonth(from, to)) {
+            Account a = am.get(((Number) r[1]).longValue());
+            if (a == null || (!"INCOME".equals(a.type) && !"EXPENSE".equals(a.type))) continue;
+            boolean onJob = ((Number) r[0]).intValue() == 1, income = "INCOME".equals(a.type);
+            int y = ((Number) r[2]).intValue(), mo = ((Number) r[3]).intValue();
+            LocalDate k = LocalDate.of(y, "YEAR".equals(by) ? 1 : "QUARTER".equals(by) ? (mo - 1) / 3 * 3 + 1 : mo, 1);
+            BigDecimal[] v = m.computeIfAbsent(k, x -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+            BigDecimal n = z((BigDecimal) r[4]).subtract(z((BigDecimal) r[5])); // debit less credit
+            if (onJob) { if (income) v[0] = v[0].subtract(n); else v[1] = v[1].add(n); }
+            else if (!income && !a.code.startsWith("5")) v[2] = v[2].add(n);
+            else v[3] = v[3].subtract(n);
+        }
+        List<NetRow> out = new ArrayList<>();
+        m.forEach((k, v) -> out.add(new NetRow(k, "YEAR".equals(by) ? String.valueOf(k.getYear()) : "QUARTER".equals(by) ? "Q" + ((k.getMonthValue() - 1) / 3 + 1) + " " + k.getYear()
+                : k.getMonth().getDisplayName(java.time.format.TextStyle.FULL, Locale.ENGLISH) + " " + k.getYear(), v[0], v[1], v[2], v[3])));
+        return out;
+    }
+
     /** Revenue and cost per job and month. */
     public record MonthRow(YearMonth month, Long jobId, BigDecimal revenue, BigDecimal cost) {
         public BigDecimal getProfit() { return revenue.subtract(cost); }

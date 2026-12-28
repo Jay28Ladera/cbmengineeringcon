@@ -34,7 +34,9 @@ public class DepartmentAccessController {
         this.accessService = accessService;
     }
 
-    public record Row(String name, Set<String> modules, boolean saved, long people, long accounts, boolean onChart) {}
+    public record Row(String name, Set<String> modules, boolean saved, long people, long accounts, boolean onChart, Set<String> off) {
+        public int offCount() { int n = 0; for (var i : com.asmsi.admin_system.service.PortalPages.all()) if (modules.contains(i.module().name()) && off.contains(i.path())) n++; return n; }
+    }
 
     @GetMapping("/Admin/DepartmentAccess")
     public String page(Model model) {
@@ -52,19 +54,21 @@ public class DepartmentAccessController {
         departments.findAll().forEach(d -> saved.put(d.getDepartmentKey(), d));
         saved.forEach((k, d) -> names.putIfAbsent(k, d.getDepartmentName()));
 
+        names.putIfAbsent("safety", "Safety"); // always offered; starts with what Engineering can open
         List<Row> rows = new ArrayList<>();
         names.forEach((key, name) -> {
             DepartmentAccess d = saved.get(key);
-            Set<AccessModule> mods = d != null ? AccessService.parse(d.getModules()) : AccessService.suggested(name);
+            Set<AccessModule> mods = d != null ? AccessService.parse(d.getModules()) : accessService.departmentModules(name);
             Set<String> keys = new HashSet<>();
             mods.forEach(m -> keys.add(m.name()));
             long[] c = counts.getOrDefault(key, new long[2]);
-            rows.add(new Row(name, keys, d != null, c[0], c[1], counts.containsKey(key)));
+            rows.add(new Row(name, keys, d != null, c[0], c[1], counts.containsKey(key), accessService.departmentOff(name)));
         });
 
         model.addAttribute("activePage", "department-access");
         model.addAttribute("rows", rows);
         model.addAttribute("modules", AccessModule.values());
+        model.addAttribute("pages", com.asmsi.admin_system.service.PortalPages.byModule());
         model.addAttribute("unsaved", rows.stream().filter(r -> !r.saved()).count());
         return "department-access";
     }
@@ -85,6 +89,10 @@ public class DepartmentAccessController {
             d.setDepartmentKey(key);
             d.setDepartmentName(name.trim());
             d.setModules(AccessService.join(mods));
+            if (request.getParameter("pagesShown_" + i) != null) {
+                String[] on = request.getParameterValues("pages_" + i);
+                d.setPagesOff(com.asmsi.admin_system.service.PortalPages.offFrom(on == null ? List.of() : List.of(on)));
+            }
             departments.save(d);
             count++;
         }

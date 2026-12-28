@@ -210,6 +210,25 @@ public class FinanceController {
 
     // ================================================================== project reports
 
+    /** All job orders' expenses, their net, the admin expenses taken from it, and the net profit: monthly, quarterly or yearly. */
+    @GetMapping("/Reports/NetProfit")
+    @Transactional(readOnly = true)
+    public String netProfit(@RequestParam(required = false) String from, @RequestParam(required = false) String to, @RequestParam(required = false) String by, Model model) {
+        String g = "YEAR".equals(by) || "QUARTER".equals(by) ? by : "MONTH";
+        LocalDate t = Optional.ofNullable(date(to)).orElse(LocalDate.of(LocalDate.now().getYear(), 12, 31));
+        LocalDate f = Optional.ofNullable(date(from)).orElse(LocalDate.of("YEAR".equals(g) ? t.getYear() - 4 : t.getYear(), 1, 1));
+        var rows = finance.netProfit(f, t, g);
+        BigDecimal[] s = new BigDecimal[4]; Arrays.fill(s, BigDecimal.ZERO);
+        for (var r : rows) { s[0] = s[0].add(r.revenue()); s[1] = s[1].add(r.jobCost()); s[2] = s[2].add(r.admin()); s[3] = s[3].add(r.other()); }
+        model.addAttribute("rows", rows);
+        model.addAttribute("total", new FinanceService.NetRow(f, "Total", s[0], s[1], s[2], s[3]));
+        model.addAttribute("jobs", finance.jobs(f, t).stream().filter(j -> j.revenue().signum() != 0 || j.getCost().signum() != 0).toList());
+        model.addAttribute("statement", finance.incomeStatement(f, t));
+        model.addAttribute("by", g); model.addAttribute("from", f); model.addAttribute("to", t);
+        model.addAttribute("activePage", "report-net-profit");
+        return "rpt-net-profit";
+    }
+
     @GetMapping("/Reports/ProjectProfitability")
     @Transactional(readOnly = true)
     public String profitability(@RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
@@ -296,6 +315,7 @@ public class FinanceController {
         LocalDate f = Optional.ofNullable(date(from)).orElse(t.withDayOfMonth(1));
         Map<Long, BigDecimal[]> m = new HashMap<>();
         for (StockMovement s : movements.findAll()) {
+            if ("MOVE".equals(s.kind)) continue; // between our own locations: nothing came in or went out
             BigDecimal[] v = m.computeIfAbsent(s.materialId, k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
             if (s.movedOn.isBefore(f)) v[0] = v[0].add(s.qty);
             else if (!s.movedOn.isAfter(t)) {

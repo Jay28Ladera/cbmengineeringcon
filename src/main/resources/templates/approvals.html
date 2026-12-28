@@ -224,8 +224,8 @@
               <input type="hidden" name="from" value="approvals" />
               <button class="btn btn-outline" type="submit" th:disabled="${!hasSignature}" title="Approve; the preparer sends it to the client"><i class="bi bi-patch-check"></i>Approve</button>
             </form>
-            <button type="button" class="btn btn-success" th:unless="${p.checkOnly()}" th:disabled="${!hasSignature}" data-fill="approveSendDialog" data-f-from="approvals" data-f-valid-days="30"
-                    th:attr="data-action=@{/Quotations/{id}/approve-send(id=${q.id})},data-title=${'Approve ' + q.quotationNumber + ' and send to the client'},data-f-to=${inq.email},data-f-cc=${p.submitterEmail()},data-f-message=${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'}"><i class="bi bi-send-check"></i>Approve &amp; send to client</button>
+            <button type="button" class="btn btn-success" th:unless="${p.checkOnly()}" th:disabled="${!hasSignature}" data-fill="approveSendDialog" data-f-from="approvals"
+                    th:attr="data-f-valid-days=${q.validDays != null ? q.validDays : (appSettings != null ? appSettings.quoteValidDays : 30)},data-action=@{/Quotations/{id}/approve-send(id=${q.id})},data-title=${'Approve ' + q.quotationNumber + ' and send to the client'},data-f-to=${inq.email},data-f-cc=${p.submitterEmail()},data-f-message=${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'}"><i class="bi bi-send-check"></i>Approve &amp; send to client</button>
           </footer>
         </article>
       </div>

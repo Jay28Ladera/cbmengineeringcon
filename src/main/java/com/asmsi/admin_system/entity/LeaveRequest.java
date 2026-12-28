@@ -33,6 +33,9 @@ public class LeaveRequest {
     @Column(name = "decided_at") private LocalDateTime decidedAt;
     @Column(name = "decision_note", length = 400) private String decisionNote;
 
+    /** Where to send the answer when it was filed on the request form, besides the employee's own address. */
+    @Column(name = "contact_email", length = 160) public String contactEmail;
+
     public boolean isApproved() { return "APPROVED".equals(status); }
     public boolean isPending() { return "PENDING".equals(status); }
     public boolean isHalfDay() { return halfDay != null && halfDay; }

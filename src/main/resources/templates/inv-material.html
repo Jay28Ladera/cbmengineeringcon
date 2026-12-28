@@ -13,6 +13,8 @@
           <p class="page-sub"><span th:text="${category ?: 'No category'}"></span><span th:if="${m.location}" th:text="${' · ' + m.location}"></span><span th:unless="${m.active}" class="status status-rejected ms-2">Inactive</span></p></div>
         <div class="page-actions">
           <a class="btn btn-outline" th:href="@{/Purchasing/MarketPrices(material=${m.id})}"><i class="bi bi-graph-up"></i>Prices</a>
+          <a class="btn btn-outline" th:href="@{/MaterialRequests/new(material=${m.id})}"><i class="bi bi-cart-plus"></i>Reorder</a>
+          <a class="btn btn-outline" th:href="@{/Inventory/Transfers}"><i class="bi bi-arrow-left-right"></i>Transfer</a>
           <a class="btn btn-outline" th:href="@{/Inventory/StockAdjustment}"><i class="bi bi-sliders"></i>Adjust</a>
           <a class="btn btn-primary" th:href="@{/Inventory/StockIssuance/new}"><i class="bi bi-box-arrow-up-right"></i>Issue</a>
         </div>
@@ -25,6 +27,32 @@
         <div class="kpi"><div class="kpi-label">Last purchase cost</div><div class="kpi-value" th:text="${m.lastCost != null ? '₱' + #numbers.formatDecimal(m.lastCost, 1, 'COMMA', 2, 'POINT') : '—'}"></div><div class="kpi-note">From the latest delivery</div></div>
         <div class="kpi accent"><div class="kpi-label">Stock value</div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(m.stockValue, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">On hand × average cost</div></div>
       </section>
+      <section class="panel mb-4">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-stack"></i>Batches in stock <span class="count-badge" th:text="${#lists.size(openBatches)}"></span></h2><span class="small text-muted">Oldest first: the order they are used in</span></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(openBatches)}"><table class="data-table">
+          <thead><tr><th>Batch</th><th>Location</th><th>Received</th><th>From</th><th class="num">Came in</th><th class="num">Left</th><th class="money">Unit cost</th><th class="money">Value</th></tr></thead>
+          <tbody><tr th:each="b : ${openBatches}">
+            <td><b th:text="${b.number}"></b> <span th:text="${b.brand}"></span></td>
+            <td th:text="${b.officeId != null and placeMap[b.officeId] != null ? placeMap[b.officeId].name : '—'}"></td>
+            <td class="text-nowrap" th:text="${#temporals.format(b.receivedOn, 'MMM d, yyyy')}"></td>
+            <td><span class="mono" th:text="${b.refNo}"></span><div class="cell-sub" th:if="${b.supplierId != null and supplierMap[b.supplierId] != null}" th:text="${supplierMap[b.supplierId].name}"></div></td>
+            <td class="num" th:text="${b.qtyIn.stripTrailingZeros().toPlainString()}"></td>
+            <td class="num fw-semibold" th:text="${b.qtyLeft.stripTrailingZeros().toPlainString() + ' ' + m.unit}"></td>
+            <td class="money" th:text="${#numbers.formatDecimal(b.unitCost, 1, 'COMMA', 2, 'POINT')}"></td>
+            <td class="money" th:text="${#numbers.formatDecimal(b.value, 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+        </table></div>
+        <div class="panel-body text-muted small" th:if="${#lists.isEmpty(openBatches)}">Nothing in stock.</div>
+        <details class="panel-body" th:unless="${#lists.isEmpty(usedBatches)}">
+          <summary th:text="${'History: ' + #lists.size(usedBatches) + ' batch(es) used up'}"></summary>
+          <div class="table-wrap mt-2"><table class="data-table">
+            <thead><tr><th>Batch</th><th>Location</th><th>Received</th><th>From</th><th class="num">Quantity</th><th class="money">Unit cost</th></tr></thead>
+            <tbody><tr th:each="b : ${usedBatches}">
+              <td><b th:text="${b.number}"></b> <span th:text="${b.brand}"></span></td><td th:text="${b.officeId != null and placeMap[b.officeId] != null ? placeMap[b.officeId].name : '—'}"></td>
+              <td th:text="${#temporals.format(b.receivedOn, 'MMM d, yyyy')}"></td><td class="mono" th:text="${b.refNo}"></td>
+              <td class="num" th:text="${b.qtyIn.stripTrailingZeros().toPlainString()}"></td><td class="money" th:text="${#numbers.formatDecimal(b.unitCost, 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+          </table></div>
+        </details>
+      </section>
       <section class="panel">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-journal-text"></i>Stock card <span class="text-muted small fw-normal">newest first</span></h2></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(card)}">
@@ -33,7 +61,7 @@
             <tbody><tr th:each="r : ${card}" th:with="s=${r.move()}">
               <td class="text-nowrap" th:text="${#temporals.format(s.movedOn, 'MMM d, yyyy')}"></td>
               <td class="mono text-nowrap" th:text="${s.refNo}"></td>
-              <td><span th:text="${s.kind == 'RECEIPT' ? 'Delivery' : (s.kind == 'ISSUE' ? 'Issued' : (s.kind == 'VOID' ? 'Voided entry' : (s.kind == 'TRANSFER' ? 'Store transfer' : 'Adjustment')))}"></span><div class="cell-sub" th:text="${r.job() != null ? r.job().label + (s.note != null ? ' · ' + s.note : '') : s.note}"></div></td>
+              <td><span th:text="${s.kind == 'RECEIPT' ? 'Delivery' : (s.kind == 'ISSUE' ? 'Issued' : (s.kind == 'VOID' ? 'Voided entry' : (s.kind == 'MOVE' ? 'Moved' : s.kind == 'TRANSFER' ? 'Store transfer' : 'Adjustment')))}"></span><div class="cell-sub" th:text="${r.job() != null ? r.job().label + (s.note != null ? ' · ' + s.note : '') : s.note}"></div><div class="cell-sub" th:if="${s.batches}" th:text="${s.batches + (s.officeId != null and placeMap[s.officeId] != null ? ' · ' + placeMap[s.officeId].name : '')}"></div></td>
               <td class="num text-success" th:text="${s.qty.signum() > 0 ? s.qty.stripTrailingZeros().toPlainString() : ''}"></td>
               <td class="num text-danger" th:text="${s.qty.signum() < 0 ? s.qty.negate().stripTrailingZeros().toPlainString() : ''}"></td>
               <td class="num fw-semibold" th:text="${s.balanceAfter.stripTrailingZeros().toPlainString()}"></td>

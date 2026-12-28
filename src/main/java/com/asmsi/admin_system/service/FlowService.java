@@ -24,12 +24,19 @@ public class FlowService {
     public enum Step {
         QUOTE_CHECK("Checks quotations", "Operations Manager. Quotations go to this person first, then to the approver (General Manager).", Fallback.SKIPPED),
         JO_CREATE("Creates job orders and clears them to proceed", "QS or QA. Administrators can always do this.", Fallback.ANYONE),
-        MRF_APPROVE("Approves material requests (MRF)", "Project Manager. Approved requests go to the QS for canvassing.", Fallback.ADMINS),
+        MRF_APPROVE("Approves material requests (MRF), first approval", "Operations Manager. The request then goes to the CEO.", Fallback.ADMINS),
+        MRF_FINAL("Gives final approval on material requests (MRF)", "CEO. The QS can start the canvass after this.", Fallback.ADMINS),
         BILLING_APPROVE("Approves client billings", "Leave everyone unticked to use the people who approve payment vouchers.", Fallback.ADMINS),
-        OT_APPROVE("Approves overtime", "PM, Operations Manager or GM. HR encodes overtime but can't approve it.", Fallback.ADMINS),
-        LEAVE_APPROVE("Approves leave", "Operations Manager.", Fallback.ADMINS),
+        OT_APPROVE("Approves overtime", "Project Manager, Operations Manager and HR. All of them are notified; any one can approve.", Fallback.ADMINS),
+        LEAVE_APPROVE("Approves leave", "Operations Manager, HR or Project Manager. Any one of them can approve.", Fallback.ADMINS),
+        LOAN_PM("Approves loans and cash advances: first", "Project Manager.", Fallback.ADMINS),
+        LOAN_OM("Approves loans and cash advances: second", "Operations Manager.", Fallback.ADMINS),
+        LOAN_CEO("Approves loans and cash advances: final", "CEO. HR releases the money after this.", Fallback.ADMINS),
+        PAYROLL("Opens pay sheets, rates of deductions and pay rules", "Joan and Carl only. Must also be administrators. While nobody is ticked, every administrator can.", Fallback.ADMINS),
+        ACCT_DASHBOARD("Opens the accounting dashboard", "Carl and Joan only. While nobody is ticked, every administrator can.", Fallback.ADMINS),
         PERIOD_OVERRIDE("Closes and overrides accounting periods", "General Manager. Can reopen periods and years, and post into a closed period.", Fallback.ADMINS),
-        POS_SUPERVISE("Supervises the store (voids, returns, discounts, prices, stock)", "Store supervisor. Approves at the till with a PIN and sees store costs and reports.", Fallback.ADMINS);
+        POS_SUPERVISE("Supervises the store (voids, returns, discounts, prices, stock)", "Store supervisor. Approves at the till with a PIN and sees store costs and reports.", Fallback.ADMINS),
+        RATE_HISTORY("Sees rate history", "Carl only. Must also be an administrator. While nobody is ticked, nobody sees it.", Fallback.SKIPPED);
 
         private final String label, hint;
         private final Fallback fallback;
@@ -82,6 +89,14 @@ public class FlowService {
     public boolean canOrAdmin(User u, Step step) {
         return u != null && (AccessService.isAdminRole(u.getRole()) || can(u, step));
     }
+
+    /** Past rates of employees: an administrator who is also ticked for it. The other administrators see current rates only. */
+    public boolean seesRateHistory(User u) {
+        return u != null && AccessService.isAdminRole(u.getRole()) && can(u, Step.RATE_HISTORY);
+    }
+
+    /** Pay sheets, locking payroll and pay rules: an administrator ticked for it (Joan and Carl), or any administrator while nobody is. */
+    public boolean payroll(User u) { return u != null && AccessService.isAdminRole(u.getRole()) && can(u, Step.PAYROLL); }
 
     /** Every step this user does. Steps nobody is ticked for go to administrators. */
     public Set<Step> stepsOf(User u) {

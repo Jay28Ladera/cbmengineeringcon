@@ -7,5 +7,6 @@ import java.util.List;
 public interface DeductionPlanRepository extends JpaRepository<DeductionPlan, Long> {
     List<DeductionPlan> findAllByOrderByActiveDescStartDateDesc();
     List<DeductionPlan> findByActiveTrue();
+    List<DeductionPlan> findByEmployeeIdAndKind(Long employeeId, String kind);
     boolean existsByEmployeeId(Long employeeId);
 }

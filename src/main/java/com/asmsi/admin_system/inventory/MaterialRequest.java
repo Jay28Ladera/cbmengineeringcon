@@ -16,25 +16,28 @@ public class MaterialRequest {
     @Column(name = "needed_by") public LocalDate neededBy;
     /** Where on the site the materials go, or why they are needed. */
     @Column(length = 1000) public String notes;
-    /** PENDING, APPROVED (by the PM), RETURNED (for revision), CANVASSED, CANCELLED. */
+    /** PENDING (Operations Manager), CHECKED (waiting for the CEO), APPROVED, RETURNED (for revision), CANVASSED, CANCELLED. */
     @Column(nullable = false, length = 12) public String status = "PENDING";
     @Column(name = "requested_by", length = 160) public String requestedBy;
     @Column(name = "requested_by_id") public Long requestedById;
     @Column(name = "requested_at") public LocalDateTime requestedAt;
+    @Column(name = "checked_by", length = 160) public String checkedBy;
+    @Column(name = "checked_at") public LocalDateTime checkedAt;
     @Column(name = "decided_by", length = 160) public String decidedBy;
     @Column(name = "decided_at") public LocalDateTime decidedAt;
     @Column(name = "return_note", length = 600) public String returnNote;
     @Column(name = "canvass_id") public Long canvassId;
 
     public Long getId() { return id; }
-    public boolean isPending() { return "PENDING".equals(status); }
+    public boolean isPending() { return "PENDING".equals(status) || "CHECKED".equals(status); }
+    public boolean isChecked() { return "CHECKED".equals(status); }
     public boolean isApproved() { return "APPROVED".equals(status); }
     /** The requester can still change it. */
     public boolean isEditable() { return "PENDING".equals(status) || "RETURNED".equals(status); }
     public String getStatusLabel() {
-        return switch (status) { case "PENDING" -> "Waiting for PM"; case "APPROVED" -> "Approved"; case "RETURNED" -> "For revision"; case "CANVASSED" -> "In canvass"; default -> "Cancelled"; };
+        return switch (status) { case "PENDING" -> "Waiting for OM"; case "CHECKED" -> "Waiting for CEO"; case "APPROVED" -> "Approved"; case "RETURNED" -> "For revision"; case "CANVASSED" -> "In canvass"; default -> "Cancelled"; };
     }
     public String getStatusClass() {
-        return switch (status) { case "PENDING" -> "status-new"; case "APPROVED", "CANVASSED" -> "status-accepted"; case "RETURNED" -> "status-sent"; default -> "status-rejected"; };
+        return switch (status) { case "PENDING", "CHECKED" -> "status-new"; case "APPROVED", "CANVASSED" -> "status-accepted"; case "RETURNED" -> "status-sent"; default -> "status-rejected"; };
     }
 }

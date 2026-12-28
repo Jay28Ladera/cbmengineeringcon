@@ -94,9 +94,19 @@ public class AuditService {
 
     public AuditService(JdbcTemplate jdbc) { this.jdbc = jdbc; }
 
-    public Result search(Filter f, int page) {
+    private static final Set<String> RATES = Set.of("dailyRate", "monthlyRate");
+
+    /** Takes old and new rates out of an employee's change line. */
+    static String withoutRates(String entity, String changes) {
+        if (!"Employee".equals(entity) || changes == null) return changes;
+        return String.join("\n", Arrays.stream(changes.split("\n")).filter(l -> !RATES.contains(l.split(String.valueOf(AuditListener.SEP), 2)[0])).toList());
+    }
+
+    /** showRates: false leaves out the rate history (rate change lines, and old and new rates on employee lines). */
+    public Result search(Filter f, int page, boolean showRates) {
         List<Object> args = new ArrayList<>();
         StringBuilder w = new StringBuilder(" where 1=1");
+        if (!showRates) w.append(" and (entity is null or entity <> 'EmployeeRateChange')");
         if (f.entity() != null && f.entityId() != null) {
             w.append(" and entity = ? and entity_id = ?"); args.add(f.entity()); args.add(f.entityId());
         } else {
@@ -111,7 +121,8 @@ public class AuditService {
             else { w.append(" and action = ?"); args.add(f.action()); }
         }
         if (f.q() != null) {
-            w.append(" and (label ilike ? or entity ilike ? or entity_id = ? or user_name ilike ? or changes ilike ?)");
+            w.append(" and (label ilike ? or entity ilike ? or entity_id = ? or user_name ilike ? or "
+                    + (showRates ? "" : "coalesce(entity, '') <> 'Employee' and ") + "changes ilike ?)");
             String like = "%" + f.q().replace("%", "\\%").replace("_", "\\_") + "%";
             args.add(like); args.add("%" + f.q().replace(" ", "") + "%"); args.add(f.q()); args.add(like); args.add(like);
         }
@@ -131,7 +142,7 @@ public class AuditService {
             List<Line> lines = jdbc.query("select id, at, username, user_name, action, module, entity, entity_id, label, changes, ip, tx from sys_audit"
                     + w + " and " + key + " in (" + in + ") order by id", (rs, i) -> new Line(rs.getLong(1), rs.getTimestamp(2).toLocalDateTime(),
                     rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8), rs.getString(9),
-                    rs.getString(10), rs.getString(11), rs.getString(12)), la.toArray());
+                    showRates ? rs.getString(10) : withoutRates(rs.getString(7), rs.getString(10)), rs.getString(11), rs.getString(12)), la.toArray());
             Map<String, List<Line>> byKey = new HashMap<>();
             for (Line l : lines) byKey.computeIfAbsent(l.tx() != null ? l.tx() : "id" + l.id(), k -> new ArrayList<>()).add(l);
             for (String k : keys) {

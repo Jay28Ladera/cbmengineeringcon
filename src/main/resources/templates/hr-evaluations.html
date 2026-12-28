@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Evaluations')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Evaluations">
+      <div class="page-header"><div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">Employee evaluations</h1>
+        <p class="page-sub">Each employee's overall grade from their latest evaluation. Open an employee to evaluate them or see earlier grades.</p></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-award"></i>Overall grades <span class="count-badge" th:text="${graded + ' of ' + #lists.size(rows) + ' evaluated'}">0</span></h2>
+          <span class="small text-muted" th:if="${average != null}" th:text="${'Average ' + #numbers.formatDecimal(average, 1, 1) + '%'}"></span></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Employee</th><th>Position</th><th class="num">Overall grade</th><th>Rating</th><th>Last evaluated</th><th class="actions"></th></tr></thead>
+          <tbody><tr th:each="r : ${rows}" class="row-link" th:with="v=${r.latest()}" th:attr="data-href=@{/HR/Evaluations/employee/{id}(id=${r.employee().id})}">
+            <td><a class="cell-main" th:href="@{/HR/Evaluations/employee/{id}(id=${r.employee().id})}" th:text="${r.employee().fullName}"></a><div class="cell-sub mono" th:text="${r.employee().employeeNo}"></div></td>
+            <td th:text="${r.employee().position ?: '—'}"></td>
+            <td class="num fw-semibold" th:text="${v != null ? v.gradeText() : '—'}"></td>
+            <td><span th:if="${v != null}" class="status" th:classappend="${v.tone()}" th:text="${v.rating()}"></span></td>
+            <td th:text="${v != null ? #temporals.format(v.evaluatedOn, 'MMM d, yyyy') + (v.evaluatedBy != null ? ' · ' + v.evaluatedBy : '') : 'Not yet'}"></td>
+            <td class="actions"><a class="btn btn-sm btn-outline" th:href="@{/HR/Evaluations/employee/{id}(id=${r.employee().id})}">Evaluate</a></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><h3>No employees yet</h3></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

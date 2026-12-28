@@ -165,8 +165,8 @@
         </div>
         <p class="jobs-none rv" th:if="${#lists.isEmpty(openJobs)}">No openings right now. We still keep résumés on file for future openings.</p>
         <div class="careers-cta rv" style="--d:.25s">
-          <a class="btn btn-red" href="mailto:admincbm@cbmengineeringcon.com?subject=CBM%20Job%20Application">Apply by email <span class="arrow">→</span></a>
-          <span th:text="${#lists.isEmpty(openJobs)} ? 'Send your résumé and the kind of work you do.' : 'Tap a job for the details. Send your résumé and the position you’re applying for.'">Send your résumé and the position you're applying for.</span>
+          <a class="btn btn-red" th:href="@{/apply}">Apply online <span class="arrow">→</span></a>
+          <span th:text="${#lists.isEmpty(openJobs)} ? 'Fill in the form with your résumé and the kind of work you do.' : 'Tap a job for the details, or fill in the form with your résumé.'">Fill in the form with your résumé.</span>
         </div>
         <dialog class="job-dialog" th:each="j, it : ${openJobs}" th:id="${'job-' + it.index}" th:attr="aria-labelledby=${'job-t-' + it.index}">
           <button type="button" class="job-close" aria-label="Close" data-job-close>×</button>
@@ -174,8 +174,8 @@
           <h3 th:id="${'job-t-' + it.index}" th:text="${j.title}">Job</h3>
           <p class="job-meta"><span th:if="${j.team}" th:text="${j.team}"></span><span th:if="${j.location}" th:text="${j.location}"></span><span th:if="${j.employmentType}" th:text="${j.employmentType}"></span><span th:text="${j.openingsText}"></span><span th:if="${j.closesOn}" th:text="${'Apply by ' + #temporals.format(j.closesOn, 'MMMM d, yyyy')}"></span></p>
           <div class="job-details" th:if="${j.details}" th:text="${j.details}"></div>
-          <a class="btn btn-red" th:href="${'mailto:admincbm@cbmengineeringcon.com?subject=' + #uris.escapeQueryParam('Job application: ' + j.title)}">Apply for this job <span class="arrow">→</span></a>
-          <p class="job-note">Attach your résumé. The subject already has the position.</p>
+          <a class="btn btn-red" th:href="@{/apply(job=${j.id})}">Apply for this job <span class="arrow">→</span></a>
+          <p class="job-note">Have your résumé ready. A cover letter and picture are optional.</p>
         </dialog>
         </th:block>
       </div>
@@ -256,7 +256,7 @@
         <div class="rv">
           <span class="eyebrow">Let's get to work</span>
           <h2>Talk with the CBM team.</h2>
-          <p>For project inquiries and job applications, email <a class="mail" href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a> or <a class="mail" href="mailto:carlcbm@cbmengineeringcon.com">carlcbm@cbmengineeringcon.com</a>.</p>
+          <p>For project inquiries, email <a class="mail" href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a> or <a class="mail" href="mailto:carlcbm@cbmengineeringcon.com">carlcbm@cbmengineeringcon.com</a>.</p>
         </div>
         <a class="btn btn-red rv" style="--d:.15s" href="mailto:admincbm@cbmengineeringcon.com">Email CBM <span class="arrow">→</span></a>
       </div>

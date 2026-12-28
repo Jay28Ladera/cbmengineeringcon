@@ -20,7 +20,7 @@ import java.util.*;
  *   Sunday           = rate/day × 1.3 × Sunday days;  Sunday OT = rate/hr × 1.3 × hours
  *   special holiday  = rate/day × 30% per day worked; regular holiday = rate/day × 100% extra
  *   night diff       = rate/hr × 10% × ND hours
- *   lates            = minutes × (rate/hr ÷ 60) × 1.3
+ *   lates            = minutes × (rate/hr ÷ 60) × 1.3; from 30 minutes late on a working day, the day is absent instead
  *   regular holiday not worked (daily-paid) = rate/day, on the employee's working days
  *   paid leave       = rate/day per approved leave day (daily-paid); monthly staff are simply not absent
  * </pre>
@@ -53,7 +53,10 @@ public class PayrollCalculator {
 
         Map<LocalDate, Holiday> holidays = new HashMap<>();
         for (Holiday h : in.holidays()) holidays.put(h.getDate(), h);
-        Map<Long, List<LeaveRequest>> leavesBy = new HashMap<>();
+        int lateAbsent = s.getLateAbsentMinutes();
+        Map<Long, List<LeaveRequest>> leavesBy = new HashMap<>(), approvedBy = new HashMap<>();
+        if (in.leaves() != null) for (LeaveRequest lr : in.leaves())
+            if (lr.isApproved()) approvedBy.computeIfAbsent(lr.getEmployeeId(), k -> new ArrayList<>()).add(lr);
         if (in.leaves() != null) for (LeaveRequest lr : in.leaves())
             if (lr.isApproved() && lr.isPaid()) leavesBy.computeIfAbsent(lr.getEmployeeId(), k -> new ArrayList<>()).add(lr);
 
@@ -105,6 +108,14 @@ public class PayrollCalculator {
                 LocalDate d = t.getWorkDate();
                 BigDecimal reg = nz(t.getRegHours()), ot = nz(t.getOtHours());
                 boolean sunday = d.getDayOfWeek() == DayOfWeek.SUNDAY;
+                // Too late to count as present: the day's regular hours aren't paid, so the minutes aren't deducted as well.
+                // Not on rest days and holidays (nobody is absent then), nor when leave was approved for the day.
+                if (lateAbsent > 0 && t.getLateMinutes() != null && t.getLateMinutes() >= lateAbsent && isWorkday(d, e.isFiveDayWeek())
+                        && !holidays.containsKey(d) && approvedBy.getOrDefault(e.getId(), List.of()).stream().noneMatch(lr -> lr.covers(d))) {
+                    otHours = otHours.add(ot);
+                    l.warnings.add("Absent on " + d + ": " + t.getLateMinutes() + " minutes late");
+                    continue;
+                }
                 if (sunday) { sunHours = sunHours.add(reg); sunOt = sunOt.add(ot); }
                 else { regHours = regHours.add(reg); otHours = otHours.add(ot); regByDate.put(d, reg); }
                 Holiday h = holidays.get(d);
@@ -246,10 +257,17 @@ public class PayrollCalculator {
 
             // Loan / advance schedules not yet posted; skipped in a cut-off with no pay
             if (l.grossPay.signum() > 0) {
+                // never more than the pay left: what can't be taken stays in the balance for the next cut-off
+                BigDecimal left = l.grossPay.subtract(l.lateAmount).subtract(l.absentAmount);
+                for (PayLine.Item i : l.deductions) left = left.subtract(i.amount);
                 for (DeductionPlan d : plansBy.getOrDefault(e.getId(), List.of())) {
                     PayItem k = PayItem.parse(d.getKind());
                     if (k == null) k = PayItem.OTHER_DEDUCTION;
-                    BigDecimal amt = d.isOpenEnded() ? d.getPerCutoff() : d.getPerCutoff().min(d.getBalance());
+                    BigDecimal due = d.isOpenEnded() ? d.getPerCutoff() : d.getPerCutoff().min(d.getBalance());
+                    BigDecimal amt = money(due.min(left.max(BigDecimal.ZERO)));
+                    if (amt.compareTo(due) < 0) l.warnings.add(k.getLabel() + ": only ₱" + amt.toPlainString() + " of ₱" + money(due).toPlainString() + " fits this pay" + (d.isOpenEnded() ? "" : "; the rest carries over"));
+                    if (amt.signum() <= 0) continue;
+                    left = left.subtract(amt);
                     String desc = d.getDescription();
                     if (!d.isOpenEnded()) desc = (desc == null || desc.isBlank() ? "" : desc + " · ") + "bal. " + money(d.getBalance().subtract(amt)).toPlainString();
                     PayLine.Item item = new PayLine.Item(k.name(), k.getLabel(), desc, money(amt), null, true);

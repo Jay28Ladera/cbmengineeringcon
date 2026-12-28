@@ -21,7 +21,7 @@
           <div class="col-md-6 small text-muted" th:if="${#lists.isEmpty(owing)}">No unpaid billings. Issue a billing first in Client billing.</div>
         </div>
       </form>
-      <form th:if="${job != null}" th:action="@{/Accounting/Collections}" method="post" data-cr-form th:attr="data-cwt=${c.cwtRate},data-factor=${vatFactor}">
+      <form th:if="${job != null}" th:action="@{/Accounting/Collections}" method="post" enctype="multipart/form-data" data-compress="2200" data-cr-form th:attr="data-cwt=${c.cwtRate},data-factor=${vatFactor}">
         <input type="hidden" name="jobOrderId" th:value="${jobId}" />
         <section class="panel mb-4">
           <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Unpaid billings · <span th:text="${job.label()}"></span></h2></div>
@@ -55,6 +55,9 @@
           <div class="col-md-3" data-cr-cheque><label class="form-label" for="c5">Client's bank</label><input id="c5" name="chequeBank" class="form-control" maxlength="80" /></div>
           <div class="col-md-3" data-cr-cheque><label class="form-label" for="c6">Cheque date</label><input id="c6" type="date" name="chequeDate" class="form-control" /></div>
           <div class="col-md-3"><label class="form-label" for="c7">CBM official receipt no.</label><input id="c7" name="orNo" class="form-control" maxlength="40" /></div>
+          <div class="col-md-12"><label class="form-label" for="c9">Proof of payment <span class="req" th:if="${appSettings.requireFiles}">*</span></label>
+            <input id="c9" type="file" name="files" multiple class="form-control" accept=".pdf,image/*" th:required="${appSettings.requireFiles}" />
+            <div class="form-text">Deposit slip, cheque copy or official receipt.</div></div>
           <div class="col-md-9"><label class="form-label" for="c8">Memo</label><input id="c8" name="memo" class="form-control" maxlength="500" /></div>
           <div class="col-md-3 d-flex align-items-end"><label class="oc-switch"><input type="checkbox" name="form2307" value="true" /><span></span>BIR 2307 received</label></div>
         </div></section>

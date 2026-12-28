@@ -1,0 +1,19 @@
+<dialog class="app-dialog app-dialog-md" th:fragment="dialog(id, title, action, help)" th:id="${id}" th:attr="aria-labelledby=${id + 'Title'}">
+  <form th:action="@{${action}}" method="post" enctype="multipart/form-data">
+    <header class="dialog-header">
+      <div><h2 th:id="${id + 'Title'}" th:text="${title}"></h2><p>Nothing is saved until you check the rows.</p></div>
+      <button class="dialog-close" type="button" aria-label="Close" th:attr="data-close-dialog=${id}"><i class="bi bi-x-lg"></i></button>
+    </header>
+    <div class="dialog-body">
+      <p class="small text-muted" th:text="${help}"></p>
+      <label class="form-label" th:for="${id + 'File'}">CSV or Excel file <span class="req">*</span></label>
+      <input class="form-control" type="file" th:id="${id + 'File'}" name="file" accept=".csv,.xlsx,.xls" required />
+      <p class="form-hint mt-2 mb-0"><a th:href="@{${action + '/template'}}" data-no-nav download><i class="bi bi-download"></i> Download the template</a>
+        <th:block th:if="${#strings.endsWith(action, 'Suppliers/import')}"> · <a th:href="@{${action + '/current'}}" data-no-nav download>Download the current list</a> to change many at once and upload it again.</th:block></p>
+    </div>
+    <footer class="dialog-footer">
+      <button type="button" class="btn btn-ghost" th:attr="data-close-dialog=${id}">Cancel</button>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Check the file</button>
+    </footer>
+  </form>
+</dialog>

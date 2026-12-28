@@ -41,7 +41,7 @@ public class SecurityConfig {
         http
                 // Reload a signed-in person's account after an admin changes it (see PrincipalRefreshFilter).
                 .addFilterBefore(new PrincipalRefreshFilter(userRepository, accessService), AnonymousAuthenticationFilter.class)
-                // Optional second step: only the code page opens until the code is entered.
+                // Second step: only the code page opens until the code is entered.
                 .addFilterBefore(new LoginStepFilter(), AnonymousAuthenticationFilter.class)
                 // The live chat connection (SockJS) posts its frames without the form token; it still needs
                 // a signed-in session, and only the portal's own pages may open it (see ChatSocketConfig).
@@ -54,6 +54,8 @@ public class SecurityConfig {
                                 "/inquiries/public", "/Clients/public",
                                 // A client opening the quotation link from their email (the random link is the key)
                                 "/q/**", "/sb/**",
+                                // Job applications from the website, and leave, loan and cash advance requests by company ID
+                                "/apply", "/employee-requests", "/employee-requests/lookup", "/leave-form",
                                 "/css/**", "/js/**", "/images/**", "/vendor/**", "/webjars/**",
                                 "/favicon.ico", "/error",
                                 // Attendance machines push their logs here (checked by serial number, see AdmsController)
@@ -66,10 +68,13 @@ public class SecurityConfig {
                         .loginPage("/login")
                         .successHandler((request, response, auth) -> {
                             String next = "/home";
-                            if (auth.getPrincipal() instanceof com.asmsi.admin_system.entity.User u && loginSteps.isOn(u.getId())) {
+                            if (auth.getPrincipal() instanceof com.asmsi.admin_system.entity.User u && loginSteps.needed(u.getId())
+                                    && !loginSteps.knownDevice(u, request)) {
                                 var session = request.getSession();
                                 session.setAttribute(com.asmsi.admin_system.service.LoginStepService.PENDING, Boolean.TRUE);
-                                if (loginSteps.of(u.getId()).isEmail()) loginSteps.sendCode(u, session);
+                                session.removeAttribute(com.asmsi.admin_system.service.LoginStepService.SEND_ERROR);
+                                if (!loginSteps.of(u.getId()).isApp() && loginSteps.sendCode(u, session) != null)
+                                    session.setAttribute(com.asmsi.admin_system.service.LoginStepService.SEND_ERROR, Boolean.TRUE);
                                 next = "/login/code";
                             }
                             response.sendRedirect(request.getContextPath() + next);

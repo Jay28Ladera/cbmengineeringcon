@@ -15,6 +15,7 @@
           <p class="page-sub">Everyone on the organizational chart is listed here automatically. Add site crews, drivers and other staff who are not on the chart.</p>
         </div>
         <div class="page-actions">
+          <button class="btn btn-outline" type="button" data-open-dialog="empUpload"><i class="bi bi-upload"></i>Upload list</button>
           <button class="btn btn-primary" type="button" data-hr-new-employee><i class="bi bi-person-plus"></i>Add employee</button>
         </div>
       </div>
@@ -50,7 +51,7 @@
 
         <div class="table-wrap" th:unless="${#lists.isEmpty(employees)}">
           <table class="data-table" id="empTable">
-            <thead><tr><th>Employee</th><th>Group</th><th>Status</th><th class="money" th:if="${isAdmin}">Rate</th><th th:if="${isAdmin}">Contributions</th><th>Source</th><th class="actions"></th></tr></thead>
+            <thead><tr><th>Employee</th><th>Group</th><th>Status</th><th class="money" th:if="${isAdmin}">Rate</th><th th:if="${isAdmin}">Contributions</th><th>Grade</th><th>Source</th><th class="actions"></th></tr></thead>
             <tbody>
               <tr th:each="e : ${employees}" class="row-link"
                   th:with="norate=${(e.dailyRate == null or e.dailyRate == 0) and (e.monthlyRate == null or e.monthlyRate == 0)}"
@@ -61,6 +62,7 @@
                 </td>
                 <td><span th:text="${e.payGroup ?: '—'}" th:classappend="${e.payGroup == null} ? ' text-muted'"></span></td>
                 <td>
+                  <span class="code-chip" th:if="${e.office}">ADMIN</span>
                   <span class="code-chip" th:if="${e.statusCode}" th:text="${e.statusCode}"></span>
                   <span th:text="${e.employmentStatus ?: ''}"></span>
                   <span class="status status-rejected ms-1" th:unless="${e.active}">Inactive</span>
@@ -75,6 +77,7 @@
                   <span th:unless="${e.sssAmount == null and e.philhealthAmount == null and e.pagibigAmount == null}"
                         th:text="${'SSS ' + (e.sssAmount ?: 0) + ' · PH ' + (e.philhealthAmount ?: 0) + ' · PI ' + (e.pagibigAmount ?: 0)}"></span>
                 </td>
+                <td th:with="v=${grades.get(e.id)}"><a th:href="@{/HR/Evaluations/employee/{id}(id=${e.id})}" th:if="${v != null}" class="status" th:classappend="${v.tone()}" th:title="${v.rating()}" th:text="${v.gradeText()}"></a><span th:if="${v == null}" class="text-muted">—</span></td>
                 <td>
                   <span th:if="${e.linked}" class="source-chip source-chart"><i class="bi bi-diagram-3"></i>Org chart</span>
                   <span th:unless="${e.linked}" class="source-chip"><i class="bi bi-person"></i>HR</span>
@@ -94,6 +97,8 @@
       </section>
 
       <script type="application/json" id="hrEmployeesData" th:utext="${employeesJson}">{}</script>
+
+      <dialog th:replace="~{fragments/upload :: dialog('empUpload', 'Upload employees', '/HR/Employees/import', 'A CSV or Excel file, one employee per row. Matched by employee no., biometric ID or name: existing people are updated, new ones added. You check the rows before anything is saved.')}"></dialog>
 
       <!-- Add / edit employee -->
       <dialog class="app-dialog" id="employeeDialog" aria-labelledby="employeeDialogTitle">
@@ -156,6 +161,14 @@
                     <option value="5">5 days (Mon–Fri)</option>
                   </select>
                   <div class="form-hint">Monthly → daily: × 12 ÷ 313 (6 days) or ÷ 261 (5 days). Saturdays aren't absences for a 5-day week.</div>
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label" for="empWorkType">Admin or site</label>
+                  <select id="empWorkType" name="workType" class="form-select">
+                    <option value="SITE">Site: pay goes to the job order</option>
+                    <option value="ADMIN">Admin: pay is an admin expense</option>
+                  </select>
+                  <div class="form-hint">Admin staff can look after many job orders at once.</div>
                 </div>
                 <div class="col-md-4 d-flex align-items-start pt-md-4">
                   <label class="oc-switch"><input type="checkbox" name="driver" value="true" id="empDriver" /><span></span>Driver</label>
@@ -245,7 +258,7 @@
               </div>
             </section>
 
-            <section class="form-section mb-0" id="rateHistoryWrap" hidden th:if="${isAdmin}">
+            <section class="form-section mb-0" id="rateHistoryWrap" hidden th:if="${showRateHistory}">
               <h3 class="form-section-title"><span class="no">06</span>Rate history</h3>
               <ul class="rate-history" id="rateHistory"></ul>
             </section>

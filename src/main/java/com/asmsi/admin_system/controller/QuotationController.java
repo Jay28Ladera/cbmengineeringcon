@@ -23,6 +23,7 @@ public class QuotationController {
     private final JobOrderRepository jobOrders;
     private final com.asmsi.admin_system.inventory.PriceHints priceHints;
     private final com.asmsi.admin_system.inventory.MaterialRepository materials;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.StockBatchRepository stockBatches;
     private static final java.util.Set<String> KINDS = java.util.Set.of("MATERIAL", "LABOR", "SUBCON", "EQUIPMENT", "OTHER");
     public QuotationController(QuotationRepository quotations, JobOrderRepository jobOrders,
                                com.asmsi.admin_system.inventory.PriceHints priceHints,
@@ -34,12 +35,14 @@ public class QuotationController {
     }
 
     @GetMapping
-    public String list(@RequestParam(required = false) String q, @RequestParam(required = false) String status, @RequestParam(required = false) String page,
+    public String list(@RequestParam(required = false) String show, @RequestParam(required = false) String q, @RequestParam(required = false) String status, @RequestParam(required = false) String page,
                        jakarta.servlet.http.HttpServletRequest request, Model model) {
         String st = status == null || status.isBlank() ? null : status.trim().toUpperCase(java.util.Locale.ROOT);
         String like = com.asmsi.admin_system.service.Pager.like(q);
         var loaded = com.asmsi.admin_system.service.Pager.load(page, org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "createdAt", "id"),
-                r -> quotations.pageIds(like, st, r));
+                r -> quotations.pageIds(like, st, "archived".equals(show), r));
+        model.addAttribute("showArchived", "archived".equals(show));
+        model.addAttribute("archivedCount", quotations.countByArchivedAtIsNotNull());
         var pager = com.asmsi.admin_system.service.Pager.of(request, loaded);
         var ids = loaded.getContent();
         model.addAttribute("quotations", ids.isEmpty() ? List.of() : com.asmsi.admin_system.service.Pager.inOrder(ids, quotations.findByIdIn(ids), com.asmsi.admin_system.entity.Quotation::getId));
@@ -62,7 +65,9 @@ public class QuotationController {
         java.util.Map<Long, com.asmsi.admin_system.inventory.Material> matMap = new java.util.HashMap<>();
         for (var m : materials.findAll()) matMap.put(m.id, m);
         model.addAttribute("materialMap", matMap);
+        model.addAttribute("batches", stockBatches.allOpen());
         model.addAttribute("laborRates", laborRates());
+        model.addAttribute("generalRates", settings.app().generalRateList());
         var me = auth.getCurrentUser();
         var so = workflow.signoff(id);
         model.addAttribute("signoff", so);
@@ -99,6 +104,8 @@ public class QuotationController {
             @RequestParam(name="unitPrice", required=false) List<String> prices,
             @RequestParam(name="kind", required=false) List<String> kinds,
             @RequestParam(name="materialId", required=false) List<String> materialIds,
+            @RequestParam(name="brand", required=false) List<String> brands,
+            @RequestParam(name="batchId", required=false) List<String> batchIds,
             @RequestParam(name="unitCost", required=false) List<String> costs,
             @RequestParam(required=false) String markupPct,
             @RequestParam(name="crewSize", required=false) List<String> crews,
@@ -107,6 +114,8 @@ public class QuotationController {
             @RequestParam(defaultValue="0") BigDecimal taxRate,
             @RequestParam(defaultValue="0") BigDecimal discountAmount,
             @RequestParam(required=false) String terms,
+            @RequestParam(required=false) String salutation,
+            @RequestParam(required=false) String validDays,
             RedirectAttributes redirect) {
         Quotation quote = quotations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found"));
         if (!"DRAFT".equals(quote.getStatus())) {
@@ -133,6 +142,17 @@ public class QuotationController {
                 if ("MATERIAL".equals(item.getKind())) {
                     Long mid = at(materialIds, i).matches("\\d+") ? Long.valueOf(at(materialIds, i)) : null;
                     item.setMaterialId(mid != null && materials.existsById(mid) ? mid : null);
+                    String br = at(brands, i);
+                    item.setBrand(br.isEmpty() ? null : br.substring(0, Math.min(80, br.length())));
+                    Long bid = at(batchIds, i).matches("\\d+") ? Long.valueOf(at(batchIds, i)) : null;
+                    var batch = bid == null || item.getMaterialId() == null ? null : stockBatches.findById(bid).orElse(null);
+                    if (batch != null && batch.materialId.equals(item.getMaterialId())) {
+                        // a used-up batch can't be picked anew, but stays on the line that already had it
+                        boolean had = quote.getLineItems().stream().anyMatch(x -> batch.id.equals(x.getBatchId()));
+                        if (!batch.isOpen() && !had) throw new IllegalArgumentException("Batch " + batch.getLabel() + " for \"" + description + "\" is already used up. Choose another batch.");
+                        item.setBatchId(batch.id); item.setBatchLabel(batch.getLabel());
+                        if (item.getBrand() == null) item.setBrand(batch.brand);
+                    }
                 }
                 if ("LABOR".equals(item.getKind())) {
                     String cw = at(crews, i), dy = at(days, i).replace(",", ""), rt = at(rates, i).replace(",", "");
@@ -164,6 +184,10 @@ public class QuotationController {
             quote.setTaxRate(taxRate);
             quote.setDiscountAmount(discountAmount);
             quote.setTerms(terms == null ? null : terms.trim());
+            String sal = salutation == null ? "" : salutation.trim();
+            quote.setSalutation(sal.isEmpty() ? null : sal.substring(0, Math.min(40, sal.length())));
+            String vd = validDays == null ? "" : validDays.trim();
+            quote.setValidDays(vd.isEmpty() ? null : Math.max(1, Math.min(365, Integer.parseInt(vd))));
             String mk = markupPct == null ? "" : markupPct.trim();
             quote.setMarkupPct(mk.isEmpty() ? null : new BigDecimal(mk));
             quotations.save(quote);
@@ -310,7 +334,7 @@ public class QuotationController {
             created.setQuotation(quote);
             created.setCreatedBy(auth.getCurrentUser().getName());
             JobOrder saved = jobOrders.saveAndFlush(created);
-            saved.setJobOrderNumber("JO-%06d".formatted(saved.getId()));
+            saved.setJobOrderNumber(nextJobOrderNumber());
             return jobOrders.save(saved);
         });
         redirect.addFlashAttribute("success", "Job order created.");
@@ -318,6 +342,40 @@ public class QuotationController {
     }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.admin.SettingsService settings;
+
+    /** JO26-0001: the year, then a number that starts again each January. Older job orders keep their JO-000001 numbers. */
+    private String nextJobOrderNumber() {
+        String prefix = "JO%02d-".formatted(java.time.LocalDate.now().getYear() % 100);
+        String last = jobOrders.lastNumber(prefix + "%");
+        int n = 1;
+        if (last != null) try { n = Integer.parseInt(last.substring(prefix.length())) + 1; } catch (NumberFormatException ignore) { }
+        return prefix + "%04d".formatted(n);
+    }
+
+    @PostMapping("/{id}/archive")
+    @Transactional
+    public String archive(@PathVariable Long id, RedirectAttributes redirect) {
+        Quotation q = quotations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found"));
+        if ("FOR_APPROVAL".equals(q.getStatus()) || "SENT".equals(q.getStatus())) {
+            redirect.addFlashAttribute("error", q.getQuotationNumber() + " is still waiting for an answer, so it can't be archived yet.");
+            return "redirect:/Quotations/" + id;
+        }
+        q.setArchivedAt(java.time.LocalDateTime.now()); q.setArchivedBy(auth.getCurrentUser().getName());
+        quotations.save(q);
+        redirect.addFlashAttribute("success", q.getQuotationNumber() + " archived. You can restore it from Archived.");
+        return "redirect:/Quotations";
+    }
+
+    @PostMapping("/{id}/restore")
+    @Transactional
+    public String restore(@PathVariable Long id, RedirectAttributes redirect) {
+        Quotation q = quotations.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quotation not found"));
+        q.setArchivedAt(null); q.setArchivedBy(null);
+        quotations.save(q);
+        redirect.addFlashAttribute("success", q.getQuotationNumber() + " is back on the list.");
+        return "redirect:/Quotations/" + id;
+    }
 
     private boolean canCreateJobOrder() {
         var me = auth.getCurrentUser();

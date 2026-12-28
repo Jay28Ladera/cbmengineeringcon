@@ -13,7 +13,7 @@
           <p class="page-sub"><a th:href="@{/Accounting/Billing/job/{id}(id=${x.jobOrderId})}" th:text="${job != null ? job.label() : ''}"></a> · <span th:text="${#temporals.format(x.receivedDate, 'MMMM d, yyyy')}"></span></p></div>
         <div class="page-actions" th:if="${x.posted}">
           <form th:if="${x.cwt.signum() > 0}" th:action="@{/Accounting/Collections/{id}/2307(id=${x.id})}" method="post" class="d-inline">
-            <button class="btn btn-outline" type="submit"><i class="bi" th:classappend="${x.form2307} ? 'bi-x-square' : 'bi-check2-square'"></i><span th:text="${x.form2307 ? 'Mark 2307 not received' : 'Mark 2307 received'}"></span></button></form>
+            <button class="btn" th:classappend="${x.form2307} ? 'btn-outline' : 'btn-success'" type="submit"><i class="bi" th:classappend="${x.form2307} ? 'bi-x-square' : 'bi-check2-square'"></i><span th:text="${x.form2307 ? 'Mark 2307 not received' : 'Mark 2307 received'}"></span></button></form>
           <button class="btn btn-ghost" type="button" data-open-dialog="crVoid"><i class="bi bi-x-circle"></i>Void</button>
         </div>
       </div>

@@ -10,4 +10,5 @@ public interface CanvassSupplierRepository extends JpaRepository<CanvassSupplier
     @Query("select s.canvassId, count(s) from CanvassSupplier s where s.canvassId in :ids group by s.canvassId")
     List<Object[]> countByCanvass(@org.springframework.data.repository.query.Param("ids") java.util.Collection<Long> ids);
     long countByCanvassId(Long canvassId);
+    List<CanvassSupplier> findByCanvassIdInOrderByIdAsc(java.util.Collection<Long> canvassIds);
 }

@@ -19,7 +19,7 @@ import static org.springframework.web.util.HtmlUtils.htmlEscape;
 /**
  * Sign-off of a canvass sheet (form CBM-CD-006), done in the portal instead of routing the sheet by email:
  *
- *   DRAFT ──submit──▶ FOR_APPROVAL ──Approved by (QS)──▶ ──Noted by (Manager)──▶ APPROVED: purchase orders can be made
+ *   DRAFT ──submit──▶ FOR_APPROVAL ──Approved by (OM)──▶ ──Noted by (GM / CEO)──▶ APPROVED: purchase orders can be made
  *                                                                                  └──Processed by (Finance), when paying
  *   Return for changes (before "Noted") sends it back to DRAFT with a note and clears the signatures.
  *
@@ -36,7 +36,7 @@ public class CanvassApprovalService {
         return switch (step) { case APPROVE -> "Approved by"; case NOTE -> "Noted & approved by"; case PROCESS -> "Processed by"; default -> step; };
     }
     public static String roleHint(String step) {
-        return switch (step) { case APPROVE -> "QS / QA / Project Engineer"; case NOTE -> "Project / Operations Manager or GM"; case PROCESS -> "Finance / Purchasing"; default -> ""; };
+        return switch (step) { case APPROVE -> "Operations Manager"; case NOTE -> "General Manager / CEO"; case PROCESS -> "Finance / Purchasing"; default -> ""; };
     }
 
     private final CanvassRepository canvasses;

@@ -13,7 +13,7 @@
       <div th:if="${param.error}" class="alert alert-danger" role="alert"
            th:with="ex=${session['SPRING_SECURITY_LAST_EXCEPTION']}">
         <span th:if="${ex != null and #strings.containsIgnoreCase(ex.message, 'disabled')}">Your account is still waiting for administrator approval.</span>
-        <span th:unless="${ex != null and #strings.containsIgnoreCase(ex.message, 'disabled')}">The username or password is incorrect.</span>
+        <span th:unless="${ex != null and #strings.containsIgnoreCase(ex.message, 'disabled')}">The username, ID code or password is incorrect.</span>
       </div>
       <div th:if="${param.disabled}" class="alert alert-warning" role="status">Your account was disabled or changed by an administrator. Sign in again, or contact the CBM office.</div>
       <div th:if="${param.activated}" class="alert alert-success" role="status">Your account is active. Sign in with your new password.</div>
@@ -23,9 +23,10 @@
 
       <form th:action="@{/login}" method="post">
         <div class="field">
-          <label class="form-label" for="username">Username</label>
+          <label class="form-label" for="username">Username or ID code</label>
           <input type="text" id="username" name="username" class="form-control" autocomplete="username" required autofocus />
         </div>
+        <p class="form-hint mt-0">Your ID code is your CBM employee ID.</p>
         <div class="field">
           <label class="form-label" for="password">Password</label>
           <div class="password-field">
@@ -41,6 +42,7 @@
       </form>
 
       <div class="auth-alt">New to the workspace? <a th:href="@{/signup}" class="fw-semibold">Request an account</a></div>
+      <div class="auth-alt">Leave, cash advance or loan? <a th:href="@{/employee-requests}" class="fw-semibold">Employee requests</a></div>
       <p class="auth-note">For authorized CBM personnel only.</p>
     </div>
   </section>

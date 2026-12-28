@@ -118,7 +118,7 @@ public class CashController {
         v.officeId = id(officeId);
         v.fundId = id(fundId); v.voucherDate = date(voucherDate); v.payee = cut(payee, 160); v.description = cut(description, 300);
         v.accountId = id(accountId); v.jobOrderId = id(jobOrderId); v.amount = num(amount); v.receiptNo = cut(receiptNo, 60); v.receivedBy = cut(receivedBy, 160);
-        try { petty.pay(v, me()); ra.addFlashAttribute("success", v.number + " recorded: ₱" + String.format("%,.2f", v.amount) + " · " + v.description + "."); }
+        try { attachments.check(receipts, attachments.isRequired(), "Attach the receipt of this petty cash voucher."); petty.pay(v, me()); ra.addFlashAttribute("success", v.number + " recorded: ₱" + String.format("%,.2f", v.amount) + " · " + v.description + "."); }
         catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); return "redirect:/Accounting/PettyCash"; }
         if (receipts != null && receipts.stream().anyMatch(f -> f != null && !f.isEmpty())) {
             try { attachments.add(com.asmsi.admin_system.service.AttachmentService.Owner.PETTY, v.id, receipts, "Official receipt", null, auth.getCurrentUser()); }
@@ -197,16 +197,26 @@ public class CashController {
     public String liquidate(@PathVariable Long id, @RequestParam(name = "r_desc", required = false) List<String> desc, @RequestParam(name = "r_account", required = false) List<String> acc,
                             @RequestParam(name = "r_job", required = false) List<String> job, @RequestParam(name = "r_amount", required = false) List<String> amt,
                             @RequestParam(name = "r_or", required = false) List<String> or, @RequestParam(required = false) String returned,
-                            @RequestParam(required = false) String perCutoff, @RequestParam(defaultValue = "PAYROLL") String balance, RedirectAttributes ra) {
+                            @RequestParam(required = false) String perCutoff, @RequestParam(defaultValue = "PAYROLL") String balance,
+                            @RequestParam(name = "receipts", required = false) List<org.springframework.web.multipart.MultipartFile> receipts, RedirectAttributes ra) {
         CashAdvance a = advances.findById(id).orElse(null);
         if (a == null) return "redirect:/Accounting/PettyCash";
         List<PettyCashService.Receipt> rs = new ArrayList<>();
         for (int i = 0; i < size(desc, acc, amt); i++) rs.add(new PettyCashService.Receipt(at(desc, i), id(at(acc, i)), id(at(job, i)), num(at(amt, i)), at(or, i)));
         try {
+            boolean spent = rs.stream().anyMatch(r -> r.amount() != null && r.amount().signum() > 0);
+            if (!attachments.check(receipts, false, "") && spent)
+                attachments.mustHave(com.asmsi.admin_system.service.AttachmentService.Owner.ADVANCE, id, "Attach the receipts to liquidate " + a.number + ".");
             petty.liquidate(a, rs, num(returned), num(perCutoff), "CASH".equals(balance), me());
             ra.addFlashAttribute("success", a.number + " liquidated." + (a.balanceInCash != null ? " Balance of ₱" + String.format("%,.2f", a.balanceInCash) + " received in cash." : "") + (a.toPayroll.signum() > 0 ? " ₱" + String.format("%,.2f", a.toPayroll) + " will be deducted from " + a.employeeName + "'s pay (HR › loans and deductions)." : ""));
+            attach(com.asmsi.admin_system.service.AttachmentService.Owner.ADVANCE, id, receipts, "Official receipt", ra);
         } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/Accounting/PettyCash/advance/" + id;
+    }
+
+    private void attach(com.asmsi.admin_system.service.AttachmentService.Owner o, Long id, List<org.springframework.web.multipart.MultipartFile> files, String category, RedirectAttributes ra) {
+        try { attachments.addOwn(o, id, files, category, auth.getCurrentUser()); }
+        catch (IllegalArgumentException | java.io.IOException e) { ra.addFlashAttribute("error", "Recorded, but the file was not attached: " + e.getMessage()); }
     }
 
     @PostMapping("/PettyCash/advance/{id}/void")
@@ -377,6 +387,7 @@ public class CashController {
             earned = earned.add(e); net = net.add(l.netPay);
         }
         PayrollPosting x = payrollPosting.posting(periodId).orElse(null);
+        model.addAttribute("officeStaff", payrollPosting.officeStaff(all));
         model.addAttribute("p", p);
         model.addAttribute("x", x);
         model.addAttribute("lines", ls);
@@ -430,7 +441,9 @@ public class CashController {
     public String remittances(Model model) {
         model.addAttribute("kinds", RemittanceService.KINDS);
         model.addAttribute("owed", remit.owed());
-        model.addAttribute("rows", remittances.findTop100ByOrderByIdDesc());
+        var paid = remittances.findTop100ByOrderByIdDesc();
+        model.addAttribute("rows", paid);
+        model.addAttribute("proofs", attachments.counts("REMITTANCE", paid.stream().map(r -> r.id).toList()));
         model.addAttribute("banks", banks.findByActiveTrueOrderByKindAscNameAsc());
         model.addAttribute("bankMap", bankMap());
         model.addAttribute("today", LocalDate.now());
@@ -441,9 +454,11 @@ public class CashController {
     @PostMapping("/Remittances")
     public String remit(@RequestParam(required = false) String kind, @RequestParam(required = false) String amount, @RequestParam(required = false) String bankId,
                         @RequestParam(required = false) String date, @RequestParam(required = false) String periodLabel, @RequestParam(required = false) String reference,
-                        RedirectAttributes ra) {
+                        @RequestParam(name = "receipts", required = false) List<org.springframework.web.multipart.MultipartFile> receipts, RedirectAttributes ra) {
         try {
+            attachments.check(receipts, attachments.isRequired(), "Attach the proof of this remittance.");
             Remittance r = remit.remit(kind, num(amount), id(bankId), date(date), periodLabel, reference, me());
+            attach(com.asmsi.admin_system.service.AttachmentService.Owner.REMITTANCE, r.id, receipts, "Proof of payment", ra);
             ra.addFlashAttribute("success", RemittanceService.kind(r.kind).label() + " remitted: ₱" + String.format("%,.2f", r.amount) + " (" + r.number + ").");
         } catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); }
         return "redirect:/Accounting/Remittances";

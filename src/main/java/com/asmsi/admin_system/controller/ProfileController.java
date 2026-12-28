@@ -47,6 +47,8 @@ public class ProfileController {
             model.addAttribute("canApproveQuotes", quoteApprovers.existsById(user.getId()));
             var step = loginSteps.of(user.getId());
             model.addAttribute("loginStep", step);
+            model.addAttribute("stepRequired", loginSteps.isRequired());
+            model.addAttribute("stepDays", loginSteps.days());
             if (step.pendingSecret != null && "APP".equals(model.getAttribute("stepSetup"))) {
                 model.addAttribute("stepKey", step.pendingSecret);
                 model.addAttribute("stepQr", loginSteps.qr(user.getUsername(), step.pendingSecret));

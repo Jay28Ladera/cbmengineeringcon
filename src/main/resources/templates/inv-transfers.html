@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Stock Transfer')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area content-wide" th:fragment="page" data-section="Inventory" data-title="Stock Transfer">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Inventory</div><h1 class="page-title">Transfers between locations</h1>
+          <p class="page-sub">Move materials between Head Office, Manila, Mandaue and the other locations. The batch and its price go along; nothing is charged to a job order.</p></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form th:action="@{/Inventory/Transfers}" method="post" class="panel mb-4" data-batch-form>
+        <select id="batchSource" hidden disabled aria-hidden="true"><option th:each="b : ${batchOptions}" th:value="${b.batch().id}" th:attr="data-material=${b.batch().materialId},data-office=${b.batch().officeId},data-cost=${b.batch().unitCost},data-left=${b.batch().qtyLeft},data-place=${b.place()}" th:text="${b.batch().label}"></option></select>
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-arrow-left-right"></i>New transfer</h2></div>
+        <div class="panel-body"><div class="row g-3">
+          <div class="col-md-3"><label class="form-label" for="t1">From</label><select id="t1" name="officeId" class="form-select"><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select></div>
+          <div class="col-md-3"><label class="form-label" for="t2">To <span class="req">*</span></label><select id="t2" name="toOffice" class="form-select" required><option value="">Choose…</option><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select></div>
+          <div class="col-md-2"><label class="form-label" for="t3">Date</label><input id="t3" type="date" name="movedOn" class="form-control" th:value="${today}" /></div>
+          <div class="col-md-4"><label class="form-label" for="t4">Received by</label><input id="t4" name="receivedBy" class="form-control" maxlength="120" /></div>
+          <div class="col-12"><label class="form-label" for="t5">Note</label><input id="t5" name="note" class="form-control" maxlength="300" /></div>
+        </div></div>
+        <div class="table-wrap">
+          <table class="data-table line-table" data-lines>
+            <thead><tr><th>Material</th><th style="width:190px">Batch</th><th style="width:120px" class="num">Available</th><th style="width:120px" class="num">Qty</th><th style="width:130px" class="money">Unit price (₱)</th><th style="width:140px" class="money">Amount (₱)</th><th style="width:44px"></th></tr></thead>
+            <tbody>
+              <tr data-batch-line><td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">Choose material…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><select name="line_batch" class="form-select form-select-sm batch-pick" aria-label="Batch"><option value="">Oldest first</option></select></td>
+                <td class="num bl-left">—</td><td><input name="line_qty" class="form-control form-control-sm num bl-qty" inputmode="decimal" aria-label="Quantity" /></td>
+                <td class="money bl-price">—</td><td class="money bl-amount"></td>
+                <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td></tr>
+            </tbody>
+            <template>
+              <tr data-batch-line><td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">Choose material…</option><option th:each="m : ${materials}" th:value="${m.id}" th:attr="data-unit=${m.unit}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
+                <td><select name="line_batch" class="form-select form-select-sm batch-pick" aria-label="Batch"><option value="">Oldest first</option></select></td>
+                <td class="num bl-left">—</td><td><input name="line_qty" class="form-control form-control-sm num bl-qty" inputmode="decimal" aria-label="Quantity" /></td>
+                <td class="money bl-price">—</td><td class="money bl-amount"></td>
+                <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td></tr>
+            </template>
+            <tfoot><tr><td colspan="5"><button type="button" class="btn btn-sm btn-outline" data-add-line><i class="bi bi-plus-lg"></i>Add material</button></td><td class="money" data-bl-cost>0.00</td><td></td></tr></tfoot>
+          </table>
+        </div>
+        <div class="panel-footer d-flex justify-content-end"><button type="submit" class="btn btn-primary"><i class="bi bi-arrow-left-right"></i>Transfer</button></div>
+      </form>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clock-history"></i>Past transfers</h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>No.</th><th>Date</th><th>From → to</th><th>Materials</th><th>Received by</th><th>Entered by</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}">
+            <td class="mono text-nowrap" th:text="${r.transfer().number}"></td>
+            <td class="text-nowrap" th:text="${#temporals.format(r.transfer().movedOn, 'MMM d, yyyy')}"></td>
+            <td th:text="${r.from() + ' → ' + r.to()}"></td>
+            <td class="cell-wrap"><div th:each="l : ${r.lines()}" th:with="m=${materialMap[l.materialId]}"><a th:href="@{/Inventory/Materials/{id}(id=${l.materialId})}" th:text="${(m != null ? m.name : '?')}"></a> <span th:text="${l.qty.stripTrailingZeros().toPlainString() + (m != null ? ' ' + m.unit : '')}"></span> <span class="cell-sub" th:text="${l.batches}"></span></div><div class="cell-sub" th:if="${r.transfer().note}" th:text="${r.transfer().note}"></div></td>
+            <td th:text="${r.transfer().receivedBy ?: '—'}"></td>
+            <td class="small" th:text="${r.transfer().createdBy}"></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-arrow-left-right"></i></div><h3>No transfers yet</h3></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

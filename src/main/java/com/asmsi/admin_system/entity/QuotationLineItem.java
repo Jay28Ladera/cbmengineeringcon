@@ -25,6 +25,13 @@ public class QuotationLineItem {
     /** Inventory material this line is for (material lines only). */
     @Column(name = "material_id")
     private Long materialId;
+    @Column(length = 80)
+    private String brand;
+    /** The stock batch it was priced from, and its label as it was then (the batch may be used up later). Internal. */
+    @Column(name = "batch_id")
+    private Long batchId;
+    @Column(name = "batch_label", length = 140)
+    private String batchLabel;
     /** Our own cost per unit. Internal: never printed for the client. */
     @Column(name = "unit_cost", precision = 14, scale = 2)
     private BigDecimal unitCost;
@@ -51,6 +58,12 @@ public class QuotationLineItem {
     public void setKind(String kind) { this.kind = kind; }
     public Long getMaterialId() { return materialId; }
     public void setMaterialId(Long materialId) { this.materialId = materialId; }
+    public String getBrand() { return brand; }
+    public void setBrand(String brand) { this.brand = brand; }
+    public Long getBatchId() { return batchId; }
+    public void setBatchId(Long batchId) { this.batchId = batchId; }
+    public String getBatchLabel() { return batchLabel; }
+    public void setBatchLabel(String batchLabel) { this.batchLabel = batchLabel; }
     public BigDecimal getUnitCost() { return unitCost; }
     public void setUnitCost(BigDecimal unitCost) { this.unitCost = unitCost; }
     public Integer getCrewSize() { return crewSize; }

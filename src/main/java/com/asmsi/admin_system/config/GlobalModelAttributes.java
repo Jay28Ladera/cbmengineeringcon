@@ -59,7 +59,9 @@ public class GlobalModelAttributes {
         model.addAttribute("isAdmin", "admin".equalsIgnoreCase(role) || "ceo".equalsIgnoreCase(role));
         model.addAttribute("userInitials", initials(displayName));
         // Module keys this person can open, e.g. ${access.contains('INQUIRY')} in templates (cached per session).
-        model.addAttribute("access", accessService.current(user, request.getSession(false)).keys());
+        var mine = accessService.current(user, request.getSession(false));
+        model.addAttribute("access", mine.keys());
+        model.addAttribute("navOff", mine.admin() ? java.util.Set.of() : mine.off());
         // Sidebar "Approvals" link and its count, for people who approve quotations. The sidebar is not
         // re-drawn on in-app navigation (only the page is), so skip the query then.
         if (!"page".equals(request.getHeader("X-App-Navigation"))) {

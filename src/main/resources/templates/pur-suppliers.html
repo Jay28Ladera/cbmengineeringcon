@@ -14,11 +14,13 @@
           <p class="page-sub">Who CBM buys from. Suppliers are compared in canvasses and named on purchase orders and deliveries.</p>
         </div>
         <div class="page-actions">
+          <button class="btn btn-outline" type="button" data-open-dialog="supUpload"><i class="bi bi-upload"></i>Upload list</button>
           <button class="btn btn-primary" type="button" data-fill="supplierDialog" data-title="Add supplier"><i class="bi bi-plus-lg"></i>Add supplier</button>
         </div>
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <dialog th:replace="~{fragments/upload :: dialog('supUpload', 'Upload suppliers', '/Purchasing/Suppliers/import', 'A CSV or Excel file, one supplier per row. Matched by name: an existing supplier is updated (a blank cell leaves the value as it is), a new name is added.')}"></dialog>
 
       <section class="panel">
         <div class="panel-header">

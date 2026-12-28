@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Safety on a job order: toolbox meetings, inspections and what is still unsafe (JobSafetyController). -->
+<th:block th:fragment="panel">
+<section class="panel mb-4 no-print" id="safety">
+  <div class="panel-header">
+    <h2 class="panel-title"><i class="bi bi-cone-striped"></i>Safety <span class="count-badge" th:text="${#lists.size(safety)}">0</span></h2>
+    <div class="table-toolbar">
+      <a class="btn btn-sm btn-outline" th:href="@{/Issues/new(job=${jobOrder.id},kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard or accident</a>
+      <th:block th:unless="${jobClosed}">
+        <button type="button" class="btn btn-sm btn-outline" data-open-dialog="toolboxDialog"><i class="bi bi-people"></i>Toolbox meeting</button>
+        <a class="btn btn-sm btn-primary" th:href="@{/JobOrders/{id}/safety/inspect(id=${jobOrder.id})}"><i class="bi bi-clipboard-check"></i>Inspect</a>
+      </th:block>
+    </div>
+  </div>
+  <div class="panel-body">
+    <div class="safety-facts">
+      <div><span>Last toolbox meeting</span><b th:text="${lastToolbox != null ? (lastToolbox == today ? 'Today' : #temporals.format(lastToolbox, 'MMM d, yyyy')) : 'None yet'}"></b></div>
+      <div th:classappend="${inspectionDue} ? 'is-due'"><span>Last inspection</span><b th:text="${lastInspection != null ? (lastInspection == today ? 'Today' : #temporals.format(lastInspection, 'MMM d, yyyy')) : 'None yet'}"></b>
+        <small th:if="${inspectionDue}">Due. Inspect at least every 7 days.</small></div>
+      <div th:classappend="${!#lists.isEmpty(safetyOpen)} ? 'is-due'"><span>Still unsafe</span><b th:text="${#lists.size(safetyOpen)}">0</b></div>
+    </div>
+    <ul class="safety-open" th:unless="${#lists.isEmpty(safetyOpen)}">
+      <li th:each="i : ${safetyOpen}"><a th:href="@{/Issues/{id}(id=${i.id})}" th:text="${i.title}"></a> <span class="status status-rejected" th:if="${i.urgent}">Urgent</span></li>
+    </ul>
+  </div>
+  <div class="table-wrap" th:unless="${#lists.isEmpty(safety)}"><table class="data-table">
+    <thead><tr><th>Date</th><th>Record</th><th>Result</th><th>By</th></tr></thead>
+    <tbody><tr th:each="s, n : ${safety}" th:if="${n.index < 15}" class="row-link" th:attr="data-href=@{/JobOrders/safety/{id}(id=${s.id})}">
+      <td class="text-nowrap" th:text="${#temporals.format(s.heldOn, 'MMM d, yyyy')}"></td>
+      <td><a th:href="@{/JobOrders/safety/{id}(id=${s.id})}" th:text="${s.kindLabel}"></a><div class="cell-sub" th:if="${s.topic}" th:text="${s.topic}"></div></td>
+      <td><span th:unless="${s.inspection}" th:text="${#lists.size(s.people) + ' attended'}"></span>
+        <span th:if="${s.inspection}" class="status" th:classappend="${s.unsafe > 0} ? 'status-rejected' : 'status-accepted'" th:text="${s.unsafe > 0 ? s.unsafe + ' unsafe' : 'All OK'}"></span></td>
+      <td class="small" th:text="${s.recordedBy}"></td></tr></tbody>
+  </table>
+  <p class="panel-body small text-muted mb-0" th:if="${#lists.size(safety) > 15}" th:text="${'Showing the latest 15 of ' + #lists.size(safety) + '.'}"></p></div>
+</section>
+
+<dialog class="app-dialog" id="toolboxDialog" aria-labelledby="tbTitle" th:unless="${jobClosed}">
+  <form th:action="@{/JobOrders/{id}/safety/toolbox(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="1600">
+    <header class="dialog-header"><div><h2 id="tbTitle">Toolbox meeting</h2><p>The safety talk before work starts.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="toolboxDialog"><i class="bi bi-x-lg"></i></button></header>
+    <div class="dialog-body"><div class="row g-3">
+      <div class="col-sm-4"><label class="form-label" for="tbDate">Date <span class="req">*</span></label><input id="tbDate" type="date" name="heldOn" class="form-control" th:value="${today}" th:max="${today}" required /></div>
+      <div class="col-sm-8"><label class="form-label" for="tbTopic">Topic <span class="req">*</span></label><input id="tbTopic" name="topic" class="form-control" maxlength="200" list="tbTopics" required autocomplete="off" />
+        <datalist id="tbTopics"><option th:each="t : ${safetyTopics}" th:value="${t}"></option></datalist></div>
+      <div class="col-12" th:unless="${#lists.isEmpty(crew)}"><span class="form-label d-block">Who attended</span>
+        <div class="safety-people"><label th:each="m : ${crew}"><input type="checkbox" name="people" th:value="${m.employee().fullName}" checked /> <span th:text="${m.employee().fullName}"></span></label></div></div>
+      <div class="col-12"><label class="form-label" for="tbOthers" th:text="${#lists.isEmpty(crew) ? 'Who attended' : 'Others who attended'}"></label><textarea id="tbOthers" name="others" class="form-control" rows="2" maxlength="4000" placeholder="One name per line"></textarea></div>
+      <div class="col-12"><label class="form-label" for="tbNotes">Notes</label><textarea id="tbNotes" name="notes" class="form-control" rows="2" maxlength="2000"></textarea></div>
+      <div class="col-12"><label class="form-label" for="tbFiles">Photos or signed attendance</label><input id="tbFiles" type="file" name="files" multiple class="form-control" accept="image/*,.pdf" /></div>
+    </div></div>
+    <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="toolboxDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save</button></footer>
+  </form>
+</dialog>
+</th:block>
+</body>
+</html>

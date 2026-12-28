@@ -53,7 +53,7 @@
         <div class="alert alert-warning mb-3" th:if="${period.locked}">This payroll is locked, so the time sheet is read-only. Unlock it on the pay sheet to make changes.</div>
 
         <section class="panel ts-panel" id="tsPanel"
-                 th:attr="data-period=${period.id},data-save-url=@{/HR/TimeSheets/{id}/save(id=${period.id})},data-hpd=${hoursPerDay},data-grace=${graceMinutes},data-locked=${period.locked}">
+                 th:attr="data-period=${period.id},data-save-url=@{/HR/TimeSheets/{id}/save(id=${period.id})},data-hpd=${hoursPerDay},data-grace=${graceMinutes},data-late-absent=${lateAbsentMinutes},data-locked=${period.locked}">
           <div class="panel-header">
             <div class="ts-pickers">
               <select class="form-select form-select-sm" data-hr-nav aria-label="Payroll period">
@@ -67,7 +67,7 @@
               <div class="search-input"><i class="bi bi-search"></i><input id="tsSearch" type="search" class="form-control form-control-sm" placeholder="Find employee…" aria-label="Find employee" /></div>
             </div>
             <div class="table-toolbar">
-              <span class="ts-meta"><b th:text="${workingDays}">0</b> working days · grace <b th:text="${graceMinutes}">0</b> min</span>
+              <span class="ts-meta"><b th:text="${workingDays}">0</b> working days · grace <b th:text="${graceMinutes}">0</b> min<th:block th:if="${lateAbsentMinutes > 0}"> · absent from <b th:text="${lateAbsentMinutes}">30</b> min late</th:block></span>
               <button type="button" class="btn btn-sm btn-outline" id="tsFillAll" th:unless="${period.locked}" title="Put 8 hours on every empty working day of the rows shown"><i class="bi bi-magic"></i>Fill 8 hrs (empty days)</button>
             </div>
           </div>

@@ -10,4 +10,5 @@ public interface OrganizationNodeRepository extends JpaRepository<OrganizationNo
     boolean existsByEmployeeIdIgnoreCaseAndIdNot(String employeeId, Long id);
     boolean existsByEmployeeIdIgnoreCase(String employeeId);
     List<OrganizationNode> findByAccountUserId(Long accountUserId);
+    List<OrganizationNode> findByEmployeeIdIgnoreCase(String employeeId);
 }

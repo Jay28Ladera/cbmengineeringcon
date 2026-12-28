@@ -51,6 +51,8 @@ public class NoticeService {
     private final EntityManager em;
     private final Map<Long, Cached> alertCache = new ConcurrentHashMap<>();
     private volatile LocalDate cleaned;
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.beans.factory.ObjectProvider<com.asmsi.admin_system.accounting.ClientBillingService> billing;
 
     public NoticeService(NoticeRepository notices, UserRepository users, AccessService access, ApprovalsWaiting approvals, EntityManager em) {
         this.notices = notices; this.users = users; this.access = access; this.approvals = approvals; this.em = em;
@@ -82,6 +84,12 @@ public class NoticeService {
             try { if (access.forUser(u).can(module)) add(u.getId(), kind, title, body, link); }
             catch (RuntimeException e) { log.warn("Access check for user {} failed: {}", u.getId(), e.getMessage()); }
         }
+    }
+
+    /** Everyone whose access covers this module. */
+    @Transactional(readOnly = true)
+    public List<User> peopleOf(AccessModule module) {
+        return activeUsers().stream().filter(u -> { try { return access.forUser(u).can(module); } catch (RuntimeException e) { return false; } }).toList();
     }
 
     /** Adds a notice for every administrator. */
@@ -206,7 +214,14 @@ public class NoticeService {
             n = safe(() -> count("select count(x) from Inquiry x where x.status = 'NEW' and x.archivedAt is null"));
             if (n > 0) out.add(new Alert("bi-inboxes", plural(n, "new inquiry", "new inquiries") + " without a quotation", "Client inquiries not yet quoted", "/Clients", n, true));
         }
+        if (can.can(AccessModule.ACCOUNTING) || can.can(AccessModule.IMPLEMENTATION)) {
+            n = safe(() -> billing.getObject().retentionDue().size());
+            if (n > 0) out.add(new Alert("bi-safe", plural(n, "job order has", "job orders have") + " retention ready to bill", "The retention period is over",
+                    can.can(AccessModule.ACCOUNTING) ? "/Accounting/Billing" : "/JobOrders?status=COMPLETED", n, false));
+        }
         if (can.can(AccessModule.ACCOUNTING)) {
+            n = safe(() -> count("select count(x) from BillingRequest x where x.status = 'OPEN'"));
+            if (n > 0) out.add(new Alert("bi-send", plural(n, "billing request", "billing requests") + " from the project side", "Waiting for Accounting", "/Accounting/Billing", n, true));
             n = safe(() -> count("select count(x) from ClientBilling x where x.status in ('ISSUED','PARTIAL') and x.dueDate < :d", today));
             if (n > 0) out.add(new Alert("bi-receipt", plural(n, "client billing is", "client billings are") + " overdue", "Past the due date and not fully paid", "/Accounting/Billing", n, false));
             n = safe(() -> count("select count(x) from Bill x where x.status in ('OPEN','PARTIAL') and x.dueDate < :d", today));

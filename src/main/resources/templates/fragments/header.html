@@ -53,6 +53,8 @@
     </div>
   </div>
 
+  <a class="report-fab" th:if="${myUserId != null}" th:href="@{/Issues/new}" title="Report a problem" aria-label="Report a problem"><i class="bi bi-exclamation-triangle"></i></a>
+
   <!-- The chat (floating, on every page): drawn by /js/chat.js, which moves it out of the top bar. -->
   <div id="cw-root" class="cw-root" th:if="${myUserId != null}"
        th:attr="data-me=${myUserId},data-inbox=@{/Messages},data-sockjs=@{/webjars/sockjs-client/1.5.1/sockjs.min.js},data-stomp=@{/webjars/stomp-websocket/2.3.4/stomp.min.js},data-socket=@{/chat-ws}"></div>

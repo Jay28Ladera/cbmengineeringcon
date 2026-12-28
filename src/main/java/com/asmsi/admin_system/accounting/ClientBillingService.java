@@ -128,6 +128,9 @@ public class ClientBillingService {
     public record Summary(BigDecimal contract, BigDecimal dpBilled, BigDecimal recouped, BigDecimal accomplished, BigDecimal pct,
                           BigDecimal retentionHeld, BigDecimal retentionBilled, BigDecimal billed, BigDecimal collected, BigDecimal cwt, int openCount) {
         public BigDecimal getBalance() { return billed.subtract(collected); }
+        /** What the client still has to pay on the whole contract, billed or not. */
+        public BigDecimal getToCollect() { return contract.subtract(collected).max(BigDecimal.ZERO); }
+        public boolean isFullyPaid() { return contract.signum() > 0 && getToCollect().signum() == 0; }
         public BigDecimal getUnbilled() { return contract.subtract(accomplished).max(BigDecimal.ZERO); }
         public BigDecimal getDpUnrecouped() { return dpBilled.subtract(recouped); }
         public BigDecimal getRetentionUnbilled() { return retentionHeld.subtract(retentionBilled); }
@@ -175,6 +178,31 @@ public class ClientBillingService {
         BigDecimal cwt = BigDecimal.ZERO;
         for (ClientCollection x : jobCollections) if (x.isPosted()) cwt = cwt.add(x.cwt);
         return new Summary(contract, dp, rec, acc, pct, held, relB, billed, coll, cwt, open);
+    }
+
+    // ================================================================== retention that can be billed
+
+    public record RetentionDue(Long jobOrderId, String jobNumber, java.time.LocalDate dueOn, BigDecimal amount) {}
+
+    /** Completed jobs whose retention period is over while retention is still held and not yet billed. */
+    @Transactional(readOnly = true)
+    public List<RetentionDue> retentionDue() {
+        List<RetentionDue> out = new ArrayList<>();
+        Map<Long, JobContract> cs = new HashMap<>();
+        for (JobContract c : contracts.findAll()) cs.put(c.jobOrderId, c);
+        Map<Long, JobOrder> over = new HashMap<>();
+        for (JobOrder j : jobs.findAllById(cs.keySet())) {
+            LocalDate due = cs.get(j.getId()).retentionDue(j.getCompletedAt());
+            if (due != null && !due.isAfter(LocalDate.now())) over.put(j.getId(), j);
+        }
+        Map<Long, Summary> sums = summaries(over.keySet());
+        for (JobOrder j : over.values()) {
+            BigDecimal left = sums.get(j.getId()).getRetentionUnbilled();
+            if (left.signum() > 0 && billings.findByJobOrderIdAndStatusInOrderByIdAsc(j.getId(), PENDING).stream().noneMatch(b -> "RETENTION".equals(b.kind)))
+                out.add(new RetentionDue(j.getId(), j.getJobOrderNumber(), cs.get(j.getId()).retentionDue(j.getCompletedAt()), left));
+        }
+        out.sort(Comparator.comparing(RetentionDue::dueOn));
+        return out;
     }
 
     // ================================================================== scope of work
@@ -350,6 +378,8 @@ public class ClientBillingService {
     // ================================================================== approval
 
     @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.AttachmentService files;
+    @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.service.FlowService flows;
     private static final com.asmsi.admin_system.service.FlowService.Step BILLING_APPROVE = com.asmsi.admin_system.service.FlowService.Step.BILLING_APPROVE;
 
@@ -361,6 +391,7 @@ public class ClientBillingService {
     public void submit(ClientBilling b, User by) {
         if (!b.isEditable()) throw new IllegalStateException("Only a draft can be submitted.");
         if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing to bill: enter the % accomplished to date (higher than the last billing).");
+        files.mustHave(com.asmsi.admin_system.service.AttachmentService.Owner.BILLING, b.id, "Attach the supporting document first (accomplishment report, signed contract or client PO). Every billing needs one.");
         b.status = "FOR_APPROVAL"; b.submittedAt = LocalDateTime.now(); b.returnNote = null;
         billings.save(b);
         String jobLabel = jobLabel(b.jobOrderId);

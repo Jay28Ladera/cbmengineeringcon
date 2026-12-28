@@ -17,7 +17,7 @@ import java.util.*;
 
 /**
  * Material requests (MRF). Open to everyone signed in, so a site engineer without Purchasing access can file one;
- * people see their own requests, and the PM, QS, Purchasing and administrators see all of them.
+ * people see their own requests, and the approvers, QS, Purchasing and administrators see all of them.
  */
 @Controller
 @RequestMapping("/MaterialRequests")
@@ -68,10 +68,22 @@ public class MaterialRequestController {
 
     @GetMapping("/new")
     @Transactional(readOnly = true)
-    public String create(@RequestParam(required = false) Long jobOrder, Model model) {
+    public String create(@RequestParam(required = false) Long jobOrder, @RequestParam(required = false) Long material, @RequestParam(required = false) String low, Model model) {
         MaterialRequest r = new MaterialRequest();
         r.jobOrderId = jobOrder;
-        return form(r, List.of(), model);
+        // Reorder: one material, or every material at or below its reorder level
+        List<MaterialRequestItem> list = new ArrayList<>();
+        List<Material> pick = material != null ? materials.findById(material).map(List::of).orElse(List.of())
+                : "1".equals(low) ? materials.findByActiveTrueOrderByNameAsc().stream().filter(Material::isLow).toList() : List.of();
+        for (Material m : pick) {
+            MaterialRequestItem it = new MaterialRequestItem();
+            it.materialId = m.id; it.description = m.name; it.unit = m.unit;
+            BigDecimal level = m.reorderLevel == null ? BigDecimal.ONE : m.reorderLevel;
+            it.qty = level.add(level).subtract(m.onHand).max(BigDecimal.ONE); // back up to twice the reorder level; can be changed
+            list.add(it);
+        }
+        if (!list.isEmpty()) r.notes = "Reorder for stock";
+        return form(r, list, model);
     }
 
     @GetMapping("/{id}")
@@ -87,7 +99,8 @@ public class MaterialRequestController {
         model.addAttribute("job", r.jobOrderId == null ? null : lookups.jobMap().get(r.jobOrderId));
         model.addAttribute("canvass", r.canvassId == null ? null : canvasses.findById(r.canvassId).orElse(null));
         model.addAttribute("canEdit", canEdit);
-        model.addAttribute("canApprove", service.canApprove(me));
+        model.addAttribute("canApprove", service.canDecide(r, me));
+        model.addAttribute("waitingFor", r.isPending() ? service.waitingFor(r) : null);
         model.addAttribute("activePage", "material-requests");
         return "pur-request";
     }
@@ -119,7 +132,7 @@ public class MaterialRequestController {
         }
         try {
             service.file(r, Forms.id(jobOrderId), Forms.date(neededBy), notes, in, rem, auth.getCurrentUser());
-            ra.addFlashAttribute("success", r.number + " sent to the Project Manager for approval. The QS has a copy.");
+            ra.addFlashAttribute("success", r.number + " sent to the Operations Manager for approval, then the CEO. The QS has a copy.");
             return "redirect:/MaterialRequests/" + r.id;
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -133,7 +146,7 @@ public class MaterialRequestController {
         User me = auth.getCurrentUser();
         try {
             switch (action) {
-                case "approve" -> { service.decide(r, true, null, me); ra.addFlashAttribute("success", r.number + " approved. The QS can start the canvass."); }
+                case "approve" -> { service.decide(r, true, null, me); ra.addFlashAttribute("success", r.number + (r.isApproved() ? " approved. The QS can start the canvass." : " approved. It now goes to " + service.waitingFor(r) + " for final approval.")); }
                 case "return" -> { service.decide(r, false, note, me); ra.addFlashAttribute("success", r.number + " returned for revision."); }
                 case "cancel" -> { service.cancel(r, me); ra.addFlashAttribute("success", r.number + " cancelled."); }
                 case "canvass" -> {

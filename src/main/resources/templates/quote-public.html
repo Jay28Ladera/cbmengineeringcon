@@ -26,7 +26,7 @@
 
     <div class="qp-status no-print" th:switch="${state}">
       <div th:case="'waiting'" class="qp-note">
-        <b th:text="${'Hello ' + inq.fullName + ','}"></b>
+        <b th:text="${'Hello ' + quotation.clientName + ','}"></b>
         <span>please review the quotation below. To accept it, sign at the bottom of the page or upload a signed copy.</span>
         <span th:if="${signoff.expiresAt != null}" th:text="${'Valid until ' + #temporals.format(signoff.expiresAt, 'MMMM d, yyyy') + '.'}"></span>
       </div>

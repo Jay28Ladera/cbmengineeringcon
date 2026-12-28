@@ -19,11 +19,22 @@ public class UserService implements UserDetailsService {
     private final UserRepository userRepository;
     private final BCryptPasswordEncoder passwordEncoder; // ✅ Injected from AppConfig
     private final EmailService emailService;
+    private final com.asmsi.admin_system.repository.OrganizationNodeRepository nodes;
+
+    /** The account of the person with this employee ID on the organizational chart. The ID replaces the username only; the password is still needed. */
+    private Optional<User> byIdCode(String typed) {
+        String id = typed == null ? "" : typed.trim();
+        if (id.isEmpty()) return Optional.empty();
+        List<Long> accounts = nodes.findByEmployeeIdIgnoreCase(id).stream()
+                .filter(n -> !n.isResigned() && n.getAccountUserId() != null).map(n -> n.getAccountUserId()).distinct().toList();
+        return accounts.size() == 1 ? userRepository.findById(accounts.get(0)) : Optional.empty();
+    }
 
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         User user = userRepository.findByUsername(username)
+                .or(() -> byIdCode(username))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
 
         

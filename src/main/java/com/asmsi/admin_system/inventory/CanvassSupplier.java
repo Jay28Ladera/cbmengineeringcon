@@ -18,6 +18,11 @@ public class CanvassSupplier {
     @Column(name = "valid_until") public java.time.LocalDate validUntil;
     /** Their prices include VAT (VAT) or not (NON-VAT). Null = not stated. */
     @Column(name = "vat_inclusive") public Boolean vatInclusive;
+    /** Their prices are before VAT: 12% is added to compare them, and on the purchase order. */
+    @Column(name = "vat_added") public Boolean vatAdded;
+    public boolean isVatAdded() { return Boolean.TRUE.equals(vatAdded); }
+    public String vatChoice() { return isVatAdded() ? "EX" : vatInclusive == null ? "" : vatInclusive ? "VAT" : "NONVAT"; }
+    public String vatLabel() { return isVatAdded() ? "+ VAT 12%" : vatInclusive == null ? "" : vatInclusive ? "VAT" : "NON-VAT"; }
     /** CASH or CHEQUE. */
     @Column(name = "payment_mode", length = 10) public String paymentMode;
     /** Days of credit: 0 (on delivery), 30, 60 or 90. */

@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Employee requests')}"></head>
+<body>
+<main class="auth" th:fragment="page">
+  <section th:replace="~{fragments/auth :: brand}"></section>
+  <section class="auth-panel">
+    <div class="auth-card wide" th:if="${param.sent}">
+      <h2>Request sent.</h2>
+      <p class="lead-text"><span th:if="${reference}" th:text="${'Your reference is ' + reference + '. '}"></span>It still has to be approved. <span th:text="${answerByEmail} ? 'You will get an email with the answer.' : 'HR will tell you the answer.'"></span></p>
+      <div th:if="${error}" class="alert alert-warning" role="alert" th:text="${error}"></div>
+      <a class="btn btn-primary btn-block" th:href="@{/employee-requests}">Send another request</a>
+    </div>
+    <div class="auth-card wide" th:unless="${param.sent}">
+      <h2>Employee requests</h2>
+      <p class="lead-text">Leave, cash advance or loan. Type your company ID to start. No login needed.</p>
+      <div th:if="${error}" class="alert alert-danger" role="alert" th:text="${error}"></div>
+      <form th:action="@{/employee-requests}" method="post" enctype="multipart/form-data" data-compress="1600" data-request-form data-leave-check data-leave="{}" th:attr="data-lookup=@{/employee-requests/lookup}">
+        <div class="field">
+          <label class="form-label" for="lf1">Employee ID <span class="req">*</span></label>
+          <div class="d-flex gap-2"><input id="lf1" name="employeeNo" class="form-control" maxlength="60" required autocomplete="off" th:value="${employeeNo ?: param.no}" /><button type="button" class="btn btn-outline" data-find><i class="bi bi-search"></i>Find</button></div>
+          <div class="leave-note" role="alert" data-find-error hidden></div>
+        </div>
+        <div class="request-who" data-who aria-live="polite" hidden>
+          <h3 data-name></h3><div class="small text-muted" data-job></div>
+          <div class="leave-tiles" data-tiles></div>
+        </div>
+        <div data-ready hidden>
+          <div class="field d-flex flex-wrap gap-3" role="radiogroup" aria-label="Request" th:with="t=${type ?: param.type?.toString()}">
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LEAVE" th:checked="${t != 'LOAN' and t != 'CASH_ADVANCE'}" /> Leave</label>
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="CASH_ADVANCE" th:checked="${t == 'CASH_ADVANCE'}" /> Cash advance</label>
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LOAN" th:checked="${t == 'LOAN'}" /> Loan</label>
+          </div>
+
+          <div data-for="LEAVE">
+            <div class="field"><label class="form-label" for="lf3">Leave <span class="req">*</span></label><select id="lf3" name="kind" class="form-select" required><option th:each="k : ${kinds}" th:value="${k.key}" th:selected="${k.key == kind}" th:text="${k.value}"></option></select></div>
+            <div class="row g-3">
+              <div class="col-sm-6"><label class="form-label" for="lf4">First day <span class="req">*</span></label><input id="lf4" type="date" name="startDate" class="form-control" required th:value="${startDate}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf5">Last day</label><input id="lf5" type="date" name="endDate" class="form-control" th:value="${endDate}" /><div class="form-hint">Leave blank for one day.</div></div>
+            </div>
+            <p class="leave-note" role="status" data-leave-note hidden></p>
+            <div class="field mt-3"><label class="d-flex gap-2 align-items-center"><input type="checkbox" name="halfDay" value="true" /> Half day only</label></div>
+          </div>
+          <div data-for="CASH_ADVANCE LOAN">
+            <div class="row g-3 field">
+              <div class="col-sm-6"><label class="form-label" for="lf8">Amount (₱) <span class="req">*</span></label><input id="lf8" type="number" name="amount" class="form-control" min="1" max="1000000" step="0.01" required th:value="${amount}" /></div>
+              <div class="col-sm-6" data-for="LOAN"><label class="form-label" for="lf9">Pay back in how many cut-offs <span class="req">*</span></label><input id="lf9" type="number" name="cutoffs" class="form-control" min="1" max="48" step="1" required th:value="${cutoffs}" /><div class="form-hint" data-per></div></div>
+            </div>
+            <p class="form-hint" data-for="CASH_ADVANCE">A cash advance is deducted in full on the next cut-off after it is released.</p>
+          </div>
+          <div class="field"><label class="form-label" for="lf6">Reason <span class="req">*</span></label><textarea id="lf6" name="reason" class="form-control" rows="3" maxlength="600" required th:text="${reason}"></textarea></div>
+          <div class="field" data-for="LEAVE"><label class="form-label" for="lf7">Medical certificate</label><input id="lf7" name="certificate" type="file" class="form-control" accept=".pdf,image/*" /><div class="form-hint">Sick leave needs one before it can be approved. HR can add it later. <span data-compress-status hidden></span></div></div>
+          <div class="field"><label class="form-label" for="lf10">Your email</label><input id="lf10" type="email" name="email" class="form-control" maxlength="160" autocomplete="email" th:value="${email}" /><div class="form-hint">The answer is sent here.</div></div>
+          <div hidden aria-hidden="true"><label for="lf0">Website</label><input id="lf0" name="website" tabindex="-1" autocomplete="off" /></div>
+          <button type="submit" class="btn btn-primary btn-block">File leave</button>
+          <p class="auth-note" data-for="LEAVE">The Operations Manager, HR or your Project Manager approves it.</p>
+          <p class="auth-note" data-for="CASH_ADVANCE LOAN">Approved by the Project Manager, the Operations Manager, then the CEO. HR releases the money.</p>
+        </div>
+      </form>
+    </div>
+  </section>
+</main>
+<script th:src="@{/js/photos.js}" defer></script>
+<script th:src="@{/js/leave.js}" defer></script>
+</body>
+</html>

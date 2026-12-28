@@ -25,6 +25,35 @@
     return parts.join(' · ');
   }
 
+  /* ---------- batches with stock left for the chosen material; a used-up one stays only on the line that has it ---------- */
+  function syncBatches(row) {
+    var sel = q(row, '.bt'), mat = q(row, '.mat');
+    if (!sel || !mat || sel.dataset.key === mat.value) return;
+    var first = sel.dataset.key === undefined, was = sel.value, saved = sel.querySelector('[data-saved]'), found = false;
+    sel.dataset.key = mat.value;
+    Array.prototype.slice.call(sel.options, 1).forEach(function (o) { if (o !== saved) o.remove(); });
+    document.querySelectorAll('#quoteBatches option').forEach(function (b) {
+      if (!mat.value || b.getAttribute('data-material') !== mat.value) return;
+      var o = document.createElement('option');
+      o.value = b.value; o.dataset.brand = b.getAttribute('data-brand') || ''; o.dataset.cost = b.getAttribute('data-cost');
+      o.textContent = b.getAttribute('data-label') + ' · ' + b.getAttribute('data-left') + ' left @ ' + peso.format(+b.getAttribute('data-cost'));
+      if (b.value === was) found = true;
+      sel.appendChild(o);
+    });
+    if (saved && (found || !first)) saved.remove();
+    sel.value = first ? was : '';
+    if (sel.selectedIndex < 0) sel.value = '';
+  }
+  function pickBatch(row) {
+    var sel = q(row, '.bt'), o = sel.options[sel.selectedIndex];
+    if (!o || !o.value || !o.dataset.cost) return;
+    if (o.dataset.brand) q(row, '.brand').value = o.dataset.brand;
+    q(row, '.cost').value = (+o.dataset.cost).toFixed(2);
+    var mk = q(row, '.mk');
+    if (!has(mk)) { var dm = defaultMarkup(); if (dm !== null) mk.value = dm; }
+    if (has(mk)) priceFromMarkup(row); else markupFromPrice(row);
+  }
+
   function syncKind(row) {
     var kind = q(row, '.kind').value;
     row.dataset.kind = kind;
@@ -33,7 +62,8 @@
       if (!has(qty)) { qty.value = '1'; q(row, '.unit').value = 'lot'; }
     } else { ['.crew', '.days', '.rate'].forEach(function (s) { var i = q(row, s); if (i) i.value = ''; }); }
     var mat = q(row, '.mat');
-    if (kind !== 'MATERIAL' && mat) mat.value = '';
+    if (kind !== 'MATERIAL' && mat) { mat.value = ''; q(row, '.brand').value = ''; }
+    syncBatches(row);
     updateHint(row);
   }
   function updateHint(row) {
@@ -70,6 +100,7 @@
 
   function pickMaterial(row) {
     var mat = q(row, '.mat'), o = mat.options[mat.selectedIndex];
+    syncBatches(row);
     if (o && o.value) {
       var d = o.dataset, desc = q(row, '.description');
       if (!desc.value.trim() || desc.dataset.auto === '1') { desc.value = d.name; desc.dataset.auto = '1'; }
@@ -127,7 +158,7 @@
   }
 
   function init() {
-    document.querySelectorAll('#lineItems .qline').forEach(updateHint);
+    document.querySelectorAll('#lineItems .qline').forEach(function (r) { updateHint(r); syncBatches(r); });
     recalc();
   }
 
@@ -161,7 +192,7 @@
       var rows = container ? container.querySelectorAll('.qline') : [];
       var row = remove.closest('.qline');
       if (rows.length > 1) row.remove();
-      else row.querySelectorAll('input').forEach(function (i) { if (i.name !== 'unit') i.value = ''; });
+      else row.querySelectorAll('input, .mat, .bt').forEach(function (i) { if (i.name !== 'unit') i.value = ''; });
       recalc();
     }
   });
@@ -171,6 +202,7 @@
     if (!row) return;
     if (e.target.classList.contains('kind')) syncKind(row);
     if (e.target.classList.contains('mat')) pickMaterial(row);
+    if (e.target.classList.contains('bt')) pickBatch(row);
     if (e.target.classList.contains('hr-rate') && e.target.value) {
       q(row, '.rate').value = (+e.target.value).toFixed(2);
       e.target.value = '';

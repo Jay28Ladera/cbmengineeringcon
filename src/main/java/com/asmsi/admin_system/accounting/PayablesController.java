@@ -53,7 +53,10 @@ public class PayablesController {
     @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
 
     @GetMapping({"", "/"})
-    public String home() { return "redirect:/Accounting/Dashboard"; }
+    public String home(@org.springframework.security.core.annotation.AuthenticationPrincipal com.asmsi.admin_system.entity.User u) {
+        return flowSteps.can(u, com.asmsi.admin_system.service.FlowService.Step.ACCT_DASHBOARD) ? "redirect:/Accounting/Dashboard" : "redirect:/Accounting/Payables";
+    }
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flowSteps;
 
     // ================================================================== Payables
 
@@ -143,6 +146,7 @@ public class PayablesController {
                            @RequestParam(name = "l_price", required = false) List<String> price, @RequestParam(name = "l_account", required = false) List<String> acc,
                            @RequestParam(name = "l_job", required = false) List<String> job, @RequestParam(name = "l_poline", required = false) List<String> poLine,
                            @RequestParam(name = "l_office", required = false) List<String> office,
+                           @RequestParam(name = "receipts", required = false) List<org.springframework.web.multipart.MultipartFile> receipts,
                            RedirectAttributes ra) {
         Bill b = new Bill();
         b.supplierId = id(supplierId); b.poId = id(poId); b.kind = b.poId == null ? "EXPENSE" : "PO";
@@ -157,7 +161,9 @@ public class PayablesController {
         for (int i = 0; i < size(desc, qty, price); i++)
             in.add(new PayablesService.LineIn(at(desc, i), num(at(qty, i)), num(at(price, i)), id(at(acc, i)), id(at(job, i)), id(at(poLine, i)), id(at(office, i))));
         try {
+            attachments.check(receipts, attachments.isRequired(), "Attach the invoice or receipt of this bill.");
             Bill saved = payables.create(b, in, auth.getCurrentUser().getName());
+            attach(com.asmsi.admin_system.service.AttachmentService.Owner.BILL, saved.id, receipts, "Invoice", ra);
             ra.addFlashAttribute("success", "Bill " + saved.number + " recorded and posted: ₱" + String.format("%,.2f", saved.gross) + " owed, due " + saved.dueDate + ".");
             return "redirect:/Accounting/Payables/" + saved.id;
         } catch (IllegalArgumentException | IllegalStateException e) {
@@ -287,7 +293,7 @@ public class PayablesController {
             return "redirect:/Accounting/Payments/" + v.id;
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
-            return v.id != null ? "redirect:/Accounting/Payments/" + v.id + "/edit" : "redirect:/Accounting/Payments/new" + (v.supplierId == null ? "" : "?supplier=" + v.supplierId);
+            return id != null ? "redirect:/Accounting/Payments/" + id + "/edit" : "redirect:/Accounting/Payments/new" + (v.supplierId == null ? "" : "?supplier=" + v.supplierId);
         }
     }
 
@@ -317,7 +323,8 @@ public class PayablesController {
                                 @RequestParam(required = false) String note, @RequestParam(required = false) String reason,
                                 @RequestParam(required = false) String releaseDate, @RequestParam(required = false) String chequeNo,
                                 @RequestParam(required = false) String chequeDate, @RequestParam(required = false) String receivedBy,
-                                @RequestParam(required = false) String orNo, @RequestParam(required = false) String from, RedirectAttributes ra) {
+                                @RequestParam(required = false) String orNo, @RequestParam(required = false) String from,
+                                @RequestParam(name = "receipts", required = false) List<org.springframework.web.multipart.MultipartFile> receipts, RedirectAttributes ra) {
         PaymentVoucher v = vouchers.findById(id).orElse(null);
         if (v == null) return "redirect:/Accounting/Payments";
         var me = auth.getCurrentUser();
@@ -325,7 +332,10 @@ public class PayablesController {
             switch (action) {
                 case "submit" -> { voucherService.submit(v, me); ra.addFlashAttribute("success", "Submitted for approval."); }
                 case "release" -> {
+                    if (!attachments.check(receipts, false, ""))
+                        attachments.mustHave(com.asmsi.admin_system.service.AttachmentService.Owner.VOUCHER, id, "Attach the receipt or proof of payment to release " + v.number + ".");
                     voucherService.release(v, date(releaseDate), chequeNo, date(chequeDate), receivedBy, orNo, me);
+                    attach(com.asmsi.admin_system.service.AttachmentService.Owner.VOUCHER, id, receipts, "Official receipt", ra);
                     ra.addFlashAttribute("success", "Voucher " + v.number + " released and posted. The bills are updated.");
                 }
                 case "cancel" -> { voucherService.cancel(v, reason, me); ra.addFlashAttribute("success", "RELEASED".equals(v.status) || "VOID".equals(v.status) ? "Payment voided and reversed." : "Voucher cancelled."); }
@@ -336,6 +346,13 @@ public class PayablesController {
     }
 
     // ================================================================== helpers
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService attachments;
+
+    private void attach(com.asmsi.admin_system.service.AttachmentService.Owner o, Long id, List<org.springframework.web.multipart.MultipartFile> files, String category, RedirectAttributes ra) {
+        try { attachments.addOwn(o, id, files, category, auth.getCurrentUser()); }
+        catch (IllegalArgumentException | java.io.IOException e) { ra.addFlashAttribute("error", "Recorded, but the file was not attached: " + e.getMessage() + " Attach it below."); }
+    }
 
     private void addJournal(Model model, String source, Long id) {
         List<JournalEntry> es = entries.findBySourceAndSourceIdOrderByIdAsc(source, id);

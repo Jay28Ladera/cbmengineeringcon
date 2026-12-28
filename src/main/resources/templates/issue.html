@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Problem')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Problems" data-title="Problem">
+      <div class="page-header"><div><div class="page-eyebrow" th:text="${i.categoryLabel}"></div><h1 class="page-title" th:text="${i.title}"></h1>
+        <p class="page-sub"><span th:text="${'Reported by ' + i.reportedBy + ', ' + #temporals.format(i.reportedAt, 'MMM d, yyyy h:mm a')}"></span>
+          <span th:if="${job != null}"> · <a th:if="${access.contains('IMPLEMENTATION')}" th:href="@{/JobOrders/{id}(id=${job.id()})}" th:text="${job.label()}"></a><span th:unless="${access.contains('IMPLEMENTATION')}" th:text="${job.label()}"></span></span></p></div>
+        <div class="page-actions"><a class="btn btn-ghost" th:href="@{/Issues}"><i class="bi bi-arrow-left"></i>All problems</a></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4"><div class="panel-body">
+        <p><span class="status" th:classappend="${i.open} ? 'status-sent' : 'status-accepted'" th:text="${i.open ? 'Open' : 'Resolved'}"></span> <span class="status status-rejected" th:if="${i.urgent}">Urgent</span></p>
+        <p class="pre-line" th:text="${i.details}"></p>
+        <ul class="list-unstyled mb-0"><li th:each="f : ${photos}"><a th:href="@{/Issues/{id}/files/{f}(id=${i.id},f=${f.id})}" target="_blank" rel="noopener" data-full-load><i class="bi" th:classappend="${f.icon}"></i> <span th:text="${f.fileName}"></span></a></li></ul>
+      </div></section>
+      <section class="panel mb-4" th:unless="${i.open}"><div class="panel-header"><h2 class="panel-title"><i class="bi bi-check2-circle"></i>What was done</h2></div>
+        <div class="panel-body"><p class="pre-line" th:text="${i.resolution}"></p><p class="small text-muted mb-0" th:text="${i.resolvedBy + ', ' + #temporals.format(i.resolvedAt, 'MMM d, yyyy h:mm a')}"></p>
+          <form class="mt-3" th:if="${handles}" th:action="@{/Issues/{id}/reopen(id=${i.id})}" method="post"><button class="btn btn-sm btn-outline" type="submit">Reopen</button></form></div></section>
+      <form class="panel" th:if="${i.open and handles}" th:action="@{/Issues/{id}/resolve(id=${i.id})}" method="post"><div class="panel-body">
+        <label class="form-label" for="isRes">What was done about it <span class="req">*</span></label><textarea id="isRes" name="resolution" class="form-control" rows="3" maxlength="2000" required></textarea>
+        <div class="d-flex justify-content-end mt-3"><button class="btn btn-success" type="submit"><i class="bi bi-check2"></i>Mark as resolved</button></div></div></form>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -46,9 +46,9 @@
         </button>
         <div id="cbmInquiry" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'clients','quotations','services'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/Clients}" class="sidebar-link" th:classappend="${activePage == 'clients'} ? ' active'"><span class="sidebar-text">Clients</span></a></li>
-            <li><a th:href="@{/Quotations}" class="sidebar-link" th:classappend="${activePage == 'quotations'} ? ' active'"><span class="sidebar-text">Quotations</span></a></li>
-            <li><a th:href="@{/Clients/Services}" class="sidebar-link" th:classappend="${activePage == 'services'} ? ' active'"><span class="sidebar-text">Services</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Clients'))}"><a th:href="@{/Clients}" class="sidebar-link" th:classappend="${activePage == 'clients'} ? ' active'"><span class="sidebar-text">Clients</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Quotations'))}"><a th:href="@{/Quotations}" class="sidebar-link" th:classappend="${activePage == 'quotations'} ? ' active'"><span class="sidebar-text">Quotations</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Clients/Services'))}"><a th:href="@{/Clients/Services}" class="sidebar-link" th:classappend="${activePage == 'services'} ? ' active'"><span class="sidebar-text">Services</span></a></li>
           </ul>
         </div>
       </li>
@@ -59,11 +59,12 @@
                 th:attr="aria-expanded=${#arrays.contains({'job-orders','site-reports','subcontractors'}, activePage)}">
           <i class="bi bi-diagram-3"></i><span class="sidebar-text">Implementation</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmImplementation" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'job-orders','site-reports','subcontractors'}, activePage)} ? ' show'">
+        <div id="cbmImplementation" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'job-orders','site-reports','subcontractors','issues'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/JobOrders}" class="sidebar-link" th:classappend="${activePage == 'job-orders'} ? ' active'"><span class="sidebar-text">Job Orders</span></a></li>
-            <li><a th:href="@{/JobOrders/SiteReports}" class="sidebar-link" th:classappend="${activePage == 'site-reports'} ? ' active'"><span class="sidebar-text">Site Reports</span></a></li>
-            <li><a th:href="@{/Subcontractors}" class="sidebar-link" th:classappend="${activePage == 'subcontractors'} ? ' active'"><span class="sidebar-text">Subcontractors</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/JobOrders'))}"><a th:href="@{/JobOrders}" class="sidebar-link" th:classappend="${activePage == 'job-orders'} ? ' active'"><span class="sidebar-text">Job Orders</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/JobOrders/SiteReports'))}"><a th:href="@{/JobOrders/SiteReports}" class="sidebar-link" th:classappend="${activePage == 'site-reports'} ? ' active'"><span class="sidebar-text">Site Reports</span></a></li>
+            <li><a th:href="@{/Issues}" class="sidebar-link" th:classappend="${activePage == 'issues'} ? ' active'"><span class="sidebar-text">Problems</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Subcontractors'))}"><a th:href="@{/Subcontractors}" class="sidebar-link" th:classappend="${activePage == 'subcontractors'} ? ' active'"><span class="sidebar-text">Subcontractors</span></a></li>
           </ul>
         </div>
       </li>
@@ -82,11 +83,11 @@
         </button>
         <div id="cbmPurchasing" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'suppliers','material-requests','canvasses','procurements','market-prices'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/Purchasing/Suppliers}" class="sidebar-link" th:classappend="${activePage == 'suppliers'} ? ' active'"><span class="sidebar-text">Suppliers</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Purchasing/Suppliers'))}"><a th:href="@{/Purchasing/Suppliers}" class="sidebar-link" th:classappend="${activePage == 'suppliers'} ? ' active'"><span class="sidebar-text">Suppliers</span></a></li>
             <li><a th:href="@{/MaterialRequests}" class="sidebar-link" th:classappend="${activePage == 'material-requests'} ? ' active'"><span class="sidebar-text">Material Requests (MRF)</span></a></li>
-            <li><a th:href="@{/Purchasing/Canvasses}" class="sidebar-link" th:classappend="${activePage == 'canvasses'} ? ' active'"><span class="sidebar-text">Canvasses</span></a></li>
-            <li><a th:href="@{/Purchasing/Procurements}" class="sidebar-link" th:classappend="${activePage == 'procurements'} ? ' active'"><span class="sidebar-text">Procurements</span></a></li>
-            <li><a th:href="@{/Purchasing/MarketPrices}" class="sidebar-link" th:classappend="${activePage == 'market-prices'} ? ' active'"><span class="sidebar-text">Market Prices</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Purchasing/Canvasses'))}"><a th:href="@{/Purchasing/Canvasses}" class="sidebar-link" th:classappend="${activePage == 'canvasses'} ? ' active'"><span class="sidebar-text">Canvasses</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Purchasing/Procurements'))}"><a th:href="@{/Purchasing/Procurements}" class="sidebar-link" th:classappend="${activePage == 'procurements'} ? ' active'"><span class="sidebar-text">Procurements</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Purchasing/MarketPrices'))}"><a th:href="@{/Purchasing/MarketPrices}" class="sidebar-link" th:classappend="${activePage == 'market-prices'} ? ' active'"><span class="sidebar-text">Market Prices</span></a></li>
           </ul>
         </div>
       </li>
@@ -94,17 +95,19 @@
       <li class="sidebar-group" th:if="${access.contains('INVENTORY')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmInventory"
                 title="Inventory" aria-controls="cbmInventory"
-                th:attr="aria-expanded=${#arrays.contains({'inventory-categories','materials','stock-receiving','stock-issuance','stock-adjustment','tools-equipment'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'inventory-categories','materials','stock-receiving','stock-issuance','stock-adjustment','stock-transfer','warehouse-report','tools-equipment'}, activePage)}">
           <i class="bi bi-boxes"></i><span class="sidebar-text">Inventory</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmInventory" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'inventory-categories','materials','stock-receiving','stock-issuance','stock-adjustment','tools-equipment'}, activePage)} ? ' show'">
+        <div id="cbmInventory" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'inventory-categories','materials','stock-receiving','stock-issuance','stock-adjustment','stock-transfer','warehouse-report','tools-equipment'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/Inventory/Categories}" class="sidebar-link" th:classappend="${activePage == 'inventory-categories'} ? ' active'"><span class="sidebar-text">Categories</span></a></li>
-            <li><a th:href="@{/Inventory/Materials}" class="sidebar-link" th:classappend="${activePage == 'materials'} ? ' active'"><span class="sidebar-text">Materials</span></a></li>
-            <li><a th:href="@{/Inventory/StockReceiving}" class="sidebar-link" th:classappend="${activePage == 'stock-receiving'} ? ' active'"><span class="sidebar-text">Stock Receiving</span></a></li>
-            <li><a th:href="@{/Inventory/StockIssuance}" class="sidebar-link" th:classappend="${activePage == 'stock-issuance'} ? ' active'"><span class="sidebar-text">Stock Issuance</span></a></li>
-            <li><a th:href="@{/Inventory/StockAdjustment}" class="sidebar-link" th:classappend="${activePage == 'stock-adjustment'} ? ' active'"><span class="sidebar-text">Stock Adjustment</span></a></li>
-            <li><a th:href="@{/Inventory/ToolsAndEquipments}" class="sidebar-link" th:classappend="${activePage == 'tools-equipment'} ? ' active'"><span class="sidebar-text">Tools &amp; Equipment</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/Categories'))}"><a th:href="@{/Inventory/Categories}" class="sidebar-link" th:classappend="${activePage == 'inventory-categories'} ? ' active'"><span class="sidebar-text">Categories</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/Materials'))}"><a th:href="@{/Inventory/Materials}" class="sidebar-link" th:classappend="${activePage == 'materials'} ? ' active'"><span class="sidebar-text">Materials</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/StockReceiving'))}"><a th:href="@{/Inventory/StockReceiving}" class="sidebar-link" th:classappend="${activePage == 'stock-receiving'} ? ' active'"><span class="sidebar-text">Stock Receiving</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/StockIssuance'))}"><a th:href="@{/Inventory/StockIssuance}" class="sidebar-link" th:classappend="${activePage == 'stock-issuance'} ? ' active'"><span class="sidebar-text">Stock Issuance</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/Transfers'))}"><a th:href="@{/Inventory/Transfers}" class="sidebar-link" th:classappend="${activePage == 'stock-transfer'} ? ' active'"><span class="sidebar-text">Stock Transfer</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/WarehouseReport'))}"><a th:href="@{/Inventory/WarehouseReport}" class="sidebar-link" th:classappend="${activePage == 'warehouse-report'} ? ' active'"><span class="sidebar-text">Warehouse Report</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/StockAdjustment'))}"><a th:href="@{/Inventory/StockAdjustment}" class="sidebar-link" th:classappend="${activePage == 'stock-adjustment'} ? ' active'"><span class="sidebar-text">Stock Adjustment</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Inventory/ToolsAndEquipments'))}"><a th:href="@{/Inventory/ToolsAndEquipments}" class="sidebar-link" th:classappend="${activePage == 'tools-equipment'} ? ' active'"><span class="sidebar-text">Tools &amp; Equipment</span></a></li>
           </ul>
         </div>
       </li>
@@ -116,16 +119,16 @@
         <div id="cbmPos" class="collapse sidebar-submenu" th:classappend="${posOpen} ? ' show'">
           <ul>
             <li><a th:href="@{/POS}" class="sidebar-link" th:classappend="${activePage == 'pos-sell'} ? ' active'"><span class="sidebar-text">Sell</span></a></li>
-            <li><a th:href="@{/POS/Shifts}" class="sidebar-link" th:classappend="${activePage == 'pos-shifts'} ? ' active'"><span class="sidebar-text">Shifts</span></a></li>
-            <li><a th:href="@{/POS/Sales}" class="sidebar-link" th:classappend="${activePage == 'pos-sales'} ? ' active'"><span class="sidebar-text">Sales</span></a></li>
-            <li><a th:href="@{/POS/Customers}" class="sidebar-link" th:classappend="${activePage == 'pos-customers'} ? ' active'"><span class="sidebar-text">Customers</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Shifts'))}"><a th:href="@{/POS/Shifts}" class="sidebar-link" th:classappend="${activePage == 'pos-shifts'} ? ' active'"><span class="sidebar-text">Shifts</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Sales'))}"><a th:href="@{/POS/Sales}" class="sidebar-link" th:classappend="${activePage == 'pos-sales'} ? ' active'"><span class="sidebar-text">Sales</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Customers'))}"><a th:href="@{/POS/Customers}" class="sidebar-link" th:classappend="${activePage == 'pos-customers'} ? ' active'"><span class="sidebar-text">Customers</span></a></li>
             <th:block th:if="${posLead}">
-            <li><a th:href="@{/POS/Products}" class="sidebar-link" th:classappend="${activePage == 'pos-products'} ? ' active'"><span class="sidebar-text">Products &amp; Prices</span></a></li>
-            <li><a th:href="@{/POS/Stock}" class="sidebar-link" th:classappend="${activePage == 'pos-stock'} ? ' active'"><span class="sidebar-text">Store Stock</span></a></li>
-            <li><a th:href="@{/POS/Deliveries}" class="sidebar-link" th:classappend="${activePage == 'pos-deliveries'} ? ' active'"><span class="sidebar-text">Deliveries &amp; Suppliers</span></a></li>
-            <li><a th:href="@{/POS/Expenses}" class="sidebar-link" th:classappend="${activePage == 'pos-expenses'} ? ' active'"><span class="sidebar-text">Store Expenses</span></a></li>
-            <li><a th:href="@{/POS/Reports}" class="sidebar-link" th:classappend="${activePage == 'pos-reports'} ? ' active'"><span class="sidebar-text">Store Reports</span></a></li>
-            <li><a th:href="@{/POS/Settings}" class="sidebar-link" th:classappend="${activePage == 'pos-settings'} ? ' active'"><span class="sidebar-text">Settings</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Products'))}"><a th:href="@{/POS/Products}" class="sidebar-link" th:classappend="${activePage == 'pos-products'} ? ' active'"><span class="sidebar-text">Products &amp; Prices</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Stock'))}"><a th:href="@{/POS/Stock}" class="sidebar-link" th:classappend="${activePage == 'pos-stock'} ? ' active'"><span class="sidebar-text">Store Stock</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Deliveries'))}"><a th:href="@{/POS/Deliveries}" class="sidebar-link" th:classappend="${activePage == 'pos-deliveries'} ? ' active'"><span class="sidebar-text">Deliveries &amp; Suppliers</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Expenses'))}"><a th:href="@{/POS/Expenses}" class="sidebar-link" th:classappend="${activePage == 'pos-expenses'} ? ' active'"><span class="sidebar-text">Store Expenses</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Reports'))}"><a th:href="@{/POS/Reports}" class="sidebar-link" th:classappend="${activePage == 'pos-reports'} ? ' active'"><span class="sidebar-text">Store Reports</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/POS/Settings'))}"><a th:href="@{/POS/Settings}" class="sidebar-link" th:classappend="${activePage == 'pos-settings'} ? ' active'"><span class="sidebar-text">Settings</span></a></li>
             </th:block>
           </ul>
         </div>
@@ -139,30 +142,30 @@
         </button>
         <div id="cbmAccounting" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'acc-dashboard','acc-income','acc-balance-sheet','acc-cash-flow','acc-closing','client-billing','collections','payables','payments','acc-banks','acc-journal','acc-accounts','acc-trial-balance','acc-opening','subcon-billings','admin-expenses','petty-cash','acc-payroll','acc-payroll-taxes','acc-assets','remittances','bir','bank-recon','acc-receipts'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/Accounting/Dashboard}" class="sidebar-link" th:classappend="${activePage == 'acc-dashboard'} ? ' active'"><span class="sidebar-text">Dashboard</span></a></li>
-            <li><a th:href="@{/Accounting/Billing}" class="sidebar-link" th:classappend="${activePage == 'client-billing'} ? ' active'"><span class="sidebar-text">Client Billing</span></a></li>
-            <li><a th:href="@{/Accounting/Collections}" class="sidebar-link" th:classappend="${activePage == 'collections'} ? ' active'"><span class="sidebar-text">Collections</span></a></li>
-            <li><a th:href="@{/Accounting/Payables}" class="sidebar-link" th:classappend="${activePage == 'payables'} ? ' active'"><span class="sidebar-text">Payables</span></a></li>
-            <li><a th:href="@{/Accounting/Payments}" class="sidebar-link" th:classappend="${activePage == 'payments'} ? ' active'"><span class="sidebar-text">Payments</span></a></li>
-            <li><a th:href="@{/Accounting/SubconBillings}" class="sidebar-link" th:classappend="${activePage == 'subcon-billings'} ? ' active'"><span class="sidebar-text">Subcon Billings</span></a></li>
-            <li><a th:href="@{/Accounting/AdminExpenses}" class="sidebar-link" th:classappend="${activePage == 'admin-expenses'} ? ' active'"><span class="sidebar-text">Admin Expenses</span></a></li>
-            <li><a th:href="@{/Accounting/PettyCash}" class="sidebar-link" th:classappend="${activePage == 'petty-cash'} ? ' active'"><span class="sidebar-text">Petty Cash</span></a></li>
-            <li><a th:href="@{/Accounting/Receipts}" class="sidebar-link" th:classappend="${activePage == 'acc-receipts'} ? ' active'"><span class="sidebar-text">Missing Receipts</span></a></li>
-            <li><a th:href="@{/Accounting/Payroll}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll'} ? ' active'"><span class="sidebar-text">Payroll Posting</span></a></li>
-            <li><a th:href="@{/Accounting/PayrollTaxes}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll-taxes'} ? ' active'"><span class="sidebar-text">Payroll Taxes</span></a></li>
-            <li><a th:href="@{/Accounting/FixedAssets}" class="sidebar-link" th:classappend="${activePage == 'acc-assets'} ? ' active'"><span class="sidebar-text">Fixed Assets</span></a></li>
-            <li><a th:href="@{/Accounting/Remittances}" class="sidebar-link" th:classappend="${activePage == 'remittances'} ? ' active'"><span class="sidebar-text">Remittances</span></a></li>
-            <li><a th:href="@{/Accounting/Bir}" class="sidebar-link" th:classappend="${activePage == 'bir'} ? ' active'"><span class="sidebar-text">BIR Reports</span></a></li>
-            <li><a th:href="@{/Accounting/BankRecon}" class="sidebar-link" th:classappend="${activePage == 'bank-recon'} ? ' active'"><span class="sidebar-text">Bank Reconciliation</span></a></li>
-            <li><a th:href="@{/Accounting/Banks}" class="sidebar-link" th:classappend="${activePage == 'acc-banks'} ? ' active'"><span class="sidebar-text">Banks &amp; Cash</span></a></li>
-            <li><a th:href="@{/Accounting/Journal}" class="sidebar-link" th:classappend="${activePage == 'acc-journal'} ? ' active'"><span class="sidebar-text">Journal</span></a></li>
-            <li><a th:href="@{/Accounting/Accounts}" class="sidebar-link" th:classappend="${activePage == 'acc-accounts'} ? ' active'"><span class="sidebar-text">Chart of Accounts</span></a></li>
-            <li><a th:href="@{/Accounting/IncomeStatement(preset='month')}" class="sidebar-link" th:classappend="${activePage == 'acc-income'} ? ' active'"><span class="sidebar-text">Income Statement</span></a></li>
-            <li><a th:href="@{/Accounting/BalanceSheet}" class="sidebar-link" th:classappend="${activePage == 'acc-balance-sheet'} ? ' active'"><span class="sidebar-text">Balance Sheet</span></a></li>
-            <li><a th:href="@{/Accounting/CashFlow(preset='month')}" class="sidebar-link" th:classappend="${activePage == 'acc-cash-flow'} ? ' active'"><span class="sidebar-text">Cash Flow</span></a></li>
-            <li><a th:href="@{/Accounting/TrialBalance}" class="sidebar-link" th:classappend="${activePage == 'acc-trial-balance'} ? ' active'"><span class="sidebar-text">Trial Balance</span></a></li>
-            <li><a th:href="@{/Accounting/Closing}" class="sidebar-link" th:classappend="${activePage == 'acc-closing'} ? ' active'"><span class="sidebar-text">Closing</span></a></li>
-            <li><a th:href="@{/Accounting/Opening}" class="sidebar-link" th:classappend="${activePage == 'acc-opening'} ? ' active'"><span class="sidebar-text">Opening Balances</span></a></li>
+            <li th:if="${(myFlow != null and myFlow.contains('ACCT_DASHBOARD')) and (navOff == null or !navOff.contains('/Accounting/Dashboard'))}"><a th:href="@{/Accounting/Dashboard}" class="sidebar-link" th:classappend="${activePage == 'acc-dashboard'} ? ' active'"><span class="sidebar-text">Dashboard</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Billing'))}"><a th:href="@{/Accounting/Billing}" class="sidebar-link" th:classappend="${activePage == 'client-billing'} ? ' active'"><span class="sidebar-text">Client Billing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Collections'))}"><a th:href="@{/Accounting/Collections}" class="sidebar-link" th:classappend="${activePage == 'collections'} ? ' active'"><span class="sidebar-text">Collections</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Payables'))}"><a th:href="@{/Accounting/Payables}" class="sidebar-link" th:classappend="${activePage == 'payables'} ? ' active'"><span class="sidebar-text">Payables</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Payments'))}"><a th:href="@{/Accounting/Payments}" class="sidebar-link" th:classappend="${activePage == 'payments'} ? ' active'"><span class="sidebar-text">Payments</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/SubconBillings'))}"><a th:href="@{/Accounting/SubconBillings}" class="sidebar-link" th:classappend="${activePage == 'subcon-billings'} ? ' active'"><span class="sidebar-text">Subcon Billings</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/AdminExpenses'))}"><a th:href="@{/Accounting/AdminExpenses}" class="sidebar-link" th:classappend="${activePage == 'admin-expenses'} ? ' active'"><span class="sidebar-text">Admin Expenses</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/PettyCash'))}"><a th:href="@{/Accounting/PettyCash}" class="sidebar-link" th:classappend="${activePage == 'petty-cash'} ? ' active'"><span class="sidebar-text">Petty Cash</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Receipts'))}"><a th:href="@{/Accounting/Receipts}" class="sidebar-link" th:classappend="${activePage == 'acc-receipts'} ? ' active'"><span class="sidebar-text">Missing Receipts</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Payroll'))}"><a th:href="@{/Accounting/Payroll}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll'} ? ' active'"><span class="sidebar-text">Payroll Posting</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/PayrollTaxes'))}"><a th:href="@{/Accounting/PayrollTaxes}" class="sidebar-link" th:classappend="${activePage == 'acc-payroll-taxes'} ? ' active'"><span class="sidebar-text">Payroll Taxes</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/FixedAssets'))}"><a th:href="@{/Accounting/FixedAssets}" class="sidebar-link" th:classappend="${activePage == 'acc-assets'} ? ' active'"><span class="sidebar-text">Fixed Assets</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Remittances'))}"><a th:href="@{/Accounting/Remittances}" class="sidebar-link" th:classappend="${activePage == 'remittances'} ? ' active'"><span class="sidebar-text">Remittances</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Bir'))}"><a th:href="@{/Accounting/Bir}" class="sidebar-link" th:classappend="${activePage == 'bir'} ? ' active'"><span class="sidebar-text">BIR Reports</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/BankRecon'))}"><a th:href="@{/Accounting/BankRecon}" class="sidebar-link" th:classappend="${activePage == 'bank-recon'} ? ' active'"><span class="sidebar-text">Bank Reconciliation</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Banks'))}"><a th:href="@{/Accounting/Banks}" class="sidebar-link" th:classappend="${activePage == 'acc-banks'} ? ' active'"><span class="sidebar-text">Banks &amp; Cash</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Journal'))}"><a th:href="@{/Accounting/Journal}" class="sidebar-link" th:classappend="${activePage == 'acc-journal'} ? ' active'"><span class="sidebar-text">Journal</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Accounts'))}"><a th:href="@{/Accounting/Accounts}" class="sidebar-link" th:classappend="${activePage == 'acc-accounts'} ? ' active'"><span class="sidebar-text">Chart of Accounts</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/IncomeStatement'))}"><a th:href="@{/Accounting/IncomeStatement(preset='month')}" class="sidebar-link" th:classappend="${activePage == 'acc-income'} ? ' active'"><span class="sidebar-text">Income Statement</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/BalanceSheet'))}"><a th:href="@{/Accounting/BalanceSheet}" class="sidebar-link" th:classappend="${activePage == 'acc-balance-sheet'} ? ' active'"><span class="sidebar-text">Balance Sheet</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/CashFlow'))}"><a th:href="@{/Accounting/CashFlow(preset='month')}" class="sidebar-link" th:classappend="${activePage == 'acc-cash-flow'} ? ' active'"><span class="sidebar-text">Cash Flow</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/TrialBalance'))}"><a th:href="@{/Accounting/TrialBalance}" class="sidebar-link" th:classappend="${activePage == 'acc-trial-balance'} ? ' active'"><span class="sidebar-text">Trial Balance</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Closing'))}"><a th:href="@{/Accounting/Closing}" class="sidebar-link" th:classappend="${activePage == 'acc-closing'} ? ' active'"><span class="sidebar-text">Closing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Accounting/Opening'))}"><a th:href="@{/Accounting/Opening}" class="sidebar-link" th:classappend="${activePage == 'acc-opening'} ? ' active'"><span class="sidebar-text">Opening Balances</span></a></li>
 
           </ul>
         </div>
@@ -177,17 +180,19 @@
         <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/organization-chart}" class="sidebar-link" th:classappend="${activePage == 'organization-chart'} ? ' active'"><span class="sidebar-text">Organizational Chart</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Employees}" class="sidebar-link" th:classappend="${activePage == 'employees'} ? ' active'"><span class="sidebar-text">Employees</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/BiometricDevice}" class="sidebar-link" th:classappend="${activePage == 'biometric-device'} ? ' active'"><span class="sidebar-text">Biometric Device</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/TimeLogs}" class="sidebar-link" th:classappend="${activePage == 'time-logs'} ? ' active'"><span class="sidebar-text">Time Logs</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/PayrollPeriod}" class="sidebar-link" th:classappend="${activePage == 'payroll-periods'} ? ' active'"><span class="sidebar-text">Payroll Periods</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/TimeSheets}" class="sidebar-link" th:classappend="${activePage == 'timesheets'} ? ' active'"><span class="sidebar-text">Time Sheets</span></a></li>
-            <li th:if="${access.contains('HR') or (myFlow != null and myFlow.contains('LEAVE_APPROVE'))}"><a th:href="@{/HR/Leave}" class="sidebar-link" th:classappend="${activePage == 'leave'} ? ' active'"><span class="sidebar-text">Leave</span></a></li>
-            <li th:if="${access.contains('HR') or (myFlow != null and myFlow.contains('OT_APPROVE'))}"><a th:href="@{/HR/OtApprovals}" class="sidebar-link" th:classappend="${activePage == 'ot-approvals'} ? ' active'"><span class="sidebar-text">Overtime</span></a></li>
-            <li th:if="${isAdmin}"><a th:href="@{/HR/PaySheets}" class="sidebar-link" th:classappend="${activePage == 'paysheets'} ? ' active'"><span class="sidebar-text">Pay Sheets</span></a></li>
-            <li th:if="${isAdmin}"><a th:href="@{/HR/Loans}" class="sidebar-link" th:classappend="${activePage == 'loans'} ? ' active'"><span class="sidebar-text">Loans &amp; Deductions</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Holidays}" class="sidebar-link" th:classappend="${activePage == 'holidays'} ? ' active'"><span class="sidebar-text">Holidays</span></a></li>
-            <li th:if="${access.contains('HR')}"><a th:href="@{/HR/Jobs}" class="sidebar-link" th:classappend="${activePage == 'job-openings'} ? ' active'"><span class="sidebar-text">Job Openings</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Employees'))}"><a th:href="@{/HR/Employees}" class="sidebar-link" th:classappend="${activePage == 'employees'} ? ' active'"><span class="sidebar-text">Employees</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/BiometricDevice'))}"><a th:href="@{/HR/BiometricDevice}" class="sidebar-link" th:classappend="${activePage == 'biometric-device'} ? ' active'"><span class="sidebar-text">Biometric Device</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/TimeLogs'))}"><a th:href="@{/HR/TimeLogs}" class="sidebar-link" th:classappend="${activePage == 'time-logs'} ? ' active'"><span class="sidebar-text">Time Logs</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/PayrollPeriod'))}"><a th:href="@{/HR/PayrollPeriod}" class="sidebar-link" th:classappend="${activePage == 'payroll-periods'} ? ' active'"><span class="sidebar-text">Payroll Periods</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/TimeSheets'))}"><a th:href="@{/HR/TimeSheets}" class="sidebar-link" th:classappend="${activePage == 'timesheets'} ? ' active'"><span class="sidebar-text">Time Sheets</span></a></li>
+            <li th:if="${(access.contains('HR') or (myFlow != null and myFlow.contains('LEAVE_APPROVE'))) and (navOff == null or !navOff.contains('/HR/Leave'))}"><a th:href="@{/HR/Leave}" class="sidebar-link" th:classappend="${activePage == 'leave'} ? ' active'"><span class="sidebar-text">Leave</span></a></li>
+            <li th:if="${(access.contains('HR') or (myFlow != null and myFlow.contains('OT_APPROVE'))) and (navOff == null or !navOff.contains('/HR/OtApprovals'))}"><a th:href="@{/HR/OtApprovals}" class="sidebar-link" th:classappend="${activePage == 'ot-approvals'} ? ' active'"><span class="sidebar-text">Overtime</span></a></li>
+            <li th:if="${(isAdmin and myFlow != null and myFlow.contains('PAYROLL')) and (navOff == null or !navOff.contains('/HR/PaySheets'))}"><a th:href="@{/HR/PaySheets}" class="sidebar-link" th:classappend="${activePage == 'paysheets'} ? ' active'"><span class="sidebar-text">Pay Sheets</span></a></li>
+            <li th:if="${(access.contains('HR') or (myFlow != null and (myFlow.contains('LOAN_PM') or myFlow.contains('LOAN_OM') or myFlow.contains('LOAN_CEO')))) and (navOff == null or !navOff.contains('/HR/Loans'))}"><a th:href="@{/HR/Loans}" class="sidebar-link" th:classappend="${activePage == 'loans'} ? ' active'"><span class="sidebar-text">Loans &amp; Deductions</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Holidays'))}"><a th:href="@{/HR/Holidays}" class="sidebar-link" th:classappend="${activePage == 'holidays'} ? ' active'"><span class="sidebar-text">Holidays</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Jobs'))}"><a th:href="@{/HR/Jobs}" class="sidebar-link" th:classappend="${activePage == 'job-openings'} ? ' active'"><span class="sidebar-text">Job Openings</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Applicants'))}"><a th:href="@{/HR/Applicants}" class="sidebar-link" th:classappend="${activePage == 'applicants'} ? ' active'"><span class="sidebar-text">Applicants</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Evaluations'))}"><a th:href="@{/HR/Evaluations}" class="sidebar-link" th:classappend="${activePage == 'evaluations'} ? ' active'"><span class="sidebar-text">Evaluations</span></a></li>
           </ul>
         </div>
       </li>
@@ -195,23 +200,24 @@
       <li class="sidebar-group" th:if="${access.contains('REPORTS')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmReports"
                 title="Reports" aria-controls="cbmReports"
-                th:attr="aria-expanded=${#arrays.contains({'report-quotations','report-job-orders','report-payments','report-subcon-billings','report-admin-expenses','report-inventory-summary','report-inventory-movement','report-project-salary-cost','report-billing-monitoring','report-project-profitability','report-project-expenses','report-project-monthly'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'report-net-profit','report-quotations','report-job-orders','report-payments','report-subcon-billings','report-admin-expenses','report-inventory-summary','report-inventory-movement','report-project-salary-cost','report-billing-monitoring','report-project-profitability','report-project-expenses','report-project-monthly'}, activePage)}">
           <i class="bi bi-bar-chart-line"></i><span class="sidebar-text">Reports</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmReports" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'report-quotations','report-job-orders','report-payments','report-subcon-billings','report-admin-expenses','report-inventory-summary','report-inventory-movement','report-project-salary-cost','report-billing-monitoring','report-project-profitability','report-project-expenses','report-project-monthly'}, activePage)} ? ' show'">
+        <div id="cbmReports" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'report-net-profit','report-quotations','report-job-orders','report-payments','report-subcon-billings','report-admin-expenses','report-inventory-summary','report-inventory-movement','report-project-salary-cost','report-billing-monitoring','report-project-profitability','report-project-expenses','report-project-monthly'}, activePage)} ? ' show'">
           <ul>
-            <li><a th:href="@{/Reports/QuotationListing}" class="sidebar-link" th:classappend="${activePage == 'report-quotations'} ? ' active'"><span class="sidebar-text">Quotation Listing</span></a></li>
-            <li><a th:href="@{/Reports/JobOrderListing}" class="sidebar-link" th:classappend="${activePage == 'report-job-orders'} ? ' active'"><span class="sidebar-text">Job Order Listing</span></a></li>
-            <li><a th:href="@{/Reports/PaymentListing}" class="sidebar-link" th:classappend="${activePage == 'report-payments'} ? ' active'"><span class="sidebar-text">Payment Listing</span></a></li>
-            <li><a th:href="@{/Reports/SubconBillingListing}" class="sidebar-link" th:classappend="${activePage == 'report-subcon-billings'} ? ' active'"><span class="sidebar-text">Subcon Billing Listing</span></a></li>
-            <li><a th:href="@{/Reports/AdminExpenseListing}" class="sidebar-link" th:classappend="${activePage == 'report-admin-expenses'} ? ' active'"><span class="sidebar-text">Admin Expense Listing</span></a></li>
-            <li><a th:href="@{/Reports/InventorySummary}" class="sidebar-link" th:classappend="${activePage == 'report-inventory-summary'} ? ' active'"><span class="sidebar-text">Inventory Summary</span></a></li>
-            <li><a th:href="@{/Reports/InventoryMovement}" class="sidebar-link" th:classappend="${activePage == 'report-inventory-movement'} ? ' active'"><span class="sidebar-text">Inventory Movement</span></a></li>
-            <li><a th:href="@{/Reports/ProjectSalaryCost}" class="sidebar-link" th:classappend="${activePage == 'report-project-salary-cost'} ? ' active'"><span class="sidebar-text">Project Salary Cost</span></a></li>
-            <li><a th:href="@{/Reports/BillingMonitoring}" class="sidebar-link" th:classappend="${activePage == 'report-billing-monitoring'} ? ' active'"><span class="sidebar-text">Billing Monitoring</span></a></li>
-            <li><a th:href="@{/Reports/ProjectProfitability}" class="sidebar-link" th:classappend="${activePage == 'report-project-profitability'} ? ' active'"><span class="sidebar-text">Project Profitability</span></a></li>
-            <li><a th:href="@{/Reports/ProjectExpenseBreakdown}" class="sidebar-link" th:classappend="${activePage == 'report-project-expenses'} ? ' active'"><span class="sidebar-text">Project Expense Breakdown</span></a></li>
-            <li><a th:href="@{/Reports/ProjectMonthlySummary}" class="sidebar-link" th:classappend="${activePage == 'report-project-monthly'} ? ' active'"><span class="sidebar-text">Project Monthly Summary</span></a></li>
+            <li th:if="${(myFlow != null and myFlow.contains('ACCT_DASHBOARD')) and (navOff == null or !navOff.contains('/Reports/NetProfit'))}"><a th:href="@{/Reports/NetProfit}" class="sidebar-link" th:classappend="${activePage == 'report-net-profit'} ? ' active'"><span class="sidebar-text">Net Profit</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/QuotationListing'))}"><a th:href="@{/Reports/QuotationListing}" class="sidebar-link" th:classappend="${activePage == 'report-quotations'} ? ' active'"><span class="sidebar-text">Quotation Listing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/JobOrderListing'))}"><a th:href="@{/Reports/JobOrderListing}" class="sidebar-link" th:classappend="${activePage == 'report-job-orders'} ? ' active'"><span class="sidebar-text">Job Order Listing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/PaymentListing'))}"><a th:href="@{/Reports/PaymentListing}" class="sidebar-link" th:classappend="${activePage == 'report-payments'} ? ' active'"><span class="sidebar-text">Payment Listing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/SubconBillingListing'))}"><a th:href="@{/Reports/SubconBillingListing}" class="sidebar-link" th:classappend="${activePage == 'report-subcon-billings'} ? ' active'"><span class="sidebar-text">Subcon Billing Listing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/AdminExpenseListing'))}"><a th:href="@{/Reports/AdminExpenseListing}" class="sidebar-link" th:classappend="${activePage == 'report-admin-expenses'} ? ' active'"><span class="sidebar-text">Admin Expense Listing</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/InventorySummary'))}"><a th:href="@{/Reports/InventorySummary}" class="sidebar-link" th:classappend="${activePage == 'report-inventory-summary'} ? ' active'"><span class="sidebar-text">Inventory Summary</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/InventoryMovement'))}"><a th:href="@{/Reports/InventoryMovement}" class="sidebar-link" th:classappend="${activePage == 'report-inventory-movement'} ? ' active'"><span class="sidebar-text">Inventory Movement</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/ProjectSalaryCost'))}"><a th:href="@{/Reports/ProjectSalaryCost}" class="sidebar-link" th:classappend="${activePage == 'report-project-salary-cost'} ? ' active'"><span class="sidebar-text">Project Salary Cost</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/BillingMonitoring'))}"><a th:href="@{/Reports/BillingMonitoring}" class="sidebar-link" th:classappend="${activePage == 'report-billing-monitoring'} ? ' active'"><span class="sidebar-text">Billing Monitoring</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/ProjectProfitability'))}"><a th:href="@{/Reports/ProjectProfitability}" class="sidebar-link" th:classappend="${activePage == 'report-project-profitability'} ? ' active'"><span class="sidebar-text">Project Profitability</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/ProjectExpenseBreakdown'))}"><a th:href="@{/Reports/ProjectExpenseBreakdown}" class="sidebar-link" th:classappend="${activePage == 'report-project-expenses'} ? ' active'"><span class="sidebar-text">Project Expense Breakdown</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Reports/ProjectMonthlySummary'))}"><a th:href="@{/Reports/ProjectMonthlySummary}" class="sidebar-link" th:classappend="${activePage == 'report-project-monthly'} ? ' active'"><span class="sidebar-text">Project Monthly Summary</span></a></li>
           </ul>
         </div>
       </li>

@@ -26,17 +26,18 @@
       <section class="panel" th:unless="${#lists.isEmpty(rows)}">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-bank"></i>Paid</h2></div>
         <div class="table-wrap"><table class="data-table">
-          <thead><tr><th>No.</th><th>Date</th><th>What</th><th>Period</th><th>Reference</th><th>From</th><th class="money">Paid</th><th class="actions"></th></tr></thead>
+          <thead><tr><th>No.</th><th>Date</th><th>What</th><th>Period</th><th>Reference</th><th>From</th><th class="money">Paid</th><th>Proof</th><th class="actions"></th></tr></thead>
           <tbody><tr th:each="r : ${rows}" th:classappend="${r.status == 'VOID'} ? ' row-void'">
             <td class="mono" th:text="${r.number}"></td><td th:text="${#temporals.format(r.remitDate, 'MMM d, yyyy')}"></td>
             <td th:text="${r.kind}"></td><td th:text="${r.periodLabel ?: '—'}"></td><td th:text="${r.reference ?: '—'}"></td>
             <td th:text="${bankMap.get(r.bankId) != null ? bankMap.get(r.bankId).name : ''}"></td>
             <td class="money"><span th:text="${#numbers.formatDecimal(r.amount, 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub" th:if="${r.creditUsed.signum() > 0}" th:text="${'+ input VAT ₱' + #numbers.formatDecimal(r.creditUsed, 1, 'COMMA', 2, 'POINT')}"></div></td>
+            <td><a class="receipt-link" th:with="n=${proofs.get(r.id)}" th:classappend="${n != null} ? 'has' : 'missing'" th:href="@{/Files/REMITTANCE/{id}(id=${r.id})}"><i class="bi" th:classappend="${n != null} ? 'bi-receipt' : 'bi-plus-circle'"></i><span th:text="${n != null ? n : 'Attach'}"></span></a></td>
             <td class="actions"><button th:if="${r.status == 'POSTED'}" type="button" class="btn btn-sm btn-ghost" data-fill="rmVoid" th:attr="data-action=@{/Accounting/Remittances/{id}/void(id=${r.id})},data-title=${'Void ' + r.number}">Void</button></td></tr></tbody>
         </table></div>
       </section>
       <dialog class="app-dialog" id="rmDialog">
-        <form th:action="@{/Accounting/Remittances}" method="post">
+        <form th:action="@{/Accounting/Remittances}" method="post" enctype="multipart/form-data" data-compress="2200">
           <header class="dialog-header"><div><h2 data-dialog-title>Remit</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="rmDialog"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body"><div class="row g-3">
             <div class="col-md-6"><label class="form-label" for="m1">What</label><select id="m1" name="kind" class="form-select"><option th:each="k : ${kinds}" th:value="${k.key()}" th:text="${k.label()}"></option></select></div>
@@ -45,6 +46,7 @@
             <div class="col-md-6"><label class="form-label" for="m4">Reference / PRN / eFPS no.</label><input id="m4" name="reference" class="form-control" maxlength="60" /></div>
             <div class="col-md-6"><label class="form-label" for="m5">Paid from</label><select id="m5" name="bankId" class="form-select" required><option th:each="b : ${banks}" th:value="${b.id}" th:text="${b.label}"></option></select></div>
             <div class="col-md-6"><label class="form-label" for="m6">Date</label><input id="m6" type="date" name="date" class="form-control" th:value="${today}" /></div>
+            <div class="col-12"><div th:replace="~{fragments/receipt :: field('m7', 'Proof of payment', 'Validated form, bank receipt or eFPS confirmation.')}"></div></div>
           </div></div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="rmDialog">Cancel</button><button type="submit" class="btn btn-primary">Record payment</button></footer>
         </form>

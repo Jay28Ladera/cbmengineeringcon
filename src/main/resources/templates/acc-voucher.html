@@ -73,7 +73,7 @@
       <div th:replace="~{fragments/acc :: journal}"></div>
 
       <dialog class="app-dialog" id="dvRelease">
-        <form th:action="@{/Accounting/Payments/{id}/release(id=${v.id})}" method="post">
+        <form th:action="@{/Accounting/Payments/{id}/release(id=${v.id})}" method="post" enctype="multipart/form-data" data-compress="2200">
           <header class="dialog-header"><div><h2>Release payment</h2><p class="dialog-sub" th:text="${'₱' + #numbers.formatDecimal(v.net, 1, 'COMMA', 2, 'POINT') + ' to ' + (supplier != null ? supplier.name : '')}"></p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="dvRelease"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body">
             <div class="row g-3">
@@ -85,6 +85,7 @@
               <div class="col-md-6"><label class="form-label" for="r4">Received by</label><input id="r4" name="receivedBy" class="form-control" maxlength="160" placeholder="Supplier's representative" /></div>
               <div class="col-md-6"><label class="form-label" for="r5">Supplier OR / AR no.</label><input id="r5" name="orNo" class="form-control" maxlength="60" /></div>
             </div>
+            <div class="mt-3"><div th:replace="~{fragments/receipt :: field('r6', 'Receipt or proof of payment', 'Official receipt, signed voucher or deposit slip. Not needed when already attached to this voucher.')}"></div></div>
             <p class="small text-muted mt-3 mb-0">Posts the payment to the ledger and marks the bills paid. A pay-first purchase order can then be placed.</p>
           </div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="dvRelease">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-cash-stack"></i>Release</button></footer>

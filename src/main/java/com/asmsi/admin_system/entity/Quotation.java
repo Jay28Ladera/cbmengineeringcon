@@ -27,6 +27,29 @@ public class Quotation {
     @OrderBy("id ASC")
     private List<QuotationLineItem> lineItems = new ArrayList<>();
 
+    /** How the client is addressed: "Mr.", "Engr.", "Arch."… Printed before the name. Blank = the name alone. */
+    @Column(length = 40) private String salutation;
+    /** Days this quotation stays valid once sent; empty = the default in Admin › Settings. */
+    @Column(name = "valid_days") private Integer validDays;
+    /** Archived quotations are hidden from the list and can be restored. */
+    @Column(name = "archived_at") private LocalDateTime archivedAt;
+    @Column(name = "archived_by", length = 120) private String archivedBy;
+
+    public String getSalutation() { return salutation; }
+    public void setSalutation(String v) { salutation = v; }
+    public Integer getValidDays() { return validDays; }
+    public void setValidDays(Integer v) { validDays = v; }
+    public LocalDateTime getArchivedAt() { return archivedAt; }
+    public void setArchivedAt(LocalDateTime v) { archivedAt = v; }
+    public String getArchivedBy() { return archivedBy; }
+    public void setArchivedBy(String v) { archivedBy = v; }
+    public boolean isArchived() { return archivedAt != null; }
+    /** The client's name as addressed: "Engr. Juan Cruz". */
+    @Transient public String getClientName() {
+        String n = inquiry == null || inquiry.getFullName() == null ? "" : inquiry.getFullName();
+        return salutation == null || salutation.isBlank() ? n : salutation.trim() + " " + n;
+    }
+
     @PrePersist
     void onCreate() { createdAt = LocalDateTime.now(); }
 

@@ -84,6 +84,7 @@ public class ChartSetup implements ApplicationRunner {
         {"6140", "Depreciation", "EXPENSE", "Operating expenses", "0"},
         {"6150", "Inventory Losses and Shrinkage", "EXPENSE", "Operating expenses", "1"},
         {"6160", "Loss on Disposal of Assets", "EXPENSE", "Operating expenses", "1"},
+        {"6170", "Materials Used - Office and Admin", "EXPENSE", "Operating expenses", "1"},
         {"6190", "Miscellaneous Expense", "EXPENSE", "Operating expenses", "1"},
     };
 

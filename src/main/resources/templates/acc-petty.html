@@ -93,8 +93,7 @@
             <div class="col-md-12"><label class="form-label" for="p10">Office or store</label><select id="p10" name="officeId" class="form-select"><option value="">Not set</option><option th:each="o : ${offices}" th:value="${o.id}" th:text="${o.name}"></option></select></div>
             <div class="col-md-6"><label class="form-label" for="p8">Receipt / OR no.</label><input id="p8" name="receiptNo" class="form-control" maxlength="60" /></div>
             <div class="col-md-6"><label class="form-label" for="p9">Received by</label><input id="p9" name="receivedBy" class="form-control" maxlength="160" /></div>
-            <div class="col-12"><label class="form-label" for="p11">Receipt photo or scan</label><input id="p11" type="file" name="receipts" class="form-control" accept="image/*,application/pdf" multiple />
-              <div class="form-hint">Take a clear photo of the receipt with your phone, or attach the scanned PDF. You can also add it later from the list.</div></div>
+            <div class="col-12"><div th:replace="~{fragments/receipt :: field('p11', 'Receipt photo or scan', 'Take a clear photo of the receipt with your phone, or attach the scanned PDF.')}"></div></div>
           </div></div>
           <footer class="dialog-footer"><span class="small text-muted me-auto" data-compress-status hidden></span><button type="button" class="btn btn-ghost" data-close-dialog="pcvDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Record</button></footer>
         </form>

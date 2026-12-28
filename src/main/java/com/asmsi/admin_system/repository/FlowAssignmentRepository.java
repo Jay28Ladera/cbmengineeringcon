@@ -11,12 +11,17 @@ public interface FlowAssignmentRepository extends JpaRepository<FlowAssignment, 
 
     /**
      * Counts for the sidebar's Approvals link, in one round trip: [0] quotations not checked yet,
-     * [1] material requests waiting, [2] OT waiting, [3] leave waiting.
+     * [1] material requests waiting, [2] OT waiting, [3] leave waiting, [4] material requests for final approval,
+     * [5] to [7] loans waiting for the PM, OM and CEO.
      */
     @org.springframework.data.jpa.repository.Query(value = "select "
             + "(select count(*) from quotations q left join quotation_signoff s on s.quotation_id = q.id where q.status = 'FOR_APPROVAL' and s.checked_at is null), "
             + "(select count(*) from pur_material_request where status = 'PENDING'), "
             + "(select count(*) from hr_ot_request where status = 'PENDING'), "
-            + "(select count(*) from hr_leave_request where status = 'PENDING')", nativeQuery = true)
+            + "(select count(*) from hr_leave_request where status = 'PENDING'), "
+            + "(select count(*) from pur_material_request where status = 'CHECKED'), "
+            + "(select count(*) from hr_deduction_plan where approval_status = 'WAIT_PM'), "
+            + "(select count(*) from hr_deduction_plan where approval_status = 'WAIT_OM'), "
+            + "(select count(*) from hr_deduction_plan where approval_status = 'WAIT_CEO')", nativeQuery = true)
     List<Object[]> waitingCounts();
 }

@@ -229,12 +229,17 @@ public class HrAttendanceController {
         if (deviceName == null || deviceName.isBlank()) return null;
         String dn = norm(deviceName);
         for (Employee e : free) if (norm(e.getFullName()).equals(dn)) return e;
+        // first and last word of the machine's name, in any order; two people who fit are left for HR to choose
+        String[] parts = dn.split(" ");
+        if (parts.length < 2) return null;
+        Employee one = null;
         for (Employee e : free) {
-            String n = norm(e.getFullName());
-            String[] parts = dn.split(" ");
-            if (parts.length >= 2 && n.contains(parts[0]) && n.contains(parts[parts.length - 1])) return e;
+            List<String> n = List.of(norm(e.getFullName()).split(" "));
+            if (!n.contains(parts[0]) || !n.contains(parts[parts.length - 1])) continue;
+            if (one != null) return null;
+            one = e;
         }
-        return null;
+        return one;
     }
 
     private static String norm(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9 ]", " ").replaceAll("\\s+", " ").trim(); }
@@ -246,7 +251,7 @@ public class HrAttendanceController {
             List<AttendanceService.Punch> punches = attendance.parse(file.getOriginalFilename(), file.getInputStream());
             if (punches.isEmpty()) {
                 redirect.addFlashAttribute("error", "No time logs were found in " + file.getOriginalFilename()
-                        + ". Use the attendance log export (attlog.dat, .txt, .csv or Excel) with the user ID and date/time of each punch.");
+                        + ". Use Deli's Employee Attendance Record (.xls), or an attendance log (attlog.dat, .txt, .csv or Excel) with the user ID and date/time of each punch.");
                 return "redirect:/HR/TimeLogs";
             }
             AttendanceService.SaveResult r = attendance.save(punches, "IMPORT", null, currentUser());

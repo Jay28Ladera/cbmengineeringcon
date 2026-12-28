@@ -81,6 +81,7 @@ public class ImportService {
                 "employeeNo", "employeeno,empno,idno,employeeid,employeenumber",
                 "name", "fullname,name,employeename,employee",
                 "position", "position,designation,jobtitle",
+                "workType", "adminorsite,worktype,assignment",
                 "department", "department,dept",
                 "payGroup", "paygroup,group",
                 "rateType", "ratetype,paytype,basis",
@@ -216,6 +217,28 @@ public class ImportService {
 
     static String norm(String h) { return h == null ? "" : h.toLowerCase().replaceAll("[^a-z0-9]", ""); }
 
+    /** Columns only administrators may set from a file. */
+    public static final Set<String> PAY_COLUMNS = Set.of("rateType", "daily", "monthly", "sss", "philhealth", "pagibig", "cutoff", "taxStatus");
+
+    /** The supplier list in the same columns as the template, to change many at once and upload again. */
+    public String supplierList() {
+        StringBuilder b = new StringBuilder("Name,Contact person,Phone,Email,Address,TIN,VAT registered,EWT rate,Payment terms,Supplies,Subcontractor,Trade,Payee type,ATC,Notes\n");
+        List<Supplier> all = new ArrayList<>(suppliers.findAll());
+        all.sort(Comparator.comparing(s -> s.name.toLowerCase()));
+        for (Supplier s : all) {
+            Object[] c = {s.name, s.contactPerson, s.phone, s.email, s.address, s.tin, Boolean.TRUE.equals(s.vatRegistered) ? "Yes" : "No",
+                    s.ewtRate == null ? null : s.ewtRate.stripTrailingZeros().toPlainString(), s.paymentTerms, s.supplies,
+                    Boolean.TRUE.equals(s.subcon) ? "Yes" : "No", s.trade, s.payeeType, s.atc, s.notes};
+            for (int i = 0; i < c.length; i++) {
+                String v = c[i] == null ? "" : c[i].toString();
+                if (!v.isEmpty() && "=+-@".indexOf(v.charAt(0)) >= 0 && !v.matches("[+-]?[0-9 ().-]+")) v = "'" + v; // not a formula when opened in Excel
+                b.append(i == 0 ? "" : ",").append('"').append(v.replace("\"", "\"\"")).append('"');
+            }
+            b.append('\n');
+        }
+        return b.toString();
+    }
+
     // ---------------------------------------------------------------- templates
 
     public String template(Kind kind) {
@@ -226,9 +249,9 @@ public class ImportService {
             case MATERIALS -> "Code,Name,Category,Unit,Reorder level,Location,Opening qty,Unit cost,Notes\n"
                     + ",Portland cement 40kg,Cement and aggregates,bag,50,Main warehouse,120,265.00,\n"
                     + ",Deformed bar 10mm x 6m,Steel,pc,100,Main warehouse,340,185.50,\n";
-            case EMPLOYEES -> "Employee no,Full name,Position,Department,Pay group,Rate type,Daily rate,Monthly rate,SSS,PhilHealth,Pag-IBIG,Contribution cutoff,Date hired,Biometric ID,TIN,SSS no,PhilHealth no,Pag-IBIG no,Birth date,Address,Tax status\n"
-                    + "E-0101,\"DELA CRUZ, JUAN\",Mason,Construction,Site crew,DAILY,680,,,,,SECOND,2024-03-01,101,,34-1234567-8,,,1990-05-14,\"Talisay, Cebu\",REGULAR\n"
-                    + "E-0102,\"REYES, MARIA\",Accounting Staff,Finance,Office,MONTHLY,,25000,1250,625,200,SECOND,2023-06-15,102,123-456-789-000,,,,,Cebu City,REGULAR\n";
+            case EMPLOYEES -> "Employee no,Full name,Position,Department,Admin or site,Pay group,Rate type,Daily rate,Monthly rate,SSS,PhilHealth,Pag-IBIG,Contribution cutoff,Date hired,Biometric ID,TIN,SSS no,PhilHealth no,Pag-IBIG no,Birth date,Address,Tax status\n"
+                    + "E-0101,\"DELA CRUZ, JUAN\",Mason,Construction,Site,Site crew,DAILY,680,,,,,SECOND,2024-03-01,101,,34-1234567-8,,,1990-05-14,\"Talisay, Cebu\",REGULAR\n"
+                    + "E-0102,\"REYES, MARIA\",Accounting Staff,Finance,Admin,Office,MONTHLY,,25000,1250,625,200,SECOND,2023-06-15,102,123-456-789-000,,,,,Cebu City,REGULAR\n";
             case OPENING -> "Account code,Account name,Debit,Credit\n"
                     + "1100,Accounts Receivable - Clients,850000.00,\n"
                     + "1500,Tools and Equipment,320000.00,\n"
@@ -409,6 +432,7 @@ public class ImportService {
                 if (hired != null) e.setDateHired(hired);
             }
             if (v(r, "payGroup") != null) e.setPayGroup(cut(v(r, "payGroup"), 80));
+            if (v(r, "workType") != null) e.setWorkType(v(r, "workType").toUpperCase().matches("(ADMIN|OFFICE).*") ? "ADMIN" : "SITE");
             String rt = v(r, "rateType");
             if (rt != null) e.setRateType(rt.toUpperCase().startsWith("M") ? "MONTHLY" : "DAILY");
             else if (monthly != null && monthly.signum() > 0 && (daily == null || daily.signum() == 0)) e.setRateType("MONTHLY");

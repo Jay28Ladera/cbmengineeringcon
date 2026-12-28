@@ -87,18 +87,49 @@ public class InventoryController {
 
     // ================================================================ Materials
 
+    @org.springframework.beans.factory.annotation.Autowired private StockBatchRepository batches;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.ExpenseOfficeRepository offices;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService files;
+
+    /** One open batch for the pickers, oldest first. */
+    public record BatchOption(StockBatch batch, String place) {}
+
+    private void places(Model model) {
+        var all = offices.byId();
+        model.addAttribute("places", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
+        model.addAttribute("placeMap", all);
+        model.addAttribute("batchOptions", batches.allOpen().stream().map(b -> new BatchOption(b, all.containsKey(b.officeId) ? all.get(b.officeId).name : "")).toList());
+    }
+
     @GetMapping("/Materials")
     @Transactional(readOnly = true)
-    public String materials(@RequestParam(required = false) String q, @RequestParam(required = false) String low,
+    public String materials(@RequestParam(required = false) String q, @RequestParam(required = false) String low, @RequestParam(required = false) Long place,
                             @RequestParam(required = false) String page, jakarta.servlet.http.HttpServletRequest request, Model model) {
         List<Material> all = materials.findAllByOrderByNameAsc();
         BigDecimal value = BigDecimal.ZERO;
         for (Material m : all) if (m.active) value = value.add(m.getStockValue());
+        // what each location has, from the open batches
+        Map<Long, Map<Long, BigDecimal>> at = new HashMap<>();
+        Map<Long, BigDecimal> placeValue = new HashMap<>();
+        for (Object[] r : batches.onHandByPlace()) {
+            at.computeIfAbsent((Long) r[0], k -> new HashMap<>()).put((Long) r[1], (BigDecimal) r[2]);
+            placeValue.merge((Long) r[1], (BigDecimal) r[3], BigDecimal::add);
+        }
+        var placeMap = offices.byId();
+        Map<Long, String> where = new HashMap<>();
+        at.forEach((mid, byPlace) -> where.put(mid, byPlace.entrySet().stream().sorted(Comparator.comparing(e -> placeMap.containsKey(e.getKey()) ? placeMap.get(e.getKey()).sortOrder : 999))
+                .map(e -> (placeMap.containsKey(e.getKey()) ? placeMap.get(e.getKey()).name : "No location") + " " + InventoryService.plain(e.getValue())).collect(java.util.stream.Collectors.joining(" · "))));
+        model.addAttribute("where", where);
+        model.addAttribute("at", at);
+        model.addAttribute("place", place);
+        model.addAttribute("placeValue", placeValue);
+        model.addAttribute("places", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
         // the totals cover every material; the table shows the matches a page at a time
         String text = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
         boolean lowOnly = "1".equals(low);
         List<Material> shown = all.stream()
                 .filter(m -> !lowOnly || (m.active && m.isLow()))
+                .filter(m -> place == null || at.getOrDefault(m.id, Map.of()).containsKey(place))
                 .filter(m -> text.isEmpty() || (m.code != null && m.code.toLowerCase(Locale.ROOT).contains(text)) || (m.name != null && m.name.toLowerCase(Locale.ROOT).contains(text)))
                 .toList();
         var pager = com.asmsi.admin_system.service.Pager.of(request, page, shown.size());
@@ -155,6 +186,12 @@ public class InventoryController {
         model.addAttribute("m", m);
         model.addAttribute("category", m.categoryId == null ? null : lookups.categoryMap().get(m.categoryId));
         model.addAttribute("card", card);
+        List<StockBatch> all = batches.findByMaterialIdOrderByReceivedOnDescIdDesc(id);
+        List<StockBatch> open = new ArrayList<>(all.stream().filter(StockBatch::isOpen).toList());
+        Collections.reverse(open); // oldest first: the order they are used in
+        model.addAttribute("openBatches", open);
+        model.addAttribute("usedBatches", all.stream().filter(b -> !b.isOpen() && b.qtyIn.signum() > 0).toList());
+        model.addAttribute("placeMap", offices.byId());
         model.addAttribute("prices", prices.findByMaterialIdOrderByPriceDateDescIdDesc(id).stream().limit(10).toList());
         model.addAttribute("supplierMap", lookups.supplierMap());
         model.addAttribute("categories", categories.findAllByOrderByNameAsc());
@@ -197,6 +234,8 @@ public class InventoryController {
     public String newReceipt(@RequestParam(required = false) Long po, Model model) {
         PurchaseOrder p = po == null ? null : orders.findById(po).orElse(null);
         model.addAttribute("po", p);
+        places(model);
+        model.addAttribute("mainPlace", inventory.mainPlace());
         model.addAttribute("poLines", p == null ? List.of() : orderLines.findByPoIdOrderBySortOrderAscIdAsc(p.id));
         model.addAttribute("supplier", p == null ? null : lookups.supplierMap().get(p.supplierId));
         model.addAttribute("job", p == null || p.jobOrderId == null ? null : lookups.jobMap().get(p.jobOrderId));
@@ -215,12 +254,15 @@ public class InventoryController {
                               @RequestParam(name = "line_poline", required = false) List<String> poLine,
                               @RequestParam(name = "line_material", required = false) List<String> mat,
                               @RequestParam(name = "line_qty", required = false) List<String> qty,
-                              @RequestParam(name = "line_cost", required = false) List<String> cost, RedirectAttributes ra) {
+                              @RequestParam(name = "line_cost", required = false) List<String> cost,
+                              @RequestParam(name = "line_brand", required = false) List<String> brand, @RequestParam(required = false) String officeId,
+                              @RequestParam(name = "files", required = false) List<org.springframework.web.multipart.MultipartFile> uploads,
+                              @org.springframework.security.core.annotation.AuthenticationPrincipal com.asmsi.admin_system.entity.User me, RedirectAttributes ra) {
         StockReceipt r = new StockReceipt();
         r.poId = Forms.id(poId); r.supplierId = Forms.id(supplierId);
         r.receivedOn = Optional.ofNullable(date(receivedOn)).orElse(LocalDate.now());
         r.drNumber = cut(drNumber, 60); r.invoiceNumber = cut(invoiceNumber, 60); r.receivedBy = cut(receivedBy, 120); r.notes = cut(notes, 600);
-        r.deliveredTo = "SITE".equals(deliveredTo) ? "SITE" : "WAREHOUSE";
+        r.deliveredTo = "SITE".equals(deliveredTo) ? "SITE" : "WAREHOUSE"; r.officeId = Forms.id(officeId);
         boolean issueToJob = "SITE".equals(r.deliveredTo);
         if (blank(r.receivedBy)) {
             ra.addFlashAttribute("error", "Enter the warehouseman who received and recorded the delivery.");
@@ -228,23 +270,27 @@ public class InventoryController {
         }
         List<InventoryService.ReceiptLineInput> in = new ArrayList<>();
         for (int i = 0; i < size(mat, qty); i++)
-            in.add(new InventoryService.ReceiptLineInput(Forms.id(at(poLine, i)), Forms.id(at(mat, i)), num(at(qty, i)), num(at(cost, i))));
+            in.add(new InventoryService.ReceiptLineInput(Forms.id(at(poLine, i)), Forms.id(at(mat, i)), num(at(qty, i)), num(at(cost, i)), at(brand, i)));
         try {
+            files.check(uploads, files.isRequired(), "Attach the delivery receipt (DR).");
             inventory.receive(r, in, user());
+            files.addOwn(com.asmsi.admin_system.service.AttachmentService.Owner.RECEIPT, r.id, uploads, "Delivery receipt", me);
             String msg = "Received " + r.number + ". Stock is updated.";
             PurchaseOrder po = r.poId == null ? null : orders.findById(r.poId).orElse(null);
             if (issueToJob && po != null && po.jobOrderId != null) {
                 StockIssue is = new StockIssue();
                 is.issuedOn = r.receivedOn; is.jobOrderId = po.jobOrderId; is.issuedTo = r.receivedBy; is.purpose = "Delivered for PO " + po.number;
                 List<InventoryService.IssueLineInput> out = new ArrayList<>();
-                for (StockReceiptLine l : receiptLines.findByReceiptId(r.id)) out.add(new InventoryService.IssueLineInput(l.materialId, l.qty));
+                is.officeId = r.officeId;
+                for (StockBatch b : batches.findByRefNo(r.number)) out.add(new InventoryService.IssueLineInput(b.materialId, b.qtyLeft, b.id));
                 inventory.issue(is, out, user());
                 msg += " Issued straight to the job order as " + is.number + ".";
             }
             ra.addFlashAttribute("success", msg);
             return "redirect:/Inventory/StockReceiving/" + r.id;
-        } catch (InventoryService.StockException ex) {
-            ra.addFlashAttribute("error", ex.getMessage());
+        } catch (InventoryService.StockException | IllegalArgumentException | java.io.IOException ex) {
+            ra.addFlashAttribute("error", ex instanceof java.io.IOException ? "The delivery is recorded, but the file couldn't be saved. Attach it on the receiving report." : ex.getMessage());
+            if (r.id != null && ex instanceof java.io.IOException) return "redirect:/Inventory/StockReceiving/" + r.id;
             return "redirect:/Inventory/StockReceiving/new" + (r.poId == null ? "" : "?po=" + r.poId);
         }
     }
@@ -259,6 +305,7 @@ public class InventoryController {
         model.addAttribute("lines", ls);
         model.addAttribute("total", t);
         model.addAttribute("materialMap", lookups.materialMap());
+        model.addAttribute("place", r.officeId == null ? null : inventory.placeName(r.officeId));
         model.addAttribute("supplier", r.supplierId == null ? null : lookups.supplierMap().get(r.supplierId));
         model.addAttribute("po", r.poId == null ? null : orders.findById(r.poId).orElse(null));
         model.addAttribute("activePage", "stock-receiving");
@@ -292,9 +339,11 @@ public class InventoryController {
         for (StockIssue i : all) {
             BigDecimal t = BigDecimal.ZERO;
             for (StockIssueLine l : ls.getOrDefault(i.id, List.of())) t = t.add(l.getAmount());
+            t = t.add(i.getMarkup());
             rows.add(new IssueRow(i, jobs.get(i.jobOrderId), t, ls.getOrDefault(i.id, List.of()).size()));
         }
         model.addAttribute("rows", rows);
+        model.addAttribute("placeMap", offices.byId());
         model.addAttribute("costByJob", inventory.materialCostByJobOrder());
         model.addAttribute("activePage", "stock-issuance");
         return "inv-issues";
@@ -304,6 +353,7 @@ public class InventoryController {
     @Transactional(readOnly = true)
     public String newIssue(@RequestParam(required = false) Long jobOrder, Model model) {
         model.addAttribute("jobOrders", lookups.openJobOrders());
+        places(model);
         model.addAttribute("jobOrderId", jobOrder);
         model.addAttribute("materials", materials.findByActiveTrueOrderByNameAsc().stream().filter(m -> m.onHand.signum() > 0).toList());
         model.addAttribute("employees", employees.findByActiveTrue().stream().sorted(Comparator.comparing(Employee::getFullName)).toList());
@@ -316,14 +366,18 @@ public class InventoryController {
     public String saveIssue(@RequestParam(required = false) String jobOrderId, @RequestParam(required = false) String issuedOn,
                             @RequestParam(required = false) String issuedTo, @RequestParam(required = false) String purpose,
                             @RequestParam(name = "line_material", required = false) List<String> mat,
-                            @RequestParam(name = "line_qty", required = false) List<String> qty, RedirectAttributes ra) {
+                            @RequestParam(name = "line_qty", required = false) List<String> qty,
+                            @RequestParam(name = "line_batch", required = false) List<String> batch, @RequestParam(required = false) String officeId,
+                            @RequestParam(required = false) String markupPct, RedirectAttributes ra) {
         StockIssue i = new StockIssue();
+        i.officeId = Forms.id(officeId); i.markupPct = num(markupPct);
+        if (i.markupPct != null && (i.markupPct.signum() < 0 || i.markupPct.compareTo(BigDecimal.valueOf(500)) > 0)) { ra.addFlashAttribute("error", "The markup must be from 0 to 500%."); return "redirect:/Inventory/StockIssuance/new"; }
         i.jobOrderId = Forms.id(jobOrderId);
         i.issuedOn = Optional.ofNullable(date(issuedOn)).orElse(LocalDate.now());
         i.issuedTo = cut(issuedTo, 120); i.purpose = cut(purpose, 300);
         if (i.jobOrderId == null && blank(purpose)) { ra.addFlashAttribute("error", "Choose the job order, or say what the materials are for."); return "redirect:/Inventory/StockIssuance/new"; }
         List<InventoryService.IssueLineInput> in = new ArrayList<>();
-        for (int k = 0; k < size(mat, qty); k++) in.add(new InventoryService.IssueLineInput(Forms.id(at(mat, k)), num(at(qty, k))));
+        for (int k = 0; k < size(mat, qty); k++) in.add(new InventoryService.IssueLineInput(Forms.id(at(mat, k)), num(at(qty, k)), Forms.id(at(batch, k))));
         try {
             inventory.issue(i, in, user());
             ra.addFlashAttribute("success", "Issued " + i.number + ".");
@@ -341,6 +395,7 @@ public class InventoryController {
         List<StockIssueLine> ls = issueLines.findByIssueId(id);
         BigDecimal t = BigDecimal.ZERO; for (StockIssueLine l : ls) t = t.add(l.getAmount());
         model.addAttribute("i", i);
+        model.addAttribute("place", i.officeId == null ? null : inventory.placeName(i.officeId));
         model.addAttribute("lines", ls);
         model.addAttribute("total", t);
         model.addAttribute("materialMap", lookups.materialMap());
@@ -373,6 +428,7 @@ public class InventoryController {
         model.addAttribute("rows", rows);
         model.addAttribute("materials", materials.findByActiveTrueOrderByNameAsc());
         model.addAttribute("jobOrders", lookups.jobOrders());
+        model.addAttribute("places", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
         model.addAttribute("today", LocalDate.now().toString());
         model.addAttribute("activePage", "stock-adjustment");
         return "inv-adjustments";
@@ -382,7 +438,7 @@ public class InventoryController {
     public String adjust(@RequestParam String materialId, @RequestParam String direction, @RequestParam String qty,
                          @RequestParam String reason, @RequestParam(required = false) String unitCost,
                          @RequestParam(required = false) String jobOrderId, @RequestParam(required = false) String note,
-                         @RequestParam(required = false) String adjustedOn, RedirectAttributes ra) {
+                         @RequestParam(required = false) String adjustedOn, @RequestParam(required = false) String officeId, RedirectAttributes ra) {
         Long mid = Forms.id(materialId);
         BigDecimal q = num(qty);
         if (mid == null || q == null || q.signum() <= 0) { ra.addFlashAttribute("error", "Choose the material and enter a quantity above zero."); return "redirect:/Inventory/StockAdjustment"; }
@@ -390,10 +446,81 @@ public class InventoryController {
         if (blank(note) && !"OPENING".equals(r)) { ra.addFlashAttribute("error", "Enter a short note on what happened."); return "redirect:/Inventory/StockAdjustment"; }
         BigDecimal signed = "out".equals(direction) ? q.negate() : q;
         try {
-            StockAdjustment a = inventory.adjust(mid, signed, num(unitCost), r, Forms.id(jobOrderId), cut(note, 300), date(adjustedOn), user());
+            StockAdjustment a = inventory.adjust(mid, signed, num(unitCost), r, Forms.id(jobOrderId), cut(note, 300), date(adjustedOn), user(), Forms.id(officeId));
             ra.addFlashAttribute("success", a.number + " saved; stock is updated.");
         } catch (InventoryService.StockException ex) { ra.addFlashAttribute("error", ex.getMessage()); }
         return "redirect:/Inventory/StockAdjustment";
+    }
+
+    // ================================================================ Transfers between locations
+
+    @org.springframework.beans.factory.annotation.Autowired private StockTransferRepository transfers;
+
+    public record TransferRow(StockTransfer transfer, String from, String to, List<StockMovement> lines) {}
+
+    @GetMapping("/Transfers")
+    @Transactional(readOnly = true)
+    public String transfers(Model model) {
+        List<StockTransfer> all = transfers.findTop200ByOrderByIdDesc();
+        Map<String, List<StockMovement>> by = new HashMap<>();
+        if (!all.isEmpty()) for (StockMovement s : movements.findByRefNoInOrderByIdAsc(all.stream().map(t -> t.number).toList())) if (s.qty.signum() > 0) by.computeIfAbsent(s.refNo, k -> new ArrayList<>()).add(s);
+        List<TransferRow> rows = new ArrayList<>();
+        for (StockTransfer t : all) rows.add(new TransferRow(t, inventory.placeName(t.fromOffice), inventory.placeName(t.toOffice), by.getOrDefault(t.number, List.of())));
+        model.addAttribute("rows", rows);
+        model.addAttribute("materialMap", lookups.materialMap());
+        model.addAttribute("materials", materials.findByActiveTrueOrderByNameAsc().stream().filter(m -> m.onHand.signum() > 0).toList());
+        places(model);
+        model.addAttribute("today", LocalDate.now().toString());
+        model.addAttribute("activePage", "stock-transfer");
+        return "inv-transfers";
+    }
+
+    @PostMapping("/Transfers")
+    public String saveTransfer(@RequestParam(required = false) String officeId, @RequestParam(required = false) String toOffice, @RequestParam(required = false) String movedOn,
+                               @RequestParam(required = false) String receivedBy, @RequestParam(required = false) String note,
+                               @RequestParam(name = "line_material", required = false) List<String> mat, @RequestParam(name = "line_qty", required = false) List<String> qty,
+                               @RequestParam(name = "line_batch", required = false) List<String> batch, RedirectAttributes ra) {
+        StockTransfer t = new StockTransfer();
+        t.fromOffice = Forms.id(officeId); t.toOffice = Forms.id(toOffice); t.movedOn = Optional.ofNullable(date(movedOn)).orElse(LocalDate.now());
+        t.receivedBy = cut(receivedBy, 120); t.note = cut(note, 300);
+        List<InventoryService.IssueLineInput> in = new ArrayList<>();
+        for (int k = 0; k < size(mat, qty); k++) in.add(new InventoryService.IssueLineInput(Forms.id(at(mat, k)), num(at(qty, k)), Forms.id(at(batch, k))));
+        try { inventory.transfer(t, in, user()); ra.addFlashAttribute("success", t.number + " saved: moved from " + inventory.placeName(t.fromOffice) + " to " + inventory.placeName(t.toOffice) + "."); }
+        catch (InventoryService.StockException ex) { ra.addFlashAttribute("error", ex.getMessage()); }
+        return "redirect:/Inventory/Transfers";
+    }
+
+    // ================================================================ Warehouse report: what was issued, to whom, at what price
+
+    public record WarehouseRow(StockIssue issue, Lookups.JobRef job, String place, int items, BigDecimal cost, BigDecimal markup, BigDecimal charged) {}
+    public record WarehouseSum(String label, BigDecimal cost, BigDecimal markup, BigDecimal charged) {}
+
+    @GetMapping("/WarehouseReport")
+    @Transactional(readOnly = true)
+    public String warehouseReport(@RequestParam(required = false) String from, @RequestParam(required = false) String to, Model model) {
+        LocalDate t = Optional.ofNullable(date(to)).orElse(LocalDate.now()), f = Optional.ofNullable(date(from)).orElse(t.withDayOfMonth(1));
+        List<StockIssue> list = issues.findByIssuedOnBetweenAndVoidedFalseOrderByIssuedOnAscIdAsc(f, t);
+        Map<Long, BigDecimal> cost = new HashMap<>(); Map<Long, Integer> n = new HashMap<>();
+        if (!list.isEmpty()) for (StockIssueLine l : issueLines.findByIssueIdIn(list.stream().map(i -> i.id).toList())) { cost.merge(l.issueId, l.getAmount(), BigDecimal::add); n.merge(l.issueId, 1, Integer::sum); }
+        Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
+        List<WarehouseRow> rows = new ArrayList<>();
+        Map<String, BigDecimal[]> sums = new LinkedHashMap<>();
+        BigDecimal toJobs = BigDecimal.ZERO, admin = BigDecimal.ZERO, markup = BigDecimal.ZERO;
+        for (StockIssue i : list) {
+            BigDecimal c = cost.getOrDefault(i.id, BigDecimal.ZERO), all = c.add(i.getMarkup());
+            Lookups.JobRef j = i.jobOrderId == null ? null : jobs.get(i.jobOrderId);
+            rows.add(new WarehouseRow(i, j, inventory.placeName(i.officeId), n.getOrDefault(i.id, 0), c, i.getMarkup(), all));
+            BigDecimal[] s = sums.computeIfAbsent(i.jobOrderId == null ? "Admin expense (no job order)" : j == null ? "Job order" : j.label(), k -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO});
+            s[0] = s[0].add(c); s[1] = s[1].add(i.getMarkup()); s[2] = s[2].add(all);
+            if (i.jobOrderId == null) admin = admin.add(c); else toJobs = toJobs.add(all);
+            markup = markup.add(i.getMarkup());
+        }
+        model.addAttribute("rows", rows);
+        model.addAttribute("sums", sums.entrySet().stream().map(e -> new WarehouseSum(e.getKey(), e.getValue()[0], e.getValue()[1], e.getValue()[2])).sorted(Comparator.comparing(WarehouseSum::charged).reversed()).toList());
+        model.addAttribute("toJobs", toJobs); model.addAttribute("admin", admin); model.addAttribute("markup", markup);
+        model.addAttribute("from", f); model.addAttribute("to", t);
+        model.addAttribute("activePage", "warehouse-report");
+        return "inv-warehouse-report";
     }
 
     // ================================================================ Tools & equipment

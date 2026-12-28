@@ -29,8 +29,10 @@ public class JobCrewService {
         this.links = links; this.employees = employees; this.jobOrders = jobOrders; this.lookups = lookups;
     }
 
-    /** One person on the crew; assignedBy is empty when only payroll put them on this job order. */
-    public record Member(Employee employee, LocalDateTime assignedAt, String assignedBy) {}
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobStaffRepository office;
+
+    /** One person on the crew; assignedBy is empty when only payroll put them on this job order. Office staff can be on many. */
+    public record Member(Employee employee, LocalDateTime assignedAt, String assignedBy, boolean office) {}
 
     /** Someone who can be added, with the job order they are on now (if any). */
     public record Candidate(Employee employee, Long jobId, String jobLabel) {}
@@ -46,8 +48,11 @@ public class JobCrewService {
         List<Member> out = new ArrayList<>();
         for (Employee e : employees.findAllById(byEmployee.keySet())) {
             EmployeeJob l = byEmployee.get(e.getId());
-            out.add(new Member(e, l.assignedAt, l.assignedBy));
+            out.add(new Member(e, l.assignedAt, l.assignedBy, false));
         }
+        Map<Long, com.asmsi.admin_system.entity.JobStaff> staff = new HashMap<>();
+        for (var s : office.findByJobOrderId(jobId)) if (!byEmployee.containsKey(s.employeeId)) staff.put(s.employeeId, s);
+        for (Employee e : employees.findAllById(staff.keySet())) out.add(new Member(e, staff.get(e.getId()).assignedAt, staff.get(e.getId()).assignedBy, true));
         out.sort(Comparator.comparing((Member m) -> m.employee().getFullName() == null ? "" : m.employee().getFullName(), String.CASE_INSENSITIVE_ORDER));
         return out;
     }
@@ -58,11 +63,13 @@ public class JobCrewService {
         Map<Long, Long> jobOf = new HashMap<>();
         for (EmployeeJob l : links.findAll()) if (l.jobOrderId != null) jobOf.put(l.employeeId, l.jobOrderId);
         Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
+        Set<Long> here = new HashSet<>();
+        for (var s : office.findByJobOrderId(jobId)) here.add(s.employeeId);
         List<Candidate> out = new ArrayList<>();
         for (Employee e : employees.findByActiveTrue()) {
             Long now = jobOf.get(e.getId());
-            if (jobId.equals(now)) continue;
-            Lookups.JobRef j = now == null ? null : jobs.get(now);
+            if (jobId.equals(now) || here.contains(e.getId())) continue;
+            Lookups.JobRef j = now == null || e.isOffice() ? null : jobs.get(now);
             out.add(new Candidate(e, now, j == null ? null : j.number()));
         }
         out.sort(Comparator.comparing((Candidate c) -> c.employee().getFullName() == null ? "" : c.employee().getFullName(), String.CASE_INSENSITIVE_ORDER));
@@ -83,6 +90,14 @@ public class JobCrewService {
         List<String> moved = new ArrayList<>();
         for (Employee e : employees.findAllById(employeeIds)) {
             if (!e.isActive()) continue;
+            if (e.isOffice()) {
+                if (office.findByJobOrderIdAndEmployeeId(jobId, e.getId()).isPresent()) continue;
+                var s = new com.asmsi.admin_system.entity.JobStaff();
+                s.jobOrderId = jobId; s.employeeId = e.getId(); s.assignedBy = by;
+                office.save(s);
+                added++;
+                continue;
+            }
             EmployeeJob l = current.getOrDefault(e.getId(), new EmployeeJob(e.getId(), null));
             if (jobId.equals(l.jobOrderId) && l.assignedAt != null) continue;
             if (l.jobOrderId != null && !jobId.equals(l.jobOrderId)) {
@@ -115,6 +130,11 @@ public class JobCrewService {
     /** Takes an employee off the crew; their pay is then charged to the office until they are put on a job order. */
     @Transactional
     public String remove(Long jobId, Long employeeId) {
+        var staff = office.findByJobOrderIdAndEmployeeId(jobId, employeeId).orElse(null);
+        if (staff != null) {
+            office.delete(staff);
+            return employees.findById(employeeId).map(Employee::getFullName).orElse("The employee");
+        }
         EmployeeJob l = links.findById(employeeId).filter(x -> jobId.equals(x.jobOrderId))
                 .orElseThrow(() -> new IllegalArgumentException("That person is not on this crew."));
         links.delete(l);
@@ -126,6 +146,7 @@ public class JobCrewService {
     public int release(Long jobId) {
         List<EmployeeJob> l = links.findByJobOrderId(jobId);
         links.deleteAll(l);
+        office.deleteAll(office.findByJobOrderId(jobId));
         return l.size();
     }
 }

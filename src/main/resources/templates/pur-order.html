@@ -72,11 +72,12 @@
 
       <section class="panel" th:unless="${#lists.isEmpty(receipts)}">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-box-arrow-in-down"></i>Deliveries received</h2></div>
-        <div class="table-wrap"><table class="data-table"><tbody>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Receipt</th><th>Date</th><th>DR / invoice</th><th>Received by</th><th></th></tr></thead><tbody>
           <tr th:each="r : ${receipts}" class="row-link" th:attr="data-href=@{/Inventory/StockReceiving/{id}(id=${r.id})}" th:classappend="${r.voided} ? ' row-void'">
             <td><a class="mono" th:href="@{/Inventory/StockReceiving/{id}(id=${r.id})}" th:text="${r.number}"></a></td>
             <td th:text="${#temporals.format(r.receivedOn, 'MMM d, yyyy')}"></td>
             <td th:text="${(r.drNumber != null ? 'DR ' + r.drNumber : '') + (r.invoiceNumber != null ? ' · SI ' + r.invoiceNumber : '')}"></td>
+            <td th:text="${r.receivedBy ?: (r.createdBy ?: '—')}"></td>
             <td><span th:if="${r.voided}" class="status status-rejected">Voided</span></td>
           </tr>
         </tbody></table></div>

@@ -20,6 +20,9 @@ public class StockMovement {
     @Column(name = "ref_no", length = 30) public String refNo;
     @Column(name = "job_order_id") public Long jobOrderId;
     @Column(length = 300) public String note;
+    @Column(name = "office_id") public Long officeId;
+    /** The batches it went into or came from: "B1 × 5, B2 × 3". */
+    @Column(length = 300) public String batches;
     @Column(name = "created_by", length = 120) public String createdBy;
     @Column(name = "created_at") public LocalDateTime createdAt = LocalDateTime.now();
 

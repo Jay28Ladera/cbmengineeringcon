@@ -29,7 +29,7 @@
         <div class="col-lg-8">
           <section class="panel h-100">
             <div class="panel-header">
-              <h2 class="panel-title"><i class="bi bi-calendar2-check"></i><span th:text="${'Leave in ' + year}"></span> <span class="count-badge" th:text="${pager.total}">0</span></h2>
+              <h2 class="panel-title"><i class="bi bi-calendar2-check"></i><span th:text="${show == 'pending' ? 'Waiting for approval' : 'Leave in ' + year}"></span> <span class="count-badge" th:text="${pager.total}">0</span></h2>
               <div class="seg seg-sm">
                 <a th:href="@{/HR/Leave(year=${year},show='all')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-ghost' : ' btn-outline'">All</a>
                 <a th:href="@{/HR/Leave(year=${year},show='pending')}" class="btn btn-sm" th:classappend="${show == 'pending'} ? ' btn-outline' : ' btn-ghost'" th:text="${'Pending (' + pendingCount + ')'}">Pending</a>
@@ -48,20 +48,25 @@
                       <div th:text="${r.kindLabel}"></div>
                       <div class="cell-sub"><span th:text="${l.paid ? 'Paid' : 'Without pay'}"></span><span th:if="${l.reason}" th:text="${' · ' + l.reason}"></span></div>
                     </td>
-                    <td class="text-nowrap">
-                      <span th:text="${#temporals.format(l.startDate, 'MMM d')}"></span><span th:if="${l.endDate != l.startDate}" th:text="${' – ' + #temporals.format(l.endDate, 'MMM d')}"></span>
+                    <td class="leave-dates">
+                      <span th:text="${#temporals.format(l.startDate, l.startDate.year == year ? 'MMM d' : 'MMM d, yyyy')}"></span><span th:if="${l.endDate != l.startDate}" th:text="${' – ' + #temporals.format(l.endDate, l.endDate.year == year ? 'MMM d' : 'MMM d, yyyy')}"></span>
                       <div class="cell-sub" th:if="${l.halfDay}">Half day</div>
+                      <div class="cell-sub flag-red" th:if="${r.shortNotice != null}" th:text="${'Filed ' + r.shortNotice + (r.shortNotice == 1 ? ' day' : ' days') + ' ahead'}"></div>
                     </td>
-                    <td class="money" th:text="${l.days.stripTrailingZeros().toPlainString()}"></td>
-                    <td>
+                    <td class="money"><span th:text="${l.days.stripTrailingZeros().toPlainString()}"></span><div class="cell-sub" th:if="${r.left() != null}" th:classappend="${r.over != null} ? ' flag-red'" th:text="${r.left().stripTrailingZeros().toPlainString() + ' left'}"></div></td>
+                    <td th:with="files=${certificates.get(l.id)}">
                       <span class="status" th:classappend="${l.status == 'APPROVED'} ? ' status-accepted' : (${l.status == 'PENDING'} ? ' status-new' : ' status-rejected')"
                             th:text="${l.status == 'APPROVED' ? 'Approved' : (l.status == 'PENDING' ? 'Pending' : (l.status == 'REJECTED' ? 'Rejected' : 'Cancelled'))}"></span>
                       <div class="cell-sub" th:if="${l.decidedBy != null and l.status != 'PENDING'}" th:text="${l.decidedBy + (l.decisionNote != null ? ' · ' + l.decisionNote : '')}"></div>
+                      <div class="cell-sub" th:if="${files != null or (r.certificateNeeded and l.pending)}"><a th:href="@{/Files/LEAVE/{id}(id=${l.id})}"><i class="bi bi-paperclip"></i><span th:text="${files != null ? files + (files == 1 ? ' file' : ' files') : 'Attach certificate'}"></span></a></div>
                     </td>
-                    <td class="actions text-nowrap">
+                    <td class="actions leave-acts">
                       <th:block th:if="${canApprove and l.pending}">
-                        <form class="d-inline" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post">
+                        <form class="d-inline" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post" th:attr="data-confirm=${r.over != null ? 'This is ' + r.over.stripTrailingZeros().toPlainString() + ' day(s) more than they have left. Approve all of it with pay?' : null},data-confirm-ok=${r.over != null ? 'Approve with pay' : null}">
                           <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2"></i>Approve</button>
+                        </form>
+                        <form class="d-inline" th:if="${r.over != null}" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post"><input type="hidden" name="withoutPay" value="true" />
+                          <button class="btn btn-sm btn-outline" type="submit">Approve without pay</button>
                         </form>
                         <form class="d-inline" th:action="@{/HR/Leave/{id}/reject(id=${l.id})}" method="post" data-confirm="Reject this leave?" data-confirm-ok="Reject" data-confirm-tone="danger">
                           <button class="btn btn-sm btn-outline" type="submit">Reject</button>
@@ -86,7 +91,7 @@
         <div class="col-lg-4" th:if="${access.contains('HR')}">
           <section class="panel">
             <div class="panel-header"><h2 class="panel-title"><i class="bi bi-plus-circle"></i>File leave</h2></div>
-            <form class="panel-body" th:action="@{/HR/Leave}" method="post">
+            <form class="panel-body" th:action="@{/HR/Leave}" method="post" data-leave-check th:attr="data-leave=${filingJson}">
               <div class="mb-3"><label class="form-label" for="lvEmp">Employee</label>
                 <select id="lvEmp" name="employeeId" class="form-select" required>
                   <option value="">Choose…</option>
@@ -100,8 +105,10 @@
                 <div class="col-6"><label class="form-label" for="lvStart">From</label><input id="lvStart" name="startDate" type="date" class="form-control" th:value="${today}" required /></div>
                 <div class="col-6"><label class="form-label" for="lvEnd">To</label><input id="lvEnd" name="endDate" type="date" class="form-control" /></div>
               </div>
+              <p class="leave-note mb-3" role="status" data-leave-note hidden></p>
               <div class="mb-3"><label class="oc-switch"><input type="checkbox" name="halfDay" value="true" /><span></span>Half day (one day only)</label></div>
               <div class="mb-3"><label class="form-label" for="lvReason">Reason</label><input id="lvReason" name="reason" class="form-control" maxlength="600" /></div>
+              <p class="form-hint" th:each="x : ${filingRules}" th:text="${x}"></p>
               <p class="form-hint">Sundays, rest days and holidays inside the dates are not counted. "Leave without pay" only records the absence.</p>
               <button class="btn btn-primary w-100" type="submit"><i class="bi bi-send"></i>File for approval</button>
             </form>
@@ -115,12 +122,12 @@
           <form class="d-flex align-items-center gap-2" th:action="@{/HR/Leave/credits/give-all}" method="post"
                 data-confirm="Give these days to every active employee who has no credits of this type for the year?" data-confirm-ok="Give credits">
             <input type="hidden" name="year" th:value="${year}" />
-            <select name="kind" class="form-select form-select-sm" aria-label="Leave type"><option th:each="k : ${creditKinds}" th:value="${k}" th:text="${kindLabels[k]}"></option></select>
+            <select name="kind" class="form-select form-select-sm" aria-label="Leave type"><option th:each="k : ${creditKinds}" th:value="${k}" th:selected="${k == 'VACATION'}" th:text="${kindLabels[k]}"></option></select>
             <input name="days" type="number" step="0.5" min="0.5" max="366" value="5" class="form-control form-control-sm" style="width:80px" aria-label="Days" />
             <button class="btn btn-sm btn-outline" type="submit">Give to everyone without</button>
           </form>
         </div>
-        <p class="form-hint px-3">Paid leave of these kinds can't be approved past the credits once credits are set for the employee. Each cell: credits (used / left). Credits are for one year: unused days aren't carried over or paid in cash.</p>
+        <p class="form-hint px-3">A blank cell follows the leave type's days per year (shown in grey). When a leave is more than what is left, the approver decides if it is with or without pay. Credits are for one year: unused days aren't carried over or paid in cash.</p>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Employee</th><th th:each="k : ${creditKinds}" th:text="${kindLabels[k]}"></th><th class="actions"></th></tr></thead>
@@ -129,7 +136,7 @@
                 <td><div class="cell-main" th:text="${c.employee.fullName}"></div><div class="cell-sub" th:text="${c.employee.position ?: ''}"></div></td>
                 <td th:each="k : ${creditKinds}">
                   <input th:name="${'c_' + k}" type="number" step="0.5" min="0" max="366" class="form-control form-control-sm" style="width:80px"
-                         th:value="${c.credit(k).signum() == 0 ? '' : c.credit(k).stripTrailingZeros().toPlainString()}" th:attr="form=${'cr' + c.employee.id},aria-label=${kindLabels[k]}" />
+                         th:value="${c.own(k) == null ? '' : c.own(k).stripTrailingZeros().toPlainString()}" th:attr="placeholder=${c.credit(k).signum() == 0 ? null : c.credit(k).stripTrailingZeros().toPlainString()},form=${'cr' + c.employee.id},aria-label=${kindLabels[k]}" />
                   <div class="cell-sub" th:if="${c.credit(k).signum() > 0 or c.usedOf(k).signum() > 0}"
                        th:text="${c.usedOf(k).stripTrailingZeros().toPlainString() + ' used / ' + c.left(k).stripTrailingZeros().toPlainString() + ' left'}"></div>
                 </td>
@@ -149,11 +156,12 @@
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Leave types</h2>
           <button type="button" class="btn btn-sm btn-outline" data-fill="kindDialog" data-title="Add leave type" data-f-paid="true" data-f-active="true"><i class="bi bi-plus-lg"></i>Add type</button></div>
         <div class="table-wrap"><table class="data-table">
-          <thead><tr><th>Leave</th><th>Pay</th><th>Credits</th><th class="num">Days per year</th><th class="actions"></th></tr></thead>
+          <thead><tr><th>Leave</th><th>Pay</th><th>Credits</th><th class="num">Days per year</th><th>Rules</th><th class="actions"></th></tr></thead>
           <tbody><tr th:each="k : ${kindRows}" th:classappend="${!k.active} ? ' row-void'">
             <td th:text="${k.label + (k.active ? '' : ' (hidden)')}"></td><td th:text="${k.paid ? 'Paid' : 'Without pay'}"></td><td th:text="${k.usesCredits ? 'Uses yearly credits' : 'No limit'}"></td>
             <td class="num" th:text="${k.daysPerYear != null ? k.daysPerYear.stripTrailingZeros().toPlainString() : '—'}"></td>
-            <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-fill="kindDialog" th:attr="data-title=${'Edit ' + k.label},data-f-code=${k.code},data-f-label=${k.label},data-f-paid=${k.paid},data-f-uses-credits=${k.usesCredits},data-f-days-per-year=${k.daysPerYear},data-f-active=${k.active}">Edit</button></td>
+            <td><div th:if="${k.notice > 0}" th:text="${'File ' + k.notice + ' days ahead'}"></div><div th:if="${k.certificateNeeded}">Certificate required</div></td>
+            <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-fill="kindDialog" th:attr="data-title=${'Edit ' + k.label},data-f-code=${k.code},data-f-label=${k.label},data-f-paid=${k.paid},data-f-uses-credits=${k.usesCredits},data-f-days-per-year=${k.daysPerYear},data-f-notice-days=${k.notice},data-f-needs-certificate=${k.certificateNeeded},data-f-active=${k.active}">Edit</button></td>
           </tr></tbody>
         </table></div>
       </section>
@@ -164,6 +172,8 @@
           <div class="dialog-body"><div class="row g-3">
             <div class="col-12"><label class="form-label" for="k1">Name</label><input id="k1" name="label" class="form-control" maxlength="80" required /></div>
             <div class="col-12"><label class="form-label" for="k2">Days per year</label><input id="k2" name="daysPerYear" type="number" step="0.5" min="0" max="366" class="form-control" /></div>
+            <div class="col-12"><label class="form-label" for="k3">File this many days ahead</label><input id="k3" name="noticeDays" type="number" step="1" min="0" max="90" class="form-control" /><div class="form-hint">0 = no notice needed. Shorter notice shows in red; the approver decides.</div></div>
+            <div class="col-12"><label class="oc-switch"><input type="checkbox" name="needsCertificate" value="true" /><span></span>Certificate required before approval</label></div>
             <div class="col-12"><label class="oc-switch"><input type="checkbox" name="paid" value="true" /><span></span>Paid leave</label></div>
             <div class="col-12"><label class="oc-switch"><input type="checkbox" name="usesCredits" value="true" /><span></span>Uses yearly credits</label></div>
             <div class="col-12"><label class="oc-switch"><input type="checkbox" name="active" value="true" /><span></span>Can be filed</label></div>

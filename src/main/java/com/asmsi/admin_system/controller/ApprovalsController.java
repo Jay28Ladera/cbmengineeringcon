@@ -95,6 +95,11 @@ public class ApprovalsController {
         if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.MRF_APPROVE)) elsewhere.add(new Elsewhere("Material requests", "bi-clipboard-plus", ((Number) wc[1]).longValue(), "/MaterialRequests?show=pending"));
         if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.OT_APPROVE)) elsewhere.add(new Elsewhere("Overtime", "bi-clock-history", ((Number) wc[2]).longValue(), "/HR/OtApprovals"));
         if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.LEAVE_APPROVE)) elsewhere.add(new Elsewhere("Leave", "bi-calendar2-check", ((Number) wc[3]).longValue(), "/HR/Leave?show=pending"));
+        if (mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.MRF_FINAL)) elsewhere.add(new Elsewhere("Material requests (final)", "bi-clipboard-check", ((Number) wc[4]).longValue(), "/MaterialRequests?show=pending"));
+        long loansWaiting = 0; boolean loanStep = false;
+        var loanSteps = List.of(com.asmsi.admin_system.service.FlowService.Step.LOAN_PM, com.asmsi.admin_system.service.FlowService.Step.LOAN_OM, com.asmsi.admin_system.service.FlowService.Step.LOAN_CEO);
+        for (int i = 0; i < 3; i++) if (mySteps.contains(loanSteps.get(i))) { loanStep = true; loansWaiting += ((Number) wc[5 + i]).longValue(); }
+        if (loanStep) elsewhere.add(new Elsewhere("Loans and cash advances", "bi-wallet2", loansWaiting, "/HR/Loans"));
         model.addAttribute("elsewhere", elsewhere);
         Set<String> steps = canvassApprovals.stepsFor(me);
         boolean pays = voucherService.canApprove(me);

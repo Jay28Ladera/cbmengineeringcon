@@ -11,6 +11,9 @@ public class StockReceiptLine {
     @Column(name = "material_id", nullable = false) public Long materialId;
     @Column(nullable = false, precision = 14, scale = 3) public BigDecimal qty;
     @Column(name = "unit_cost", nullable = false, precision = 14, scale = 2) public BigDecimal unitCost;
+    @Column(length = 80) public String brand;
+    @Column(name = "movement_id") public Long movementId;
+    @Column(length = 300) public String batches;
     public Long getId() { return id; }
     public BigDecimal getAmount() { return qty.multiply(unitCost).setScale(2, java.math.RoundingMode.HALF_UP); }
 }

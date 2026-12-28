@@ -38,6 +38,16 @@ public class HrEmployeeController {
         this.adjustments = adjustments; this.results = results; this.plans = plans; this.json = json;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.FlowService flows;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.EmployeeEvaluationRepository evaluations;
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.EmployeeJobRepository employeeJobs;
+
+    private static com.asmsi.admin_system.entity.User me() {
+        var a = SecurityContextHolder.getContext().getAuthentication();
+        return a != null && a.getPrincipal() instanceof com.asmsi.admin_system.entity.User u ? u : null;
+    }
+
     @GetMapping
     @Transactional
     public String list(Model model) throws Exception {
@@ -45,9 +55,11 @@ public class HrEmployeeController {
         List<Employee> all = payroll.sorted(employees.findAll());
         var settings = payroll.settings();
         boolean admin = isAdmin();
+        model.addAttribute("grades", evaluations.latest());
 
+        boolean showHistory = flows.seesRateHistory(me());
         Map<Long, List<EmployeeRateChange>> history = new HashMap<>();
-        for (EmployeeRateChange c : rateChanges.findAllByOrderByEffectiveDateDescIdDesc())
+        if (showHistory) for (EmployeeRateChange c : rateChanges.findAllByOrderByEffectiveDateDescIdDesc())
             history.computeIfAbsent(c.getEmployeeId(), k -> new ArrayList<>()).add(c);
 
         Map<String, Object> data = new LinkedHashMap<>();
@@ -65,6 +77,7 @@ public class HrEmployeeController {
             m.put("employmentStatus", e.getEmploymentStatus());
             m.put("workDays", e.getWorkDaysPerWeek());
             m.put("driver", e.isDriver());
+            m.put("workType", e.getWorkType());
             m.put("active", e.isActive());
             m.put("dateHired", e.getDateHired() == null ? null : e.getDateHired().toString());
             m.put("remarks", e.getRemarks());
@@ -91,6 +104,7 @@ public class HrEmployeeController {
                 m.put("tablePi", plain(com.asmsi.admin_system.payroll.Statutory.pagibig(basis).ee()));
                 m.put("tableBasis", plain(basis));
             }
+            if (!showHistory) { data.put(String.valueOf(e.getId()), m); continue; }
             List<Map<String, Object>> h = new ArrayList<>();
             for (EmployeeRateChange c : history.getOrDefault(e.getId(), List.of())) {
                 Map<String, Object> hm = new LinkedHashMap<>();
@@ -106,6 +120,7 @@ public class HrEmployeeController {
 
         long active = all.stream().filter(Employee::isActive).count();
         model.addAttribute("employees", all);
+        model.addAttribute("showRateHistory", showHistory);
         model.addAttribute("employeesJson", json.writeValueAsString(data).replace("</", "<\\/"));
         model.addAttribute("groups", payroll.groups());
         model.addAttribute("activeCount", active);
@@ -146,7 +161,7 @@ public class HrEmployeeController {
                        @RequestParam(defaultValue = "6") Integer workDaysPerWeek,
                        @RequestParam(defaultValue = "false") boolean driver,
                        @RequestParam(required = false) String otherInfo, @RequestParam(required = false) BigDecimal firstCutoffPercent,
-                       RedirectAttributes redirect) {
+                       @RequestParam(required = false) String workType, RedirectAttributes redirect) {
         boolean admin = isAdmin();
         Employee e = id == null ? new Employee() : employees.findById(id).orElse(null);
         if (e == null) { redirect.addFlashAttribute("error", "That employee no longer exists."); return "redirect:/HR/Employees"; }
@@ -179,6 +194,9 @@ public class HrEmployeeController {
         e.setOtherInfo(cut(otherInfo, 600));
         e.setRemarks(cut(remarks, 600));
         e.setActive(active || isNew);
+        if (workType != null) e.setWorkType(workType);
+        // office staff are not on one site crew: their pay is an admin expense, and they can be put on many job orders
+        if (e.isOffice() && e.getId() != null && employeeJobs.existsById(e.getId())) employeeJobs.deleteById(e.getId());
         if (!admin) {
             // HR and the PM can add people and keep their details; the rate is set by an administrator.
             if (isNew) { e.setRateType("DAILY"); e.setTaxStatus("REGULAR"); }
@@ -250,7 +268,7 @@ public class HrEmployeeController {
         if (blank(s)) return null;
         try { return LocalDate.parse(s.trim()); } catch (Exception ex) { return null; }
     }
-    /** Rates, contributions, tax status and rate history: administrators only (Carl and Joan). */
+    /** Rates, contributions and tax status: administrators only (Carl and Joan). Rate history: see FlowService.seesRateHistory. */
     static boolean isAdmin() {
         var a = SecurityContextHolder.getContext().getAuthentication();
         if (a == null) return false;
