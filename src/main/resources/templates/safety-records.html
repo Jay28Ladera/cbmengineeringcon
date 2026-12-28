@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Safety records')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Safety" th:data-title="${inspections ? 'Inspections' : 'Toolbox Meetings'}">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Safety</div><h1 class="page-title" th:text="${inspections ? 'Inspections' : 'Toolbox meetings'}"></h1>
+          <p class="page-sub" th:text="${inspections ? 'Inspect each site at least every 7 days while the work is in progress.' : 'The safety talks before work starts, and who attended.'}"></p></div>
+        <div class="page-actions"><a class="btn btn-ghost" th:if="${inspections and isAdmin}" th:href="@{/Admin/Settings(tab='defaults')}"><i class="bi bi-list-check"></i>Edit checklist</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-3"><form class="panel-body row g-2 align-items-end" th:action="@{/Safety/new}" method="get">
+        <input type="hidden" name="kind" th:value="${inspections ? 'INSPECTION' : 'TOOLBOX'}" />
+        <div class="col-md-8"><label class="form-label" for="sfJob" th:text="${inspections ? 'New inspection for' : 'New toolbox meeting for'}"></label>
+          <select id="sfJob" name="job" class="form-select" required><option value="">Choose the job order</option><option th:each="j : ${openJobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${jobId == j.id()}"></option></select></div>
+        <div class="col-md-4"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i><span th:text="${inspections ? 'Inspect' : 'Record meeting'}"></span></button></div>
+      </form></section>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><th:block th:text="${jobId != null and jobMap.get(jobId) != null ? jobMap.get(jobId).label() : 'All job orders'}"></th:block> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+          <a class="btn btn-sm btn-ghost" th:if="${jobId != null}" th:href="@{${inspections ? '/Safety/Inspections' : '/Safety/Toolbox'}}">Show all</a></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Date</th><th>Job order</th><th th:unless="${inspections}">Topic</th><th th:text="${inspections ? 'Result' : 'Attended'}"></th><th>By</th></tr></thead>
+          <tbody><tr th:each="s : ${rows}" class="row-link" th:attr="data-href=@{/JobOrders/safety/{id}(id=${s.id})}">
+            <td class="text-nowrap"><a th:href="@{/JobOrders/safety/{id}(id=${s.id})}" th:text="${#temporals.format(s.heldOn, 'MMM d, yyyy')}"></a></td>
+            <td th:text="${jobMap.get(s.jobOrderId) != null ? jobMap.get(s.jobOrderId).label() : '—'}"></td>
+            <td th:unless="${inspections}" th:text="${s.topic}"></td>
+            <td><span th:unless="${inspections}" th:text="${#lists.size(s.people)}"></span>
+              <span th:if="${inspections}" class="status" th:classappend="${s.unsafe > 0} ? 'status-rejected' : 'status-accepted'" th:text="${s.unsafe > 0 ? s.unsafe + ' unsafe' : 'All OK'}"></span></td>
+            <td class="small" th:text="${s.recordedBy}"></td></tr></tbody>
+        </table></div>
+        <p class="panel-body small text-muted mb-0" th:if="${full}">Showing the latest 300.</p>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi" th:classappend="${inspections} ? 'bi-clipboard-check' : 'bi-people'"></i></div><h3 th:text="${inspections ? 'No inspections yet' : 'No toolbox meetings yet'}"></h3><p>Choose a job order above to record the first one.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

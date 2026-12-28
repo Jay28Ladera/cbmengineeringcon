@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Safety')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Safety" data-title="Overview">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Safety</div><h1 class="page-title">Safety overview</h1><p class="page-sub">The safety of every open job order.</p></div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Issues/new(kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard or accident</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="kpi-grid mb-3">
+        <div class="kpi" th:classappend="${dueCount > 0} ? ' kpi-warn'"><div class="kpi-label">Inspections due<i class="bi bi-clipboard-check"></i></div><div class="kpi-value" th:text="${dueCount}">0</div><div class="kpi-note">not inspected for 7 days</div></div>
+        <a class="kpi" th:href="@{/Safety/Hazards}" th:classappend="${openCount > 0} ? ' kpi-warn'"><div class="kpi-label">Still unsafe<i class="bi bi-cone-striped"></i></div><div class="kpi-value" th:text="${openCount}">0</div><div class="kpi-note">hazards not yet fixed</div></a>
+        <a class="kpi" th:href="@{/Safety/Hazards}" th:classappend="${urgentCount > 0} ? ' kpi-warn'"><div class="kpi-label">Urgent<i class="bi bi-exclamation-octagon"></i></div><div class="kpi-value" th:text="${urgentCount}">0</div><div class="kpi-note">stop the work until fixed</div></a>
+        <a class="kpi" th:href="@{/Safety/Toolbox}"><div class="kpi-label">Toolbox meetings today<i class="bi bi-people"></i></div><div class="kpi-value" th:text="${talksToday}">0</div><div class="kpi-note" th:text="${workingCount + (workingCount == 1 ? ' job order' : ' job orders') + ' in progress'}"></div></a>
+      </div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-diagram-3"></i>Open job orders <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Job order</th><th>Last toolbox meeting</th><th>Last inspection</th><th>Still unsafe</th><th></th></tr></thead>
+          <tbody><tr th:each="r : ${rows}">
+            <td><a th:href="@{/JobOrders/{id}(id=${r.job().id()})} + '#safety'" th:text="${r.job().number()}"></a><div class="cell-sub" th:text="${r.job().project()}"></div>
+              <div class="cell-sub" th:text="${r.job().status() == 'IN_PROGRESS' ? 'In progress' : (r.job().status() == 'ON_HOLD' ? 'On hold' : 'Planned')}"></div></td>
+            <td class="text-nowrap" th:text="${r.toolbox() == null ? 'None yet' : (r.toolbox() == today ? 'Today' : #temporals.format(r.toolbox(), 'MMM d, yyyy'))}"></td>
+            <td class="text-nowrap"><span th:text="${r.inspected() == null ? 'None yet' : (r.inspected() == today ? 'Today' : #temporals.format(r.inspected(), 'MMM d, yyyy'))}"></span> <span class="status status-rejected" th:if="${r.due()}">Due</span></td>
+            <td><a th:if="${r.unsafe() > 0}" th:href="@{/Safety/Hazards(job=${r.job().id()})}" th:text="${r.unsafe()}"></a><span th:unless="${r.unsafe() > 0}">0</span> <span class="status status-rejected" th:if="${r.urgent()}">Urgent</span></td>
+            <td class="text-nowrap text-end"><a class="btn btn-sm btn-outline" th:href="@{/JobOrders/{id}(id=${r.job().id()},record='toolbox')} + '#safety'"><i class="bi bi-people"></i>Toolbox meeting</a>
+              <a class="btn btn-sm btn-primary" th:href="@{/JobOrders/{id}/safety/inspect(id=${r.job().id()})}"><i class="bi bi-clipboard-check"></i>Inspect</a></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-cone-striped"></i></div><h3>No open job orders</h3><p>Job orders that are planned, in progress or on hold are listed here.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

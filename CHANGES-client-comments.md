@@ -175,7 +175,12 @@ Every item of the workbook, by row. Where it differs from the sections above, th
   The approver sees where the email went, or that the employee has no address. It is sent also when the approver is the employee.
 
 ### Safety on job orders (rows 350, 354)
-Each job order has a **Safety** section for Engineering and Safety. There is no separate menu.
+Each job order has a **Safety** section for Engineering and Safety. The **Safety** menu puts all job orders together:
+- **Overview:** each open job order with its last toolbox meeting, last inspection (marked when due) and what is still unsafe.
+- **Toolbox Meetings**, **Inspections**, **Hazards & Accidents:** the lists, and where to record a new one.
+- Who sees it: everyone with Implementation access, so Engineering and Safety. Single pages can be switched off in Department Access.
+
+On the job order:
 - **Toolbox meeting:** date, topic, who attended (the crew is already ticked), photos or the signed sheet.
 - **Inspect:** a checklist answered OK, Not OK or N/A. Each "Not OK" needs what to fix and becomes a Safety problem on the job
   order until someone marks it resolved. People with job order access are notified.

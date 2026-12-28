@@ -89,7 +89,8 @@ public class JobOrderController {
     }
 
     @GetMapping("/{id}")
-    public String view(@PathVariable Long id, Model model) {
+    public String view(@PathVariable Long id, @RequestParam(required = false) String record, Model model) {
+        model.addAttribute("openToolbox", "toolbox".equals(record));
         var order = jobOrders.findWithDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
         model.addAttribute("jobOrder", order);
@@ -123,8 +124,7 @@ public class JobOrderController {
         model.addAttribute("safetyOpen", problems.stream().filter(i -> i.isOpen() && "SAFETY".equals(i.category)).toList());
         model.addAttribute("lastToolbox", safety.stream().filter(s -> !s.isInspection()).map(s -> s.heldOn).findFirst().orElse(null));
         model.addAttribute("lastInspection", inspected);
-        model.addAttribute("inspectionDue", "IN_PROGRESS".equals(order.getStatus())
-                && (inspected == null || inspected.isBefore(java.time.LocalDate.now().minusDays(JobSafetyController.INSPECT_EVERY_DAYS))));
+        model.addAttribute("inspectionDue", JobSafetyController.due(order.getStatus(), inspected));
         model.addAttribute("safetyTopics", JobSafetyController.TOPICS);
         model.addAttribute("jobClosed", closed);
         model.addAttribute("billingRequests", billingRequests.findByJobOrderIdOrderByIdDesc(id));

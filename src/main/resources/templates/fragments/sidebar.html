@@ -69,6 +69,22 @@
         </div>
       </li>
 
+      <li class="sidebar-group" th:if="${access.contains('IMPLEMENTATION')}">
+        <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmSafety"
+                title="Safety" aria-controls="cbmSafety"
+                th:attr="aria-expanded=${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards'}, activePage)}">
+          <i class="bi bi-cone-striped"></i><span class="sidebar-text">Safety</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
+        </button>
+        <div id="cbmSafety" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards'}, activePage)} ? ' show'">
+          <ul>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety'))}"><a th:href="@{/Safety}" class="sidebar-link" th:classappend="${activePage == 'safety'} ? ' active'"><span class="sidebar-text">Overview</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety/Toolbox'))}"><a th:href="@{/Safety/Toolbox}" class="sidebar-link" th:classappend="${activePage == 'safety-toolbox'} ? ' active'"><span class="sidebar-text">Toolbox Meetings</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety/Inspections'))}"><a th:href="@{/Safety/Inspections}" class="sidebar-link" th:classappend="${activePage == 'safety-inspections'} ? ' active'"><span class="sidebar-text">Inspections</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety/Hazards'))}"><a th:href="@{/Safety/Hazards}" class="sidebar-link" th:classappend="${activePage == 'safety-hazards'} ? ' active'"><span class="sidebar-text">Hazards &amp; Accidents</span></a></li>
+          </ul>
+        </div>
+      </li>
+
       <li th:unless="${access.contains('PURCHASING')}">
         <a th:href="@{/MaterialRequests}" class="sidebar-link" title="Material Requests" th:classappend="${activePage == 'material-requests'} ? ' active'">
           <i class="bi bi-clipboard-plus"></i><span class="sidebar-text">Material Requests</span>

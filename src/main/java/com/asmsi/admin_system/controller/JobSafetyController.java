@@ -25,6 +25,9 @@ public class JobSafetyController {
 
     /** While the work is going on, an inspection older than this shows as due. */
     static final int INSPECT_EVERY_DAYS = 7;
+    static boolean due(String jobStatus, LocalDate inspected) {
+        return "IN_PROGRESS".equals(jobStatus) && (inspected == null || inspected.isBefore(LocalDate.now().minusDays(INSPECT_EVERY_DAYS)));
+    }
 
     static final List<String> TOPICS = List.of("Wearing the right PPE", "Working at height", "Scaffolds and ladders", "Electrical safety, lockout and tagout", "Hot work and fire safety",
             "Handling refrigerant and gas cylinders", "Lifting and carrying", "Power tools", "Heat and drinking water", "Housekeeping", "What to do in an emergency");
@@ -88,7 +91,7 @@ public class JobSafetyController {
         model.addAttribute("items", settings.app().safetyItems());
         model.addAttribute("today", LocalDate.now());
         if (!model.containsAttribute("draft")) model.addAttribute("draft", Map.of());
-        model.addAttribute("activePage", "job-orders");
+        model.addAttribute("activePage", "safety-inspections");
         return "safety-inspection";
     }
 
@@ -151,7 +154,7 @@ public class JobSafetyController {
         model.addAttribute("r", r);
         model.addAttribute("jobOrder", job(r.jobOrderId));
         model.addAttribute("canRemove", mayRemove(r));
-        model.addAttribute("activePage", "job-orders");
+        model.addAttribute("activePage", r.isInspection() ? "safety-inspections" : "safety-toolbox");
         return "safety-record";
     }
 

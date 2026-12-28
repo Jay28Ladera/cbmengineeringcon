@@ -7,6 +7,7 @@
  *   - Sidebar collapse (desktop) and slide-in menu (mobile)
  *   - Breadcrumb in the top bar, read from <main data-section data-title>
  *   - <dialog> helpers: [data-open-dialog="id"], [data-close-dialog="id"], click outside to close
+ *       [data-open-now] on a dialog opens it with the page
  *   - Confirmation for any form with data-confirm="Message"
  *       optional: data-confirm-title, data-confirm-ok, data-confirm-tone="danger|success|primary"
  *   - Busy state on submit buttons, which also stops double submissions
@@ -188,6 +189,8 @@
 
   function onPage() {
     syncCrumbs();
+    var now = document.querySelector('dialog[data-open-now]'); // a link that leads straight to a form
+    if (now) { now.removeAttribute('data-open-now'); openDialog(now.id); }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onPage);
   else onPage();

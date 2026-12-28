@@ -9,7 +9,7 @@ import java.util.List;
  */
 public enum AccessModule {
     INQUIRY("Inquiry", "Client inquiries and quotations", "bi-inboxes", List.of("/Clients", "/Quotations", "/inquiries")),
-    IMPLEMENTATION("Implementation", "Job orders and subcontractors", "bi-diagram-3", List.of("/JobOrders", "/Implementation", "/Subcontractors")),
+    IMPLEMENTATION("Implementation", "Job orders, subcontractors and safety", "bi-diagram-3", List.of("/JobOrders", "/Implementation", "/Subcontractors", "/Safety")),
     PURCHASING("Purchasing", "Suppliers, canvasses, procurements", "bi-cart3", List.of("/Purchasing")),
     INVENTORY("Inventory", "Materials, stock, tools and equipment", "bi-boxes", List.of("/Inventory")),
     POS("Store POS", "Counter sales, shifts and store stock", "bi-shop", List.of("/POS")),

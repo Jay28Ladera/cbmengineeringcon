@@ -6,7 +6,7 @@
   <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
   <div class="main-content">
     <div th:replace="~{fragments/header :: header(${username})}"></div>
-    <main class="content-area content-narrow" th:fragment="page" data-section="Implementation" data-title="Safety inspection">
+    <main class="content-area content-narrow" th:fragment="page" data-section="Safety" data-title="Safety inspection">
       <div class="page-header"><div><div class="page-eyebrow" th:text="${jobOrder.jobOrderNumber}"></div><h1 class="page-title">Safety inspection</h1>
         <p class="page-sub">What is not OK is listed as a problem on the job order until it is fixed.</p></div>
         <div class="page-actions"><a class="btn btn-ghost" th:href="@{/JobOrders/{id}(id=${jobOrder.id})} + '#safety'"><i class="bi bi-arrow-left"></i>Job order</a></div></div>

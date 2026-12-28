@@ -16,6 +16,10 @@ public final class PortalPages {
         add("/JobOrders", "Job Orders");
         add("/JobOrders/SiteReports", "Site Reports");
         add("/Subcontractors", "Subcontractors");
+        add("/Safety", "Safety Overview");
+        add("/Safety/Toolbox", "Toolbox Meetings");
+        add("/Safety/Inspections", "Inspections");
+        add("/Safety/Hazards", "Hazards & Accidents");
         add("/Purchasing/Suppliers", "Suppliers");
         add("/Purchasing/Canvasses", "Canvasses");
         add("/Purchasing/Procurements", "Procurements");

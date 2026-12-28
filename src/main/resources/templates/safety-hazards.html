@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Hazards and accidents')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Safety" data-title="Hazards &amp; Accidents">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Safety</div><h1 class="page-title">Hazards and accidents</h1><p class="page-sub">Reported by anyone, or found in an inspection. Each stays open until someone writes what was done.</p></div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Issues/new(kind='SAFETY',job=${jobId})}"><i class="bi bi-plus-lg"></i>Report hazard or accident</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <nav class="seg-links px-3 pt-3" aria-label="Filter"><a th:href="@{/Safety/Hazards(job=${jobId})}" th:classappend="${show != 'all'} ? 'on'">Open</a><a th:href="@{/Safety/Hazards(show='all',job=${jobId})}" th:classappend="${show == 'all'} ? 'on'">All</a></nav>
+        <p class="px-3 pt-2 mb-0 small" th:if="${jobId != null and jobMap.get(jobId) != null}"><b th:text="${jobMap.get(jobId).label()}"></b> · <a th:href="@{/Safety/Hazards(show=${show})}">Show all job orders</a></p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Hazard or accident</th><th>Job order</th><th>Reported</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="i : ${rows}" class="row-link" th:attr="data-href=@{/Issues/{id}(id=${i.id})}">
+            <td><a th:href="@{/Issues/{id}(id=${i.id})}" th:text="${i.title}"></a> <span class="status status-rejected" th:if="${i.urgent and i.open}">Urgent</span></td>
+            <td th:text="${i.jobOrderId != null and jobMap.get(i.jobOrderId) != null ? jobMap.get(i.jobOrderId).label() : '—'}"></td>
+            <td class="small" th:text="${i.reportedBy + ', ' + #temporals.format(i.reportedAt, 'MMM d, yyyy')}"></td>
+            <td><span class="status" th:classappend="${i.open} ? 'status-sent' : 'status-accepted'" th:text="${i.open ? 'Open' : 'Resolved'}"></span></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-check2-circle"></i></div><h3>Nothing here</h3><p>Hazards and accidents that are reported will be listed here.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

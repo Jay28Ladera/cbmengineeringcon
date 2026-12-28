@@ -37,7 +37,7 @@
   <p class="panel-body small text-muted mb-0" th:if="${#lists.size(safety) > 15}" th:text="${'Showing the latest 15 of ' + #lists.size(safety) + '.'}"></p></div>
 </section>
 
-<dialog class="app-dialog" id="toolboxDialog" aria-labelledby="tbTitle" th:unless="${jobClosed}">
+<dialog class="app-dialog" id="toolboxDialog" th:attr="data-open-now=${openToolbox ? 'yes' : null}" aria-labelledby="tbTitle" th:unless="${jobClosed}">
   <form th:action="@{/JobOrders/{id}/safety/toolbox(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="1600">
     <header class="dialog-header"><div><h2 id="tbTitle">Toolbox meeting</h2><p>The safety talk before work starts.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="toolboxDialog"><i class="bi bi-x-lg"></i></button></header>
     <div class="dialog-body"><div class="row g-3">
