@@ -15,11 +15,12 @@ The office server exchanges changes with Neon every 10 seconds. Only **one** PC 
 - **First start:** the local database must be empty. It becomes a copy of the website's records.
 - **Same record changed on both sides before a sync:** the office's version wins. The website's version is kept in the
   table `sync_conflict_backup` in Neon.
-- **Stock and balances:** on-hand quantities and customer balances are single figures. If the same item moves on both
-  sides while there is no internet, the office's figure wins and the website's movement is missing from it. So use each
-  store and warehouse from **one side only**.
+- **Stock and balances:** when the same item or customer balance changes on both sides before a sync, both changes are
+  added up. Without internet each side only sees its own stock, so both can sell the last piece; the quantity then goes
+  below zero and needs a count. The average cost follows the office.
 - **Same code typed on both sides** (for example an item code): both records stay, but don't sync. *Admin > Settings >
-  System* shows how many; change one of the codes.
+  System* shows how many; change one of the codes. The same goes for an item first stocked
+  in the same store on both sides while there is no internet.
 - **Neon usage:** syncing every 10 seconds keeps Neon awake all day. `SYNC_INTERVAL_MS=600000` syncs every 10 minutes.
 - **Pictures and email** need internet.
 
