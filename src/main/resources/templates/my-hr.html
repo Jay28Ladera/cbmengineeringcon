@@ -14,7 +14,7 @@
         </div>
         <div class="page-actions" th:if="${employee}">
           <a class="btn btn-outline" target="_blank" rel="noopener" th:href="@{/employee-requests(type='LOAN',no=${employee.employeeNo})}"><i class="bi bi-cash-coin"></i>Loan or cash advance</a>
-          <button type="button" class="btn btn-outline" data-open-dialog="myOt"><i class="bi bi-clock-history"></i>File overtime</button>
+          <button type="button" class="btn btn-outline" data-open-dialog="myOt"><i class="bi bi-clock-history"></i>Overtime / night diff.</button>
           <button type="button" class="btn btn-primary" data-open-dialog="myLeave"><i class="bi bi-calendar2-plus"></i>File leave</button>
         </div>
       </div>
@@ -77,7 +77,7 @@
             <thead><tr><th>Date</th><th>Reason</th><th class="num">Hours</th><th>Status</th></tr></thead>
             <tbody><tr th:each="o : ${ot}">
               <td th:text="${#temporals.format(o.workDate, 'EEE, MMM d, yyyy')}"></td><td th:text="${o.reason ?: o.sourceLabel}"></td>
-              <td class="num" th:text="${o.hours.stripTrailingZeros().toPlainString()}"></td>
+              <td class="num text-nowrap" th:text="${o.hoursText}"></td>
               <td><span class="status" th:classappend="${o.status == 'APPROVED' ? 'status-accepted' : (o.pending ? 'status-new' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(o.status))}"></span></td>
             </tr></tbody>
           </table></div>
@@ -101,15 +101,16 @@
         </dialog>
         <dialog class="app-dialog app-dialog-sm" id="myOt" aria-labelledby="myOtTitle">
           <form th:action="@{/MyHR/overtime}" method="post">
-            <header class="dialog-header"><div><h2 id="myOtTitle">File overtime</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myOt"><i class="bi bi-x-lg"></i></button></header>
+            <header class="dialog-header"><div><h2 id="myOtTitle">File overtime or night differential</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myOt"><i class="bi bi-x-lg"></i></button></header>
             <div class="dialog-body"><div class="row g-3">
               <div class="col-6"><label class="form-label" for="mo1">Date</label><input id="mo1" type="date" name="workDate" class="form-control" th:value="${today}" required /></div>
-              <div class="col-6"><label class="form-label" for="mo2">OT hours</label><input id="mo2" type="number" name="hours" step="0.25" min="0.25" max="24" class="form-control" required /></div>
+              <div class="col-6"><label class="form-label" for="mo2">Overtime hours</label><input id="mo2" type="number" name="hours" step="0.25" min="0" max="24" class="form-control" /></div>
+              <div class="col-12"><label class="form-label" for="mo6">Night hours</label><input id="mo6" type="number" name="nightHours" step="0.25" min="0" max="8" class="form-control" /><div class="form-hint">Hours worked from 10 PM to 6 AM, for the night differential. Fill in the overtime hours, the night hours, or both.</div></div>
               <div class="col-6"><label class="form-label" for="mo3">From</label><input id="mo3" type="time" name="timeIn" class="form-control" /></div>
               <div class="col-6"><label class="form-label" for="mo4">To</label><input id="mo4" type="time" name="timeOut" class="form-control" /></div>
               <div class="col-12"><label class="form-label" for="mo5">Reason or project</label><input id="mo5" name="reason" class="form-control" maxlength="400" required /></div>
             </div></div>
-            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="myOt">Cancel</button><button type="submit" class="btn btn-primary">File overtime</button></footer>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="myOt">Cancel</button><button type="submit" class="btn btn-primary">File</button></footer>
           </form>
         </dialog>
       </th:block>

@@ -33,20 +33,22 @@
                 <td><div class="cell-main" th:text="${n}"></div><div class="cell-sub" th:text="${'First deduction ' + #temporals.format(d.startDate, 'MMM d, yyyy') + (d.requestedBy != null ? ' · filed by ' + d.requestedBy : '')}"></div></td>
                 <td><div th:text="${r.kindLabel()}"></div><div class="cell-sub" th:text="${d.description}"></div></td>
                 <td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(d.totalAmount, 1, 'COMMA', 2, 'POINT')}"></td>
-                <td class="money" th:text="${#numbers.formatDecimal(d.perCutoff, 1, 'COMMA', 2, 'POINT')}"></td>
+                <td class="money"><span th:text="${#numbers.formatDecimal(d.perCutoff, 1, 'COMMA', 2, 'POINT')}"></span><div class="cell-sub" th:text="${d.payments + (d.payments == 1 ? ' payment' : ' payments')}"></div></td>
                 <td class="small">
                   <div th:if="${d.pmBy}" th:text="${'PM ' + d.pmBy + ', ' + #temporals.format(d.pmAt, 'MMM d')}"></div>
                   <div th:if="${d.omBy}" th:text="${'OM ' + d.omBy + ', ' + #temporals.format(d.omAt, 'MMM d')}"></div>
                   <div th:if="${d.ceoBy}" th:text="${'CEO ' + d.ceoBy + ', ' + #temporals.format(d.ceoAt, 'MMM d')}"></div>
+                  <div class="pre-line text-muted" th:if="${d.approvalRemarks}" th:text="${d.approvalRemarks}"></div>
                   <div class="text-danger" th:if="${d.returnNote}" th:text="${d.returnedBy + ': ' + d.returnNote}"></div>
                   <a th:if="${hrAccess}" th:href="@{/Files/LOAN/{id}(id=${d.id})}"><i class="bi bi-paperclip"></i><span th:text="${(fileCounts.get(d.id) ?: 0) + ' file(s)'}"></span></a>
                 </td>
                 <td><span class="status" th:classappend="${d.stateClass}" th:text="${d.stateLabel}"></span></td>
                 <td class="actions">
                   <th:block th:if="${r.canDecide()}">
-                    <form class="d-inline" th:action="@{/HR/Loans/{id}/approve(id=${d.id})}" method="post"><button class="btn btn-sm btn-success" type="submit"><i class="bi bi-check2"></i>Approve</button></form>
+                    <button type="button" class="btn btn-sm btn-success" data-fill="loanApprove" th:attr="data-action=@{/HR/Loans/{id}/approve(id=${d.id})},data-title=${'Approve: ' + n}"><i class="bi bi-check2"></i>Approve</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-fill="loanReturn" data-title="Not approved" th:attr="data-f-id=${d.id}">Not approved</button>
                   </th:block>
+                  <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${r.why() != null}" th:text="${r.why()}"></div>
                   <button type="button" class="btn btn-sm btn-primary" th:if="${d.approved and hrAccess}" data-fill="loanRelease" data-title="Release" th:attr="data-f-id=${d.id},data-f-start-date=${d.startDate},data-f-date=${today}">Release</button>
                   <th:block th:if="${r.canEdit()}">
                     <button type="button" class="btn btn-sm btn-ghost" data-hr-edit-loan
@@ -123,8 +125,8 @@
               </div>
               <div class="col-12"><label class="form-label" for="loanDesc">Description</label><input class="form-control" name="description" id="loanDesc" maxlength="200" placeholder="e.g. Nozzle replacement" /></div>
               <div class="col-md-4"><label class="form-label" for="loanTotal">Total amount (₱)</label><input class="form-control" type="number" min="0" step="0.01" name="totalAmount" id="loanTotal" /><div class="form-hint" th:if="${payAccess}">Blank = no end (sinking fund only)</div></div>
-              <div class="col-md-4"><label class="form-label" for="loanPer">Per cut-off (₱)</label><input class="form-control" type="number" min="0.01" step="0.01" name="perCutoff" id="loanPer" /><div class="form-hint">Cash advance: blank = all on the next cut-off</div></div>
-              <div class="col-md-4"><label class="form-label" for="loanCutoffs">or in how many cut-offs</label><input class="form-control" type="number" min="1" max="240" step="1" name="cutoffs" id="loanCutoffs" /></div>
+              <div class="col-md-4"><label class="form-label" for="loanPer">Pay each cut-off (₱)</label><input class="form-control" type="number" min="0.01" step="0.01" name="perCutoff" id="loanPer" /><div class="form-hint">Cash advance: blank = all on the next cut-off</div></div>
+              <div class="col-md-4"><label class="form-label" for="loanCutoffs">or how many payments?</label><input class="form-control" type="number" min="1" max="240" step="1" name="cutoffs" id="loanCutoffs" /><div class="form-hint">One payment every cut-off, two a month. Not pesos.</div></div>
               <div class="col-md-4"><label class="form-label" for="loanStart">First deduction <span class="req">*</span></label><input class="form-control" type="date" name="startDate" id="loanStart" th:value="${today}" required /></div>
             </div>
             <div class="row g-3 mt-0">
@@ -137,6 +139,14 @@
             <button type="button" class="btn btn-ghost" data-close-dialog="loanDialog">Cancel</button>
             <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save</button>
           </footer>
+        </form>
+      </dialog>
+
+      <dialog class="app-dialog app-dialog-sm" id="loanApprove" aria-labelledby="loanApproveTitle">
+        <form method="post" th:action="@{/HR/Loans}">
+          <header class="dialog-header"><div><h2 id="loanApproveTitle" data-dialog-title>Approve</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="loanApprove"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><label class="form-label" for="loanApproveNote">Remarks (optional)</label><textarea class="form-control" id="loanApproveNote" name="note" rows="3" maxlength="400"></textarea></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="loanApprove">Cancel</button><button type="submit" class="btn btn-success"><i class="bi bi-check2"></i>Approve</button></footer>
         </form>
       </dialog>
 

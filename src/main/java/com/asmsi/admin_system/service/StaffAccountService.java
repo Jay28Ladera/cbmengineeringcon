@@ -141,12 +141,12 @@ public class StaffAccountService {
 
         boolean sent = email.sendPlainText(mail, "Activate your CBM portal account",
                 "Hello " + user.getName() + ",\n\n" +
-                "An account has been created for you on the CBM Engineering & Construction portal.\n" +
+                "An account has been created for you on the CBM Engineering portal.\n" +
                 "Your username is: " + user.getUsername() + "\n\n" +
                 "Open this link to choose your password and activate the account (it works once):\n" +
                 link + "\n\n" +
                 "If you weren't expecting this, please tell the CBM office.\n\n" +
-                "CBM Engineering & Construction");
+                "CBM Engineering");
 
         return new InviteResult(user.getName(), mail, user.getUsername(), link, sent, resent, linkedExisting);
     }

@@ -51,6 +51,7 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.JobCrewService crews;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.Lookups lookups;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.SafetyRecordRepository safetyRecords;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.IncidentReportRepository incidents;
     static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
@@ -115,12 +116,14 @@ public class JobOrderController {
         model.addAttribute("crew", crews.crew(id));
         boolean closed = "COMPLETED".equals(order.getStatus()) || "CANCELLED".equals(order.getStatus());
         model.addAttribute("crewCandidates", closed ? List.of() : crews.candidates(id));
+        subcontractors(id, closed, model);
         model.addAttribute("transferTargets", lookups.openJobOrders().stream().filter(j -> !j.id().equals(id)).toList());
         var problems = issues.findByJobOrderIdOrderByIdDesc(id);
         model.addAttribute("jobIssues", problems);
         var safety = safetyRecords.findByJobOrderIdOrderByHeldOnDescIdDesc(id);
         java.time.LocalDate inspected = safety.stream().filter(s -> s.isInspection()).map(s -> s.heldOn).findFirst().orElse(null);
         model.addAttribute("safety", safety);
+        model.addAttribute("incidents", incidents.findByJobOrderIdOrderByHappenedAtDescIdDesc(id));
         model.addAttribute("safetyOpen", problems.stream().filter(i -> i.isOpen() && "SAFETY".equals(i.category)).toList());
         model.addAttribute("lastToolbox", safety.stream().filter(s -> !s.isInspection()).map(s -> s.heldOn).findFirst().orElse(null));
         model.addAttribute("lastInspection", inspected);
@@ -162,6 +165,57 @@ public class JobOrderController {
             redirect.addFlashAttribute("error", "That job order status change is not allowed.");
         }
         return "redirect:/JobOrders/" + id;
+    }
+
+    // ------------------------------------------------------------------ subcontractors
+
+    /** link is null when only Accounting's subcontract puts them on this job order; contract is null when there is none yet. */
+    public record SubRow(com.asmsi.admin_system.inventory.Supplier supplier, com.asmsi.admin_system.entity.JobSubcon link, com.asmsi.admin_system.accounting.SubconContract contract) {}
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobSubconRepository jobSubcons;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.SubconContractRepository subcontracts;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.SupplierRepository suppliers;
+
+    private void subcontractors(Long id, boolean closed, Model model) {
+        var links = jobSubcons.findByJobOrderIdOrderByIdAsc(id);
+        java.util.Map<Long, com.asmsi.admin_system.accounting.SubconContract> agreed = new java.util.LinkedHashMap<>();
+        for (var c : subcontracts.findByJobOrderIdOrderByIdAsc(id)) if (!"CANCELLED".equals(c.status)) agreed.putIfAbsent(c.supplierId, c);
+        var all = lookups.supplierMap();
+        List<SubRow> rows = new java.util.ArrayList<>();
+        for (var l : links) if (all.get(l.supplierId) != null) rows.add(new SubRow(all.get(l.supplierId), l, agreed.remove(l.supplierId)));
+        agreed.forEach((s, c) -> { if (all.get(s) != null) rows.add(new SubRow(all.get(s), null, c)); });
+        var here = rows.stream().filter(r -> r.link() != null).map(r -> r.supplier().id).toList();
+        model.addAttribute("subcons", rows);
+        model.addAttribute("subconChoices", closed ? List.of() : suppliers.findByActiveTrueOrderByNameAsc().stream().filter(s -> s.isSubcon() && !here.contains(s.id)).toList());
+        model.addAttribute("wholeSubcon", rows.stream().anyMatch(r -> r.link() != null && r.link().wholeProject));
+    }
+
+    @PostMapping("/{id}/subcontractors")
+    @Transactional
+    public String addSubcontractor(@PathVariable Long id, @RequestParam(required = false) Long supplierId, @RequestParam(defaultValue = "PART") String covers,
+                                   @RequestParam(required = false) String scope, RedirectAttributes redirect) {
+        var order = jobOrders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
+        var s = supplierId == null ? null : suppliers.findById(supplierId).filter(com.asmsi.admin_system.inventory.Supplier::isSubcon).orElse(null);
+        boolean whole = "WHOLE".equals(covers);
+        String work = scope == null || scope.isBlank() ? null : scope.trim().substring(0, Math.min(600, scope.trim().length()));
+        String problem = "COMPLETED".equals(order.getStatus()) || "CANCELLED".equals(order.getStatus()) ? "This job order is already closed."
+                : s == null ? "Choose the subcontractor."
+                : jobSubcons.existsByJobOrderIdAndSupplierId(id, s.id) ? s.name + " is already on this job order."
+                : !whole && work == null ? "Write which part of the work they do." : null;
+        if (problem != null) redirect.addFlashAttribute("error", problem);
+        else {
+            var l = new com.asmsi.admin_system.entity.JobSubcon();
+            l.jobOrderId = id; l.supplierId = s.id; l.wholeProject = whole; l.scope = work; l.addedBy = auth.getCurrentUser().getName();
+            jobSubcons.save(l);
+            redirect.addFlashAttribute("success", s.name + " added. " + (whole ? "The whole project is subcontracted to them." : "They work beside your own crew."));
+        }
+        return "redirect:/JobOrders/" + id + "#crew";
+    }
+
+    @PostMapping("/{id}/subcontractors/{linkId}/remove")
+    @Transactional
+    public String removeSubcontractor(@PathVariable Long id, @PathVariable Long linkId, RedirectAttributes redirect) {
+        jobSubcons.findById(linkId).filter(l -> id.equals(l.jobOrderId)).ifPresent(l -> { jobSubcons.delete(l); redirect.addFlashAttribute("success", "Taken off this job order."); });
+        return "redirect:/JobOrders/" + id + "#crew";
     }
 
     // ------------------------------------------------------------------ crew

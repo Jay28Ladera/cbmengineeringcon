@@ -32,6 +32,16 @@ public class OtRequest {
     @Column(name = "filed_at") private LocalDateTime filedAt;
     /** Night-differential hours inside this overtime (from the logs). */
     @Column(name = "nd_hours", precision = 5, scale = 2) private BigDecimal ndHours;
+    /** The night hours were typed on the form: they count as filed, and the time logs leave them alone. */
+    @Column(name = "nd_filed") public Boolean ndFiled;
+    public boolean isNdFiled() { return Boolean.TRUE.equals(ndFiled); }
+    /** Night hours to show, e.g. "2.5"; empty when there are none. */
+    public String getNdText() { return ndHours == null || ndHours.signum() == 0 ? "" : ndHours.stripTrailingZeros().toPlainString(); }
+    /** "3 h", "3 h + 2 h night" or "2 h night". */
+    public String getHoursText() {
+        String ot = hours == null || hours.signum() == 0 ? "" : hours.stripTrailingZeros().toPlainString() + " h", nd = isNdFiled() && !getNdText().isEmpty() ? getNdText() + " h night" : "";
+        return ot.isEmpty() ? nd : nd.isEmpty() ? ot : ot + " + " + nd;
+    }
     /** Special project or override of the usual rules: only the General Manager (an administrator) decides. */
     @Column(name = "special") private Boolean special;
     @Column(name = "decided_by", length = 120) private String decidedBy;

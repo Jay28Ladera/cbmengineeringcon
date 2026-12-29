@@ -24,8 +24,8 @@ public class FlowService {
     public enum Step {
         QUOTE_CHECK("Checks quotations", "Operations Manager. Quotations go to this person first, then to the approver (General Manager).", Fallback.SKIPPED),
         JO_CREATE("Creates job orders and clears them to proceed", "QS or QA. Administrators can always do this.", Fallback.ANYONE),
-        MRF_APPROVE("Approves material requests (MRF), first approval", "Operations Manager. The request then goes to the CEO.", Fallback.ADMINS),
-        MRF_FINAL("Gives final approval on material requests (MRF)", "CEO. The QS can start the canvass after this.", Fallback.ADMINS),
+        MRF_APPROVE("Approves material requests (MRF)", "Project Manager or Operations Manager. Any one of them can approve.", Fallback.ADMINS),
+        MRF_FINAL("Gives final approval on material requests (MRF)", "Optional: the CEO. Leave everyone unticked and the first approval is enough.", Fallback.SKIPPED),
         BILLING_APPROVE("Approves client billings", "Leave everyone unticked to use the people who approve payment vouchers.", Fallback.ADMINS),
         OT_APPROVE("Approves overtime", "Project Manager, Operations Manager and HR. All of them are notified; any one can approve.", Fallback.ADMINS),
         LEAVE_APPROVE("Approves leave", "Operations Manager, HR or Project Manager. Any one of them can approve.", Fallback.ADMINS),

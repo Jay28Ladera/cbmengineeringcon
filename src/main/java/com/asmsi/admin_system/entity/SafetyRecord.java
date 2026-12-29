@@ -14,7 +14,9 @@ import java.util.List;
 @Table(name = "job_safety_record", indexes = @Index(columnList = "job_order_id"))
 public class SafetyRecord {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
+    /** 0 = a general meeting, not for one job order. */
     @Column(name = "job_order_id", nullable = false) public Long jobOrderId;
+    public static final Long GENERAL = 0L;
     /** TOOLBOX or INSPECTION */
     @Column(nullable = false, length = 12) public String kind;
     @Column(name = "held_on", nullable = false) public LocalDate heldOn;
@@ -35,6 +37,7 @@ public class SafetyRecord {
     }
 
     public Long getId() { return id; }
+    public boolean isGeneral() { return GENERAL.equals(jobOrderId); }
     public boolean isInspection() { return "INSPECTION".equals(kind); }
     public String getKindLabel() { return isInspection() ? "Safety inspection" : "Toolbox meeting"; }
     public int getUnsafe() { return unsafeCount == null ? 0 : unsafeCount; }

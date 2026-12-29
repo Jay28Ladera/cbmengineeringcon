@@ -17,25 +17,28 @@
       <section class="panel mb-3"><form class="panel-body row g-2 align-items-end" th:action="@{/Safety/new}" method="get">
         <input type="hidden" name="kind" th:value="${inspections ? 'INSPECTION' : 'TOOLBOX'}" />
         <div class="col-md-8"><label class="form-label" for="sfJob" th:text="${inspections ? 'New inspection for' : 'New toolbox meeting for'}"></label>
-          <select id="sfJob" name="job" class="form-select" required><option value="">Choose the job order</option><option th:each="j : ${openJobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${jobId == j.id()}"></option></select></div>
+          <select id="sfJob" name="job" class="form-select" required><option value="" th:text="${inspections ? 'Choose the job order' : 'Choose: general, or for one job order'}"></option>
+            <option value="0" th:unless="${inspections}">General meeting (not for one job order)</option>
+            <optgroup label="For one job order"><option th:each="j : ${openJobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${jobId == j.id()}"></option></optgroup></select></div>
         <div class="col-md-4"><button class="btn btn-primary" type="submit"><i class="bi bi-plus-lg"></i><span th:text="${inspections ? 'Inspect' : 'Record meeting'}"></span></button></div>
       </form></section>
       <section class="panel">
-        <div class="panel-header"><h2 class="panel-title"><th:block th:text="${jobId != null and jobMap.get(jobId) != null ? jobMap.get(jobId).label() : 'All job orders'}"></th:block> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+        <div class="panel-header"><h2 class="panel-title"><th:block th:text="${jobId != null and jobMap.get(jobId) != null ? jobMap.get(jobId).label() : (jobId == 0 ? 'General meetings' : 'All records')}"></th:block> <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
           <a class="btn btn-sm btn-ghost" th:if="${jobId != null}" th:href="@{${inspections ? '/Safety/Inspections' : '/Safety/Toolbox'}}">Show all</a></div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
           <thead><tr><th>Date</th><th>Job order</th><th th:unless="${inspections}">Topic</th><th th:text="${inspections ? 'Result' : 'Attended'}"></th><th>By</th></tr></thead>
           <tbody><tr th:each="s : ${rows}" class="row-link" th:attr="data-href=@{/JobOrders/safety/{id}(id=${s.id})}">
             <td class="text-nowrap"><a th:href="@{/JobOrders/safety/{id}(id=${s.id})}" th:text="${#temporals.format(s.heldOn, 'MMM d, yyyy')}"></a></td>
-            <td th:text="${jobMap.get(s.jobOrderId) != null ? jobMap.get(s.jobOrderId).label() : '—'}"></td>
+            <td th:text="${s.general ? 'General meeting' : (jobMap.get(s.jobOrderId) != null ? jobMap.get(s.jobOrderId).label() : '—')}"></td>
             <td th:unless="${inspections}" th:text="${s.topic}"></td>
             <td><span th:unless="${inspections}" th:text="${#lists.size(s.people)}"></span>
               <span th:if="${inspections}" class="status" th:classappend="${s.unsafe > 0} ? 'status-rejected' : 'status-accepted'" th:text="${s.unsafe > 0 ? s.unsafe + ' unsafe' : 'All OK'}"></span></td>
             <td class="small" th:text="${s.recordedBy}"></td></tr></tbody>
         </table></div>
         <p class="panel-body small text-muted mb-0" th:if="${full}">Showing the latest 300.</p>
-        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi" th:classappend="${inspections} ? 'bi-clipboard-check' : 'bi-people'"></i></div><h3 th:text="${inspections ? 'No inspections yet' : 'No toolbox meetings yet'}"></h3><p>Choose a job order above to record the first one.</p></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi" th:classappend="${inspections} ? 'bi-clipboard-check' : 'bi-people'"></i></div><h3 th:text="${inspections ? 'No inspections yet' : 'No toolbox meetings yet'}"></h3><p>Choose above to record the first one.</p></div>
       </section>
+      <th:block th:unless="${inspections}"><dialog th:replace="~{fragments/safety :: toolbox('/JobOrders/safety/toolbox', true)}"></dialog></th:block>
     </main>
   </div>
 </div>

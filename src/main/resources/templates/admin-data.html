@@ -11,7 +11,7 @@
         <div><div class="page-eyebrow">Administration</div><h1 class="page-title">Import &amp; Backup</h1>
           <p class="page-sub">Bring existing records in from Excel or CSV instead of typing them, and download a full copy of the data.</p></div>
       </div>
-      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${success}" class="alert alert-success mb-3 d-flex flex-wrap gap-2 align-items-center justify-content-between"><span th:text="${success}"></span><a class="btn btn-sm btn-success" th:if="${openPath}" th:href="@{${openPath}}"><span th:text="${openLabel}"></span> <i class="bi bi-arrow-right"></i></a></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
 
       <div class="row g-4">
@@ -26,7 +26,7 @@
               <ol class="small ps-3 mb-3">
                 <li>Download the template <a th:href="@{/Admin/Data/template/{k}(k=${kind.key})}"><i class="bi bi-download"></i> <span th:text="${'template-' + #strings.toLowerCase(kind.key) + '.csv'}"></span></a> and fill it in Excel (keep the header row; columns can be in any order, and unused ones can be deleted).</li>
                 <li>Save it as Excel (.xlsx) or CSV and upload it here.</li>
-                <li>Check the preview: nothing is saved until you confirm.</li>
+                <li>Check the list, then press <b>Import</b>. Nothing is saved before that.</li>
               </ol>
               <form th:action="@{/Admin/Data/import}" method="post" enctype="multipart/form-data" class="d-flex gap-2 align-items-end flex-wrap">
                 <input type="hidden" name="kind" th:value="${kind.key}" />
@@ -34,7 +34,7 @@
                 <button class="btn btn-primary" type="submit"><i class="bi bi-search"></i>Check file</button>
               </form>
               <div class="small text-muted mt-3" th:switch="${kind.key}">
-                <p class="mb-0" th:case="'MATERIALS'">Opening quantities go into stock at the unit cost given (net of VAT). Afterwards, bring their value into the books in <a th:href="@{/Accounting/Opening}">Accounting › Opening balances</a> › inventory.</p>
+                <p class="mb-0" th:case="'MATERIALS'">Location is one of your locations in Inventory (Head Office, Manila, Mandaue…). Replace the two sample rows with your own. Opening quantities go into stock at the unit cost given (net of VAT). Afterwards, bring their value into the books in <a th:href="@{/Accounting/Opening}">Accounting › Opening balances</a> › inventory.</p>
                 <p class="mb-0" th:case="'EMPLOYEES'">Rate type is DAILY or MONTHLY; contribution cutoff FIRST (26–10), SECOND (11–25) or BOTH; tax status REGULAR, MWE or NONE. Blank cells leave existing values as they are.</p>
                 <p class="mb-0" th:case="'OPENING'">Use the balances at the start date from your old books. Cash and bank balances can go here too (or use Accounting › Opening balances). Customer and supplier balances are posted as totals; enter open invoices and bills in Client Billing and Payables if you need them per client or supplier.</p>
                 <p class="mb-0" th:case="*">VAT registered and Subcontractor: Yes / No. EWT rate in % (1, 2, 5…). Payee type: Corporation or Individual.</p>

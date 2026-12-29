@@ -38,7 +38,7 @@ public class MaterialRequestController {
         this.lookups = lookups; this.access = access; this.auth = auth;
     }
 
-    private boolean seesAll(User u) { return service.canApprove(u) || access.forUser(u).can(AccessModule.PURCHASING); }
+    private boolean seesAll(User u) { return service.canApprove(u) || service.canNote(u) || access.forUser(u).can(AccessModule.PURCHASING); }
 
     private MaterialRequest find(Long id) {
         MaterialRequest r = requests.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -99,13 +99,31 @@ public class MaterialRequestController {
         model.addAttribute("job", r.jobOrderId == null ? null : lookups.jobMap().get(r.jobOrderId));
         model.addAttribute("canvass", r.canvassId == null ? null : canvasses.findById(r.canvassId).orElse(null));
         model.addAttribute("canEdit", canEdit);
+        model.addAttribute("canNote", r.notedBy == null && (r.isApproved() || r.canvassId != null) && service.canNote(me));
+        model.addAttribute("notQuoted", notQuoted(r, list));
+        model.addAttribute("ceoStep", service.hasFinalStep());
         model.addAttribute("canApprove", service.canDecide(r, me));
         model.addAttribute("waitingFor", r.isPending() ? service.waitingFor(r) : null);
         model.addAttribute("activePage", "material-requests");
         return "pur-request";
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobOrderRepository jobOrders;
+
+    /** Ids of the lines that are not in the job order's quotation, for the approver to see. Empty when there is no quotation to compare with. */
+    private Set<Long> notQuoted(MaterialRequest r, List<MaterialRequestItem> list) {
+        var job = r.jobOrderId == null ? null : jobOrders.findWithDetailsById(r.jobOrderId).orElse(null);
+        if (job == null || job.getQuotation() == null) return Set.of();
+        Set<Long> ids = new HashSet<>(); Set<String> names = new HashSet<>();
+        for (var q : job.getQuotation().getLineItems()) { if (q.getMaterialId() != null) ids.add(q.getMaterialId()); if (q.getDescription() != null) names.add(q.getDescription().trim().toLowerCase(Locale.ROOT)); }
+        Set<Long> out = new HashSet<>();
+        for (MaterialRequestItem i : list) if (!(i.materialId != null && ids.contains(i.materialId)) && !names.contains(i.description.trim().toLowerCase(Locale.ROOT))) out.add(i.id);
+        return out;
+    }
+
+    @SuppressWarnings("unchecked")
     private String form(MaterialRequest r, List<MaterialRequestItem> list, Model model) {
+        if (model.getAttribute("typedRequest") instanceof MaterialRequest t) { r = t; list = (List<MaterialRequestItem>) model.getAttribute("typedLines"); }
         model.addAttribute("r", r);
         model.addAttribute("items", list);
         model.addAttribute("jobOrders", lookups.openJobOrders());
@@ -132,10 +150,21 @@ public class MaterialRequestController {
         }
         try {
             service.file(r, Forms.id(jobOrderId), Forms.date(neededBy), notes, in, rem, auth.getCurrentUser());
-            ra.addFlashAttribute("success", r.number + " sent to the Operations Manager for approval, then the CEO. The QS has a copy.");
+            ra.addFlashAttribute("success", r.number + " sent to " + service.waitingFor(r) + " for approval. The QS has a copy.");
             return "redirect:/MaterialRequests/" + r.id;
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
+            MaterialRequest typed = new MaterialRequest(); // what was typed comes back, so nothing has to be entered again
+            typed.id = id; typed.number = r.number; typed.jobOrderId = Forms.id(jobOrderId); typed.neededBy = Forms.date(neededBy); typed.notes = notes;
+            List<MaterialRequestItem> lines = new ArrayList<>();
+            for (int i = 0; i < in.size(); i++) {
+                var l = in.get(i);
+                if (l.materialId() == null && (l.description() == null || l.description().isBlank()) && l.qty() == null) continue;
+                MaterialRequestItem it = new MaterialRequestItem();
+                it.materialId = l.materialId(); it.description = l.description(); it.qty = l.qty(); it.unit = l.unit(); it.remarks = rem.get(i);
+                lines.add(it);
+            }
+            ra.addFlashAttribute("typedRequest", typed); ra.addFlashAttribute("typedLines", lines);
             return id == null ? "redirect:/MaterialRequests/new" : "redirect:/MaterialRequests/" + id + "?edit=true";
         }
     }
@@ -146,8 +175,9 @@ public class MaterialRequestController {
         User me = auth.getCurrentUser();
         try {
             switch (action) {
-                case "approve" -> { service.decide(r, true, null, me); ra.addFlashAttribute("success", r.number + (r.isApproved() ? " approved. The QS can start the canvass." : " approved. It now goes to " + service.waitingFor(r) + " for final approval.")); }
+                case "approve" -> { service.decide(r, true, null, me); ra.addFlashAttribute("success", r.number + (r.isApproved() ? " approved. The QS notes it, and Purchasing can start the canvass." : " approved. It now goes to " + service.waitingFor(r) + " for final approval.")); }
                 case "return" -> { service.decide(r, false, note, me); ra.addFlashAttribute("success", r.number + " returned for revision."); }
+                case "note" -> { service.note(r, me); ra.addFlashAttribute("success", r.number + " noted."); }
                 case "cancel" -> { service.cancel(r, me); ra.addFlashAttribute("success", r.number + " cancelled."); }
                 case "canvass" -> {
                     if (!access.forUser(me).can(AccessModule.PURCHASING)) throw new IllegalStateException("You need Purchasing access to start a canvass.");

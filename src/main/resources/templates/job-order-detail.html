@@ -168,7 +168,39 @@
           <p class="small text-muted mb-0" th:if="${#lists.isEmpty(crew)}">No one is on this job order yet. Add the people who work on it.</p>
           <p class="small text-muted mb-0" th:unless="${#lists.isEmpty(crew)}">Their pay is charged to this job order when payroll is posted (Accounting › Payroll). A site employee is on one job order at a time. Office (admin) employees can be on several, and their pay stays an admin expense.</p>
         </div>
+        <div class="panel-header border-top">
+          <h3 class="panel-title"><i class="bi bi-person-workspace"></i>Subcontractors <span class="count-badge" th:text="${#lists.size(subcons)}">0</span></h3>
+          <div class="table-toolbar" th:unless="${jobClosed}">
+            <button type="button" class="btn btn-sm btn-outline" data-open-dialog="subconDialog"><i class="bi bi-plus-lg"></i>Add subcontractor</button></div>
+        </div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(subcons)}"><table class="data-table"><tbody>
+          <tr th:each="r : ${subcons}" th:with="s=${r.supplier()},l=${r.link()},k=${r.contract()}">
+            <td><div class="cell-main" th:text="${s.name}"></div><div class="cell-sub" th:text="${s.trade}"></div></td>
+            <td><span class="status" th:if="${l != null}" th:classappend="${l.wholeProject} ? 'status-new' : 'status-sent'" th:text="${l.wholeProject ? 'Whole project' : 'Part of the work'}"></span>
+              <div class="cell-sub" th:text="${l != null and l.scope != null ? l.scope : (k != null ? k.scope : '')}"></div></td>
+            <td class="small text-muted"><div th:if="${l != null}" th:text="${'Added by ' + l.addedBy + ', ' + #temporals.format(l.addedAt, 'MMM d, yyyy')}"></div>
+              <div th:text="${k != null ? 'Subcontract ' + k.number + ' in Accounting' : 'No subcontract in Accounting yet'}"></div></td>
+            <td class="actions"><form th:if="${l != null}" class="d-inline" th:action="@{/JobOrders/{id}/subcontractors/{l}/remove(id=${jobOrder.id},l=${l.id})}" method="post"
+                  th:attr="data-confirm=${'Take ' + s.name + ' off this job order? Their subcontract and billings stay in Accounting.'}" data-confirm-ok="Take off" data-confirm-tone="danger">
+              <button class="btn btn-sm btn-ghost btn-icon" type="submit" th:attr="aria-label=${'Take ' + s.name + ' off'}"><i class="bi bi-x-lg"></i></button></form></td>
+          </tr></tbody></table></div>
+        <div class="panel-body"><p class="small text-muted mb-0" th:text="${wholeSubcon ? 'The whole project is subcontracted. You can still add your own people to the crew above.' : (#lists.isEmpty(subcons) ? 'Add one when the whole project or a part of it is done by a subcontractor.' : 'Mixed: your own crew and subcontractors. The price and billings of a subcontractor are in Accounting › Subcon Billings.')}"></p></div>
       </section>
+
+      <dialog class="app-dialog app-dialog-sm" id="subconDialog" aria-labelledby="subconTitle" th:unless="${jobClosed}">
+        <form th:action="@{/JobOrders/{id}/subcontractors(id=${jobOrder.id})}" method="post">
+          <header class="dialog-header"><div><h2 id="subconTitle">Add subcontractor</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="subconDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <div class="mb-3"><label class="form-label" for="sc1">Subcontractor <span class="req">*</span></label><select id="sc1" name="supplierId" class="form-select" required><option value="">Choose…</option>
+              <option th:each="s : ${subconChoices}" th:value="${s.id}" th:text="${s.name + (s.trade != null ? ', ' + s.trade : '')}"></option></select>
+              <div class="form-hint">Not on the list? <a th:href="@{/Subcontractors}">Add them in Subcontractors</a> first.</div></div>
+            <div class="mb-3" role="radiogroup" aria-label="What they do"><label class="d-flex gap-2 align-items-center mb-1"><input type="radio" name="covers" value="PART" checked /> Part of the work, beside our own crew</label>
+              <label class="d-flex gap-2 align-items-center"><input type="radio" name="covers" value="WHOLE" /> The whole project</label></div>
+            <div><label class="form-label" for="sc2">Their work</label><textarea id="sc2" name="scope" class="form-control" rows="2" maxlength="600" placeholder="e.g. Electrical works, 2nd floor"></textarea></div>
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="subconDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Add</button></footer>
+        </form>
+      </dialog>
 
       <dialog class="app-dialog" id="crewDialog" aria-labelledby="crewTitle" th:unless="${#lists.isEmpty(crewCandidates)}">
         <form th:action="@{/JobOrders/{id}/crew(id=${jobOrder.id})}" method="post">

@@ -28,7 +28,7 @@
         <div data-ready hidden>
           <div class="field d-flex flex-wrap gap-3" role="radiogroup" aria-label="Request" th:with="t=${type ?: param.type?.toString()}">
             <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LEAVE" th:checked="${t != 'LOAN' and t != 'CASH_ADVANCE' and t != 'OVERTIME'}" /> Leave</label>
-            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="OVERTIME" th:checked="${t == 'OVERTIME'}" /> Overtime</label>
+            <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="OVERTIME" th:checked="${t == 'OVERTIME'}" /> Overtime or night differential</label>
             <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="CASH_ADVANCE" th:checked="${t == 'CASH_ADVANCE'}" /> Cash advance</label>
             <label class="d-flex gap-2 align-items-center"><input type="radio" name="type" value="LOAN" th:checked="${t == 'LOAN'}" /> Loan</label>
           </div>
@@ -45,7 +45,9 @@
           <div data-for="OVERTIME">
             <div class="row g-3 field">
               <div class="col-sm-6"><label class="form-label" for="lf11">Date <span class="req">*</span></label><input id="lf11" type="date" name="workDate" class="form-control" required th:value="${workDate}" /></div>
-              <div class="col-sm-6"><label class="form-label" for="lf12">OT hours <span class="req">*</span></label><input id="lf12" type="number" name="hours" class="form-control" min="0.25" max="24" step="0.25" required th:value="${hours}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf12">Overtime hours</label><input id="lf12" type="number" name="hours" class="form-control" min="0" max="24" step="0.25" th:value="${hours}" /></div>
+              <div class="col-sm-6"><label class="form-label" for="lf15">Night hours</label><input id="lf15" type="number" name="nightHours" class="form-control" min="0" max="8" step="0.25" th:value="${nightHours}" /><div class="form-hint">Hours worked from 10 PM to 6 AM, for the night differential. Leave blank if none.</div></div>
+              <div class="col-12 form-hint mt-1">Fill in the overtime hours, the night hours, or both.</div>
               <div class="col-sm-6"><label class="form-label" for="lf13">From</label><input id="lf13" type="time" name="timeIn" class="form-control" th:value="${timeIn}" /></div>
               <div class="col-sm-6"><label class="form-label" for="lf14">To</label><input id="lf14" type="time" name="timeOut" class="form-control" th:value="${timeOut}" /></div>
             </div>
@@ -53,7 +55,8 @@
           <div data-for="CASH_ADVANCE LOAN">
             <div class="row g-3 field">
               <div class="col-sm-6"><label class="form-label" for="lf8">Amount (₱) <span class="req">*</span></label><input id="lf8" type="number" name="amount" class="form-control" min="1" max="1000000" step="0.01" required th:value="${amount}" /></div>
-              <div class="col-sm-6" data-for="LOAN"><label class="form-label" for="lf9">Pay back in how many cut-offs <span class="req">*</span></label><input id="lf9" type="number" name="cutoffs" class="form-control" min="1" max="48" step="1" required th:value="${cutoffs}" /><div class="form-hint" data-per></div></div>
+              <div class="col-sm-6" data-for="LOAN"><label class="form-label" for="lf9">How many times will you pay? <span class="req">*</span></label><input id="lf9" type="number" name="cutoffs" class="form-control" min="1" max="48" step="1" required th:value="${cutoffs}" placeholder="e.g. 10" /><div class="form-hint">Number of payments, not pesos. One payment every cut-off, two a month. Up to 48.</div></div>
+              <p class="col-12 loan-plan mb-0" data-for="LOAN" data-per role="status"></p>
             </div>
             <p class="form-hint" data-for="CASH_ADVANCE">A cash advance is deducted in full on the next cut-off after it is released.</p>
           </div>

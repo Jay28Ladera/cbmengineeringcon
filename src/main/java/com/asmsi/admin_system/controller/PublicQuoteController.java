@@ -53,7 +53,7 @@ public class PublicQuoteController {
                          HttpServletRequest request, RedirectAttributes redirect) {
         try {
             workflow.clientAccept(token, clientName, clientTitle, signatureData, signedCopy, agree, ip(request), request.getHeader("User-Agent"));
-            redirect.addFlashAttribute("success", "Thank you. Your acceptance has been sent to CBM Engineering & Construction. We will contact you about the next steps.");
+            redirect.addFlashAttribute("success", "Thank you. Your acceptance has been sent to CBM Engineering. We will contact you about the next steps.");
         } catch (IllegalArgumentException | IllegalStateException | java.io.IOException e) {
             redirect.addFlashAttribute("error", e.getMessage());
             redirect.addFlashAttribute("clientName", clientName);
@@ -69,7 +69,7 @@ public class PublicQuoteController {
                           HttpServletRequest request, RedirectAttributes redirect) {
         try {
             workflow.clientDecline(token, clientName, reason, ip(request), request.getHeader("User-Agent"));
-            redirect.addFlashAttribute("success", "Thank you for letting us know. Your answer has been sent to CBM Engineering & Construction.");
+            redirect.addFlashAttribute("success", "Thank you for letting us know. Your answer has been sent to CBM Engineering.");
         } catch (IllegalArgumentException | IllegalStateException e) {
             redirect.addFlashAttribute("error", e.getMessage());
         }

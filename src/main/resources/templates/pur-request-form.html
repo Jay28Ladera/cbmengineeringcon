@@ -11,7 +11,7 @@
         <div>
           <div class="page-eyebrow"><a th:href="@{/MaterialRequests}">Material requests</a></div>
           <h1 class="page-title" th:text="${r.id == null ? 'New material request' : 'Edit ' + r.number}"></h1>
-          <p class="page-sub">It goes to the Operations Manager, then the CEO, for approval. The QS gets a copy.</p>
+          <p class="page-sub">The Project Manager or Operations Manager approves it, the QS notes it, then Purchasing canvasses. You can ask for items that are not in the list or not in the quotation: type them under Description.</p>
         </div>
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
@@ -29,18 +29,18 @@
           <thead><tr><th style="width:26%">Material</th><th>Description</th><th style="width:100px" class="num">Qty</th><th style="width:90px">Unit</th><th style="width:24%">Brand / details</th><th style="width:44px"></th></tr></thead>
           <tbody>
             <tr th:each="l : ${items}">
-                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">Not in the list, type it →</option>
                   <option th:each="m : ${materials}" th:value="${m.id}" th:selected="${m.id == l.materialId}" th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
-                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description" th:value="${l.description}" /></td>
-                <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity" th:value="${l.qty.stripTrailingZeros().toPlainString()}" /></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description" placeholder="Item name and size" th:value="${l.description}" /></td>
+                <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity" th:value="${l.qty != null ? l.qty.stripTrailingZeros().toPlainString() : ''}" /></td>
                 <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" th:value="${l.unit}" /></td>
                 <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details" th:value="${l.remarks}" /></td>
                 <td><button type="button" class="btn btn-sm btn-ghost btn-icon" data-remove-line aria-label="Remove"><i class="bi bi-x-lg"></i></button></td>
             </tr>
             <tr th:if="${#lists.isEmpty(items)}">
-                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">Not in the list, type it →</option>
                   <option th:each="m : ${materials}" th:value="${m.id}"  th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
-                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description"  /></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description" placeholder="Item name and size"  /></td>
                 <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity"  /></td>
                 <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" value="pc" /></td>
                 <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details"  /></td>
@@ -48,9 +48,9 @@
             </tr>
           </tbody>
           <template><tr>
-                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">— not in inventory —</option>
+                <td><select name="line_material" class="form-select form-select-sm material-pick" aria-label="Material"><option value="">Not in the list, type it →</option>
                   <option th:each="m : ${materials}" th:value="${m.id}"  th:attr="data-unit=${m.unit},data-name=${m.name}" th:text="${m.code + ' · ' + m.name}"></option></select></td>
-                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description"  /></td>
+                <td><input name="line_desc" class="form-control form-control-sm" maxlength="200" aria-label="Description" placeholder="Item name and size"  /></td>
                 <td><input name="line_qty" class="form-control form-control-sm num" inputmode="decimal" aria-label="Quantity"  /></td>
                 <td><input name="line_unit" class="form-control form-control-sm" maxlength="20" aria-label="Unit" value="pc" /></td>
                 <td><input name="line_remarks" class="form-control form-control-sm" maxlength="200" aria-label="Brand or details"  /></td>

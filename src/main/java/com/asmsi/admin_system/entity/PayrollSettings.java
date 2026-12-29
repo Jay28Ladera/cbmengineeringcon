@@ -48,7 +48,7 @@ public class PayrollSettings {
     @Column(name = "withhold_tax") private Boolean withholdTax = Boolean.FALSE;
     /** When an employee's SSS / PhilHealth / Pag-IBIG amount is blank, compute it from the contribution tables. */
     @Column(name = "auto_contributions") private Boolean autoContributions = Boolean.FALSE;
-    @Column(name = "company_name", length = 160) private String companyName = "CBM Engineering & Construction";
+    @Column(name = "company_name", length = 160) private String companyName = "CBM Engineering";
 
     public Long getId() { return id; }
     public BigDecimal getOtMultiplier() { return otMultiplier; }
@@ -83,7 +83,8 @@ public class PayrollSettings {
     public void setOtBlockMinutes(Integer v) { otBlockMinutes = v; }
     public boolean isOtFromLogs() { return otFromLogs == null || otFromLogs; }
     public void setOtFromLogs(Boolean v) { otFromLogs = v; }
-    public String getCompanyName() { return companyName; }
+    /** The name saved before CBM dropped "& Construction" from its papers counts as the new one, on the website and the office server alike. */
+    public String getCompanyName() { return "CBM Engineering & Construction".equalsIgnoreCase(companyName == null ? "" : companyName.trim()) ? "CBM Engineering" : companyName; }
     public void setCompanyName(String v) { companyName = v; }
     public boolean isHolidayNeedsAttendance() { return holidayNeedsAttendance == null || holidayNeedsAttendance; }
     public void setHolidayNeedsAttendance(Boolean v) { holidayNeedsAttendance = v; }

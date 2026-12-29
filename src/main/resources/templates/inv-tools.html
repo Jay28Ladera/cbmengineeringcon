@@ -41,7 +41,7 @@
               <td>
                 <th:block th:if="${o}"><div th:text="${o.issuedTo}"></div><div class="cell-sub"><span th:text="${r.job() != null ? r.job().label + ' · ' : ''}"></span><span th:text="${'since ' + #temporals.format(o.issuedOn, 'MMM d')}"></span>
                   <span th:if="${o.expectedReturn}" th:classappend="${o.overdue} ? ' text-danger fw-semibold'" th:text="${' · due ' + #temporals.format(o.expectedReturn, 'MMM d')}"></span></div></th:block>
-                <span th:unless="${o}" th:text="${t.location ?: '—'}"></span>
+                <div th:unless="${o}" th:with="at=${t.officeId != null and placeMap[t.officeId] != null ? placeMap[t.officeId].name : null}"><div th:text="${at ?: (t.location ?: '—')}"></div><div class="cell-sub" th:if="${at != null and t.location != null}" th:text="${t.location}"></div></div>
               </td>
               <td th:text="${#strings.replace(t.condition, '_', ' ')}"></td>
               <td th:classappend="${t.maintenanceDue} ? ' text-danger fw-semibold'" th:text="${t.nextMaintenance != null ? #temporals.format(t.nextMaintenance, 'MMM d, yyyy') : '—'}"></td>
@@ -51,7 +51,7 @@
                 <div class="dropdown d-inline-block">
                   <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><i class="bi bi-three-dots"></i></button>
                   <ul class="dropdown-menu dropdown-menu-end">
-                    <li><button class="dropdown-item" type="button" data-fill="toolDialog" th:attr="data-title=${'Edit ' + t.tag},data-f-id=${t.id},data-f-tag=${t.tag},data-f-name=${t.name},data-f-category=${t.category},data-f-brand-model=${t.brandModel},data-f-serial-number=${t.serialNumber},data-f-purchase-date=${t.purchaseDate},data-f-cost=${t.cost},data-f-condition=${t.condition},data-f-location=${t.location},data-f-next-maintenance=${t.nextMaintenance},data-f-status=${t.status},data-f-notes=${t.notes}"><i class="bi bi-pencil"></i>Edit</button></li>
+                    <li><button class="dropdown-item" type="button" data-fill="toolDialog" th:attr="data-title=${'Edit ' + t.tag},data-f-id=${t.id},data-f-tag=${t.tag},data-f-name=${t.name},data-f-category=${t.category},data-f-brand-model=${t.brandModel},data-f-serial-number=${t.serialNumber},data-f-purchase-date=${t.purchaseDate},data-f-cost=${t.cost},data-f-condition=${t.condition},data-f-office-id=${t.officeId},data-f-location=${t.location},data-f-next-maintenance=${t.nextMaintenance},data-f-status=${t.status},data-f-notes=${t.notes}"><i class="bi bi-pencil"></i>Edit</button></li>
                     <li><a class="dropdown-item" th:href="@{/Inventory/ToolsAndEquipments(history=${t.id})}"><i class="bi bi-clock-history"></i>History</a></li>
                   </ul>
                 </div>
@@ -71,11 +71,12 @@
             <div class="col-md-4"><label class="form-label" for="t3">Category</label><input id="t3" name="category" class="form-control" maxlength="80" list="toolCats" /><datalist id="toolCats"><option>Power tools</option><option>Hand tools</option><option>Testing &amp; measuring</option><option>Welding</option><option>Access (ladders, scaffolds)</option><option>Vehicles</option><option>Safety gear</option></datalist></div>
             <div class="col-md-4"><label class="form-label" for="t4">Brand / model</label><input id="t4" name="brandModel" class="form-control" maxlength="120" /></div>
             <div class="col-md-4"><label class="form-label" for="t5">Serial no.</label><input id="t5" name="serialNumber" class="form-control" maxlength="80" /></div>
-            <div class="col-md-4"><label class="form-label" for="t6">Location</label><input id="t6" name="location" class="form-control" maxlength="120" placeholder="e.g. Tool room" /></div>
-            <div class="col-md-3"><label class="form-label" for="t7">Purchase date</label><input id="t7" type="date" name="purchaseDate" class="form-control" /></div>
-            <div class="col-md-3"><label class="form-label" for="t8">Cost (₱)</label><input id="t8" name="cost" class="form-control" inputmode="decimal" /></div>
-            <div class="col-md-3"><label class="form-label" for="t9">Condition</label><select id="t9" name="condition" class="form-select"><option value="GOOD">Good</option><option value="FAIR">Fair</option><option value="NEEDS_REPAIR">Needs repair</option></select></div>
-            <div class="col-md-3"><label class="form-label" for="t10">Next maintenance</label><input id="t10" type="date" name="nextMaintenance" class="form-control" /></div>
+            <div class="col-md-4"><label class="form-label" for="t13">Location</label><select id="t13" name="officeId" class="form-select"><option value="">Choose…</option><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select></div>
+            <div class="col-md-4"><label class="form-label" for="t6">Room or shelf</label><input id="t6" name="location" class="form-control" maxlength="120" placeholder="e.g. Tool room" /></div>
+            <div class="col-md-4"><label class="form-label" for="t7">Purchase date</label><input id="t7" type="date" name="purchaseDate" class="form-control" /></div>
+            <div class="col-md-4"><label class="form-label" for="t8">Cost (₱)</label><input id="t8" name="cost" class="form-control" inputmode="decimal" /></div>
+            <div class="col-md-4"><label class="form-label" for="t9">Condition</label><select id="t9" name="condition" class="form-select"><option value="GOOD">Good</option><option value="FAIR">Fair</option><option value="NEEDS_REPAIR">Needs repair</option></select></div>
+            <div class="col-md-4"><label class="form-label" for="t10">Next maintenance</label><input id="t10" type="date" name="nextMaintenance" class="form-control" /></div>
             <div class="col-md-4"><label class="form-label" for="t11">Status</label><select id="t11" name="status" class="form-select"><option value="AVAILABLE">Available</option><option value="MAINTENANCE">In maintenance</option><option value="RETIRED">Retired</option></select><div class="form-hint">Issued / returned is set by those buttons.</div></div>
             <div class="col-md-8"><label class="form-label" for="t12">Notes</label><input id="t12" name="notes" class="form-control" maxlength="600" /></div>
           </div></div>

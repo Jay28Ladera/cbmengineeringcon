@@ -24,14 +24,15 @@
       <div class="alert alert-warning mb-3" th:if="${r.returnNote}"><b th:text="${'Revision: returned by ' + r.decidedBy + ':'}"></b> <span class="pre-line" th:text="${r.returnNote}"></span></div>
 
       <div class="next-step" th:if="${r.pending}">
-        <div><div class="label" th:text="${r.checked ? 'Waiting for the CEO' : 'Waiting for the Operations Manager'}"></div><div class="text" th:text="${(r.checkedBy != null ? 'First approval by ' + r.checkedBy + '. ' : '') + 'Now with ' + waitingFor + '.' + (r.checked ? ' The QS can start the canvass after this.' : ' It goes to the CEO after this.')}"></div></div>
+        <div><div class="label" th:text="${r.checked and ceoStep ? 'Waiting for the CEO' : 'Waiting for the PM or Operations Manager'}"></div><div class="text" th:text="${(r.checkedBy != null ? 'First approval by ' + r.checkedBy + '. ' : '') + 'Now with ' + waitingFor + '.' + (ceoStep and !r.checked ? ' It goes to the CEO after this.' : ' The QS notes it after this, then Purchasing canvasses.')}"></div></div>
         <div class="doc-actions" th:if="${canApprove}">
           <button type="button" class="btn btn-outline" data-open-dialog="mrfReturn"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
           <form th:action="@{/MaterialRequests/{id}/approve(id=${r.id})}" method="post"><button class="btn btn-success" type="submit"><i class="bi bi-check2-circle"></i>Approve</button></form>
         </div>
       </div>
       <div class="next-step" th:if="${r.approved}">
-        <div><div class="label">Approved</div><div class="text" th:text="${'Approved by ' + (r.checkedBy != null and r.checkedBy != r.decidedBy ? r.checkedBy + ' and ' : '') + r.decidedBy + ' on ' + #temporals.format(r.decidedAt, 'MMM d, h:mm a') + '. Ready to canvass.'}"></div></div>
+        <div><div class="label">Approved</div><div class="text" th:text="${'Approved by ' + (r.checkedBy != null and r.checkedBy != r.decidedBy ? r.checkedBy + ' and ' : '') + r.decidedBy + ' on ' + #temporals.format(r.decidedAt, 'MMM d, h:mm a') + '. ' + (r.notedBy != null ? 'Noted by ' + r.notedBy + '. ' : '') + 'Ready to canvass.'}"></div></div>
+        <form th:if="${canNote}" class="ms-auto" th:action="@{/MaterialRequests/{id}/note(id=${r.id})}" method="post"><button class="btn btn-outline" type="submit"><i class="bi bi-check2"></i>Noted (QS)</button></form>
         <form th:if="${access.contains('PURCHASING')}" th:action="@{/MaterialRequests/{id}/canvass(id=${r.id})}" method="post"><button class="btn btn-primary" type="submit"><i class="bi bi-clipboard-data"></i>Start canvass</button></form>
       </div>
       <div class="next-step" th:if="${canvass != null}">
@@ -43,7 +44,7 @@
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-list-check"></i>Materials requested</h2><span class="small text-muted" th:if="${r.neededBy}" th:text="${'Needed by ' + #temporals.format(r.neededBy, 'MMMM d, yyyy')}"></span></div>
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>#</th><th>Description</th><th class="num">Qty</th><th>Unit</th><th>Brand / details</th></tr></thead>
-          <tbody><tr th:each="it, s : ${items}"><td class="text-muted" th:text="${s.count}"></td><td th:text="${it.description}"></td><td class="num" th:text="${it.qty.stripTrailingZeros().toPlainString()}"></td><td th:text="${it.unit}"></td><td th:text="${it.remarks ?: ''}"></td></tr></tbody>
+          <tbody><tr th:each="it, s : ${items}"><td class="text-muted" th:text="${s.count}"></td><td><span th:text="${it.description}"></span> <span class="status status-sent" th:if="${notQuoted.contains(it.id)}">Not in the quotation</span></td><td class="num" th:text="${it.qty.stripTrailingZeros().toPlainString()}"></td><td th:text="${it.unit}"></td><td th:text="${it.remarks ?: ''}"></td></tr></tbody>
         </table></div>
         <div class="panel-footer small pre-line" th:if="${r.notes}" th:text="${r.notes}"></div>
       </section>

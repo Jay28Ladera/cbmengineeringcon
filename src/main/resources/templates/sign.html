@@ -4,7 +4,7 @@
 <body class="qp-body">
 <!-- Where an employee or subcontractor reads and signs a memo or a contract (no sign-in; see SignController). -->
 <header class="qp-bar"><div class="qp-bar-in">
-  <div class="qp-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" /><span>CBM Engineering &amp; Construction</span></div>
+  <div class="qp-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" /><span>CBM Engineering</span></div>
   <div class="d-flex gap-2"><a th:if="${signedIn}" class="btn btn-outline btn-sm" th:href="@{/MyHR}">My HR</a>
     <button th:if="${invalid == null}" type="button" class="btn btn-outline btn-sm" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></div>
 </div></header>

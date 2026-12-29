@@ -59,9 +59,13 @@
     per(form); check(form);
   }
   function per(form) {
-    var out = form.querySelector('[data-per]'), a = parseFloat(form.elements.amount.value), n = parseInt(form.elements.cutoffs.value, 10);
-    out.textContent = type(form) === 'LOAN' && a > 0 && n > 0 ? 'About ₱' + (Math.ceil(a * 100 / n) / 100).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' every cut-off.' : '';
+    var out = form.querySelector('[data-per]'), box = form.elements.cutoffs, a = parseFloat(form.elements.amount.value), n = parseInt(box.value, 10), many = n > 48, m = n / 2;
+    box.setCustomValidity(many ? 'This is how many times you will pay, not pesos. The most is 48.' : '');
+    out.classList.toggle('is-bad', many);
+    out.textContent = type(form) !== 'LOAN' || !(n > 0) ? '' : many ? 'You typed ' + n + ' payments. Type how many times you will pay, for example 10. The amount of each payment is worked out for you.'
+      : !(a > 0) ? '' : peso(a) + ' ÷ ' + n + (n === 1 ? ' payment' : ' payments') + ' = ' + peso(Math.ceil(a * 100 / n) / 100) + ' every cut-off, for about ' + (n === 1 ? 'half a month' : m + (m === 1 ? ' month' : ' months')) + '.';
   }
+  function peso(v) { return '₱' + v.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
   function tile(b, label, year) {
     var d = document.createElement('div'), n = document.createElement('b'), t = document.createElement('span');
     d.className = 'leave-tile' + (b.left - b.pending <= 0 ? ' is-out' : '');

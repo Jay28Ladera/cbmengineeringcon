@@ -21,6 +21,9 @@ public class Material {
     /** Moving average unit cost of what is on hand. */
     @Column(name = "avg_cost", nullable = false, precision = 14, scale = 4) public BigDecimal avgCost = BigDecimal.ZERO;
     @Column(name = "last_cost", precision = 14, scale = 2) public BigDecimal lastCost;
+    /** Where it is normally kept (Head Office, Manila, Mandaue…); what is really there is in the batches. */
+    @Column(name = "office_id") public Long officeId;
+    /** Rack or shelf. */
     @Column(length = 120) public String location;
     @Column(length = 600) public String notes;
     @Column(nullable = false) public boolean active = true;

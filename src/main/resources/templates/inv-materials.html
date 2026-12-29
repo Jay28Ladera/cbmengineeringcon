@@ -43,11 +43,11 @@
                 <td class="mono" th:text="${m.code}"></td>
                 <td><div class="cell-main" th:text="${m.name}"></div><div class="cell-sub" th:text="${m.location}"></div></td>
                 <td th:text="${m.categoryId != null ? categoryMap[m.categoryId] : '—'}"></td>
-                <td class="num"><span class="fw-semibold" th:text="${(place != null ? at.get(m.id).get(place) : m.onHand).stripTrailingZeros().toPlainString() + ' ' + m.unit}"></span><div class="cell-sub" th:if="${place == null and where.get(m.id) != null}" th:text="${where.get(m.id)}"></div></td>
+                <td class="num"><span class="fw-semibold" th:text="${(place != null and at.get(m.id) != null and at.get(m.id).get(place) != null ? at.get(m.id).get(place) : m.onHand).stripTrailingZeros().toPlainString() + ' ' + m.unit}"></span><div class="cell-sub" th:if="${place == null and where.get(m.id) != null}" th:text="${where.get(m.id)}"></div></td>
                 <td class="num"><span th:text="${m.reorderLevel != null ? m.reorderLevel.stripTrailingZeros().toPlainString() : '—'}"></span> <a th:if="${m.active and m.low}" class="btn btn-sm btn-primary" th:href="@{/MaterialRequests/new(material=${m.id})}">Reorder</a></td>
                 <td class="money" th:text="${#numbers.formatDecimal(m.avgCost, 1, 'COMMA', 2, 'POINT')}"></td>
                 <td class="money" th:text="${#numbers.formatDecimal(m.stockValue, 1, 'COMMA', 2, 'POINT')}"></td>
-                <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-fill="matDialog" th:attr="data-title=${'Edit ' + m.code},data-f-id=${m.id},data-f-code=${m.code},data-f-name=${m.name},data-f-category-id=${m.categoryId},data-f-unit=${m.unit},data-f-reorder-level=${m.reorderLevel != null ? m.reorderLevel.stripTrailingZeros().toPlainString() : ''},data-f-location=${m.location},data-f-notes=${m.notes},data-f-active=${m.active}">Edit</button></td>
+                <td class="actions"><button type="button" class="btn btn-sm btn-outline" data-fill="matDialog" th:attr="data-title=${'Edit ' + m.code},data-f-id=${m.id},data-f-code=${m.code},data-f-name=${m.name},data-f-category-id=${m.categoryId},data-f-unit=${m.unit},data-f-reorder-level=${m.reorderLevel != null ? m.reorderLevel.stripTrailingZeros().toPlainString() : ''},data-f-office-id=${m.officeId},data-f-location=${m.location},data-f-notes=${m.notes},data-f-active=${m.active}">Edit</button></td>
               </tr>
             </tbody>
           </table>
@@ -66,8 +66,10 @@
               <div class="col-md-5"><label class="form-label" for="a3">Category</label><select id="a3" name="categoryId" class="form-select"><option value="">—</option><option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option></select></div>
               <div class="col-md-3"><label class="form-label" for="a4">Unit</label><input id="a4" name="unit" class="form-control" maxlength="20" value="pc" list="unitList" /><datalist id="unitList"><option>pc</option><option>roll</option><option>m</option><option>ft</option><option>box</option><option>kg</option><option>L</option><option>can</option><option>set</option><option>length</option><option>sheet</option><option>bag</option></datalist></div>
               <div class="col-md-4"><label class="form-label" for="a5">Reorder level</label><input id="a5" name="reorderLevel" class="form-control" inputmode="decimal" /><div class="form-hint">Flag when stock falls to this</div></div>
+              <div class="col-md-6"><label class="form-label" for="a10">Location</label><select id="a10" name="officeId" class="form-select"><option value="">Choose…</option><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select>
+                <div class="form-hint"><span data-new-only>The opening stock goes here.</span><span data-edit-only>To move stock to another place, use Stock Transfer.</span></div></div>
               <div class="col-md-6"><label class="form-label" for="a6">Rack or shelf</label><input id="a6" name="location" class="form-control" maxlength="120" placeholder="e.g. Rack B2" /></div>
-              <div class="col-md-6"><label class="form-label" for="a7">Notes</label><input id="a7" name="notes" class="form-control" maxlength="600" /></div>
+              <div class="col-12"><label class="form-label" for="a7">Notes</label><input id="a7" name="notes" class="form-control" maxlength="600" /></div>
               <div class="col-md-4" data-new-only><label class="form-label" for="a8">Opening stock</label><input id="a8" name="openingQty" class="form-control" inputmode="decimal" /></div>
               <div class="col-md-4" data-new-only><label class="form-label" for="a9">Opening unit cost (₱)</label><input id="a9" name="openingCost" class="form-control" inputmode="decimal" /></div>
               <div class="col-md-4 d-flex align-items-end" data-edit-only><label class="oc-switch"><input type="checkbox" name="active" value="true" checked /><span></span>Active</label></div>

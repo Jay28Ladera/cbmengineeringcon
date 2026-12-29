@@ -30,7 +30,7 @@ import static com.asmsi.admin_system.controller.HrEmployeeController.*;
 @RequestMapping("/HR/Loans")
 public class HrLoanController {
 
-    public record PlanRow(DeductionPlan plan, Employee employee, String kindLabel, BigDecimal paid, int installments, boolean canDecide, boolean canEdit) {}
+    public record PlanRow(DeductionPlan plan, Employee employee, String kindLabel, BigDecimal paid, int installments, boolean canDecide, boolean canEdit, String why) {}
 
     private static final Map<String, Step> STEP = Map.of("WAIT_PM", Step.LOAN_PM, "WAIT_OM", Step.LOAN_OM, "WAIT_CEO", Step.LOAN_CEO);
 
@@ -62,6 +62,15 @@ public class HrLoanController {
         return s != null && flows.can(u, s) && (!u.getId().equals(borrower(d)) || onlyBorrower(d));
     }
 
+    /** Shown to the people who approve loans when the buttons are not there for them: who has to decide this one. */
+    private String why(DeductionPlan d, User u) {
+        Step s = STEP.get(d.getState());
+        if (s == null || canDecide(d, u)) return null;
+        Long b = borrower(d);
+        String who = String.join(", ", flows.people(s).stream().filter(p -> !p.getId().equals(b)).map(User::getName).toList());
+        return (u.getId().equals(b) ? "This is your own, so someone else has to approve it. " : "") + "Waiting for " + (who.isEmpty() ? flows.names(s) : who) + ".";
+    }
+
     private boolean onlyBorrower(DeductionPlan d) {
         Long b = borrower(d);
         return b != null && flows.people(STEP.get(d.getState())).stream().allMatch(p -> p.getId().equals(b));
@@ -82,7 +91,7 @@ public class HrLoanController {
             BigDecimal paid = BigDecimal.ZERO; int n = 0;
             for (PayAdjustment a : posted.getOrDefault(d.getId(), List.of())) { paid = paid.add(a.getAmount()); n++; }
             PayItem k = PayItem.parse(d.getKind());
-            PlanRow row = new PlanRow(d, emp.get(d.getEmployeeId()), k == null ? d.getKind() : k.getLabel(), paid, n, canDecide(d, me), d.isReleased() ? pay : hr);
+            PlanRow row = new PlanRow(d, emp.get(d.getEmployeeId()), k == null ? d.getKind() : k.getLabel(), paid, n, canDecide(d, me), d.isReleased() ? pay : hr, why(d, me));
             if (d.isReleased()) { schedules.add(row); if (d.getBalance() != null && d.isMoneyOut()) owed = owed.add(d.getBalance()); }
             else requests.add(row);
         }
@@ -139,7 +148,7 @@ public class HrLoanController {
             BigDecimal per = perCutoff != null && perCutoff.signum() > 0 ? PayrollCalculator.money(perCutoff) : null;
             if (per == null && total != null && cutoffs != null && cutoffs > 0) per = total.divide(BigDecimal.valueOf(cutoffs), 2, RoundingMode.CEILING);
             if (per == null && "CASH_ADVANCE".equals(k.name())) per = total; // taken in full on the next cut-off
-            if (per == null) throw new IllegalArgumentException("Enter the amount per cut-off, or the number of cut-offs to pay it in.");
+            if (per == null) throw new IllegalArgumentException("Enter the amount per cut-off, or how many times it will be paid.");
             BigDecimal paid = BigDecimal.ZERO;
             if (d.getId() != null) for (PayAdjustment a : adjustments.findByPlanIdOrderByPeriodIdAsc(d.getId())) paid = paid.add(a.getAmount());
             if (total != null && total.compareTo(paid) < 0) throw new IllegalArgumentException("The total can't be less than the ₱" + paid.toPlainString() + " already deducted.");
@@ -153,7 +162,7 @@ public class HrLoanController {
             else {
                 d.setActive(false);
                 d.approvalStatus = "WAIT_PM";
-                d.pmBy = d.omBy = d.ceoBy = d.returnNote = d.returnedBy = null; d.pmAt = d.omAt = d.ceoAt = null;
+                d.pmBy = d.omBy = d.ceoBy = d.returnNote = d.returnedBy = d.approvalRemarks = null; d.pmAt = d.omAt = d.ceoAt = null;
             }
             plans.save(d);
             try { files.addOwn(AttachmentService.Owner.LOAN, d.getId(), uploads, "Signed request", me); }
@@ -166,7 +175,7 @@ public class HrLoanController {
 
     @PostMapping("/{id}/approve")
     @Transactional
-    public String approve(@PathVariable Long id, @AuthenticationPrincipal User me, RedirectAttributes ra) {
+    public String approve(@PathVariable Long id, @RequestParam(required = false) String note, @AuthenticationPrincipal User me, RedirectAttributes ra) {
         return act(ra, () -> {
             DeductionPlan d = find(id);
             if (!d.isWaiting()) throw new IllegalStateException("This one is not waiting for approval.");
@@ -182,6 +191,7 @@ public class HrLoanController {
                     default -> { d.ceoBy = me.getName(); d.ceoAt = now; d.approvalStatus = "APPROVED"; }
                 }
             }
+            if (!blank(note)) d.approvalRemarks = cut((d.approvalRemarks == null ? "" : d.approvalRemarks + "\n") + me.getName() + ": " + note.trim(), 1500);
             plans.save(d);
             if (d.isWaiting()) { notices.loanStep(d, STEP.get(d.getState()), me); return "Approved. It now goes to " + flows.names(STEP.get(d.getState())) + "."; }
             return "Approved. HR can release it now." + notices.loanApproved(d, me);

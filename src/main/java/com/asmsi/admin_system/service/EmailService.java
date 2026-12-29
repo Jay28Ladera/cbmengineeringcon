@@ -31,9 +31,9 @@ public class EmailService {
         String subject = "Your CBM portal account is approved";
         String body =
                 "Dear " + safe(fullName) + ",\n\n" +
-                "Your account on the CBM Engineering & Construction management portal has been approved.\n" +
+                "Your account on the CBM Engineering management portal has been approved.\n" +
                 "You can now sign in at " + appUrl("/login") + "\n\n" +
-                "Regards,\nCBM Engineering & Construction";
+                "Regards,\nCBM Engineering";
         sendPlainText(toEmail, subject, body);
     }
 
@@ -46,7 +46,7 @@ public class EmailService {
                 "Open the link below to choose a new password (valid for 15 minutes):\n\n" +
                 resetLink + "\n\n" +
                 "If you did not request this, you can ignore this email.\n\n" +
-                "Regards,\nCBM Engineering & Construction";
+                "Regards,\nCBM Engineering";
         return sendPlainText(toEmail, subject, body);
     }
 

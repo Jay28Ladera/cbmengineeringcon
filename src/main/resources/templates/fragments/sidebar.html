@@ -3,7 +3,7 @@
   <div class="sidebar-brand">
     <a th:href="@{/home}" class="sidebar-brand-link" title="Dashboard">
       <img th:src="@{/images/logo-cbm.webp}" src="/images/logo-cbm.webp" width="360" height="208" alt="CBM" class="sidebar-logo" />
-      <span class="sidebar-brand-text sidebar-text"><strong>CBM</strong><span>Engineering &amp;<br />Construction</span></span>
+      <span class="sidebar-brand-text sidebar-text"><strong>CBM</strong><span>Engineering</span></span>
     </a>
     <button id="sidebarToggle" class="sidebar-toggle" type="button" title="Collapse menu" aria-label="Collapse menu">
       <i class="bi bi-layout-sidebar-inset"></i>
@@ -278,6 +278,6 @@
   </nav>
 
   <div class="sidebar-footer sidebar-text">
-    <span th:text="${'© ' + (company != null ? company.name : 'CBM Engineering & Construction')}">&copy; CBM Engineering &amp; Construction</span>
+    <span th:text="${'© ' + (company != null ? company.documentName : 'CBM Engineering')}">&copy; CBM Engineering</span>
   </div>
 </aside>

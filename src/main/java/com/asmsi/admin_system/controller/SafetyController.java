@@ -59,7 +59,14 @@ public class SafetyController {
     }
 
     @GetMapping("/Toolbox")
-    public String toolbox(@RequestParam(required = false) Long job, Model model) { return list("TOOLBOX", job, model); }
+    public String toolbox(@RequestParam(required = false) Long job, @RequestParam(required = false) String record, Model model) {
+        model.addAttribute("openToolbox", "general".equals(record));
+        model.addAttribute("safetyTopics", JobSafetyController.TOPICS);
+        model.addAttribute("today", LocalDate.now());
+        model.addAttribute("people", employees.findByActiveTrue().stream().map(com.asmsi.admin_system.entity.Employee::getFullName).filter(Objects::nonNull).sorted(String.CASE_INSENSITIVE_ORDER).toList());
+        return list("TOOLBOX", job, model);
+    }
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.EmployeeRepository employees;
 
     @GetMapping("/Inspections")
     public String inspections(@RequestParam(required = false) Long job, Model model) { return list("INSPECTION", job, model); }
@@ -95,6 +102,7 @@ public class SafetyController {
     /** From "New toolbox meeting" and "New inspection": opens the form of the chosen job order. */
     @GetMapping("/new")
     public String start(@RequestParam String kind, @RequestParam Long job) {
+        if (job == 0) return "redirect:/Safety/Toolbox?record=general";
         return "redirect:/JobOrders/" + job + ("INSPECTION".equals(kind) ? "/safety/inspect" : "?record=toolbox#safety");
     }
 }

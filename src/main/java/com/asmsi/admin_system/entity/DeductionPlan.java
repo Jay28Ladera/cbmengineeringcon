@@ -39,6 +39,10 @@ public class DeductionPlan {
     @Column(name = "ceo_at") public LocalDateTime ceoAt;
     @Column(name = "return_note", length = 400) public String returnNote;
     @Column(name = "returned_by", length = 120) public String returnedBy;
+    /** What the approvers wrote when they approved, one per line. */
+    @Column(name = "approval_remarks", length = 1500) public String approvalRemarks;
+    /** How many times it is deducted until it is paid. 0 when there is no end. */
+    public int getPayments() { return totalAmount == null || perCutoff == null || perCutoff.signum() <= 0 ? 0 : totalAmount.divide(perCutoff, 0, java.math.RoundingMode.CEILING).intValue(); }
     @Column(name = "released_by", length = 120) public String releasedBy;
     @Column(name = "released_on") public LocalDate releasedOn;
     @Column(name = "release_ref", length = 120) public String releaseRef;

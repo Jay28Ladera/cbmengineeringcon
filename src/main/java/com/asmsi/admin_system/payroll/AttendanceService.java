@@ -519,12 +519,21 @@ public class AttendanceService {
      * is paid before that.
      */
     @Transactional
-    public OtRequest fileOt(Long employeeId, LocalDate date, BigDecimal hours, LocalTime in, LocalTime out, String reason,
+    public OtRequest fileOt(Long employeeId, LocalDate date, BigDecimal hours, LocalTime in, LocalTime out, String reason, boolean special, String source, String by) {
+        return fileOt(employeeId, date, hours, null, in, out, reason, special, source, by);
+    }
+
+    /** {@code night}: hours worked between 10 PM and 6 AM, for the night differential. Can be filed with overtime or alone. */
+    @Transactional
+    public OtRequest fileOt(Long employeeId, LocalDate date, BigDecimal hours, BigDecimal night, LocalTime in, LocalTime out, String reason,
                             boolean special, String source, String by) {
         Employee e = employeeId == null ? null : employees.findById(employeeId).orElse(null);
         if (e == null) throw new IllegalArgumentException("Choose the employee.");
         if (date == null) throw new IllegalArgumentException("Enter the date of the overtime.");
-        if (hours == null || hours.signum() <= 0 || hours.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Enter the overtime hours (more than 0, up to 24).");
+        boolean nd = night != null && night.signum() != 0;
+        if (nd && (night.signum() < 0 || night.compareTo(BigDecimal.valueOf(8)) > 0)) throw new IllegalArgumentException("Night hours are from 10 PM to 6 AM, so at most 8.");
+        if (nd && hours == null) hours = BigDecimal.ZERO;
+        if (hours == null || hours.signum() < 0 || (hours.signum() == 0 && !nd) || hours.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Enter the overtime hours (more than 0, up to 24), or the night hours.");
         if (reason == null || reason.isBlank()) throw new IllegalArgumentException("Enter the reason or the project for the overtime.");
         PayrollPeriod p = periods.findAllByOrderByStartDateDesc().stream().filter(x -> !date.isBefore(x.getStartDate()) && !date.isAfter(x.getEndDate())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("There's no payroll period for " + date + " yet. HR adds it under Payroll Periods."));
@@ -533,6 +542,8 @@ public class AttendanceService {
         if ("APPROVED".equals(r.getStatus())) throw new IllegalArgumentException(e.getFullName() + " already has approved overtime on " + date + ".");
         r.setPeriodId(p.getId()); r.setEmployeeId(employeeId); r.setWorkDate(date);
         r.setHours(hours.setScale(2, RoundingMode.HALF_UP));
+        if (nd) { r.setNdHours(night.setScale(2, RoundingMode.HALF_UP)); r.ndFiled = true; }
+        else if (r.isNdFiled()) { r.setNdHours(null); r.ndFiled = null; }
         if (in != null) r.setTimeIn(hm(in));
         if (out != null) r.setTimeOut(hm(out));
         String why = reason.trim();
@@ -572,6 +583,7 @@ public class AttendanceService {
                     && d != null && !d.isBefore(p.getStartDate()) && !d.isAfter(p.getEndDate()) && known.contains(c.e());
             if (!held) { cells.add(c); continue; }
             if (r == null) { r = new OtRequest(); r.setPeriodId(p.getId()); r.setEmployeeId(c.e()); r.setWorkDate(d); otBy.put(key, r); }
+            if ("APPROVED".equals(r.getStatus())) { r.setNdHours(null); r.ndFiled = null; } // its night hours are on the sheet already
             r.setHours(c.ot()); r.setSource("SHEET"); r.setFiledBy(by); r.setFiledAt(LocalDateTime.now());
             r.setStatus("PENDING"); r.setDecidedBy(null); r.setDecidedAt(null);
             otRequests.save(r);
@@ -599,11 +611,15 @@ public class AttendanceService {
             if (r.isSpecial() && !admin) throw new IllegalStateException("Overtime on " + r.getWorkDate() + " is for a special project: the General Manager decides it.");
             BigDecimal changed = hours == null ? null : hours.get(r.getId());
             if (approve && changed != null) {
-                if (changed.signum() <= 0 || changed.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Approved hours must be more than 0, up to 24.");
+                if (changed.signum() < 0 || (changed.signum() == 0 && !r.isNdFiled()) || changed.compareTo(BigDecimal.valueOf(24)) > 0) throw new IllegalArgumentException("Approved hours must be more than 0, up to 24.");
                 r.setHours(changed.setScale(2, RoundingMode.HALF_UP));
             }
-            if (approve != wasApproved) addNd(p.getId(), r.getEmployeeId(), approve ? r.getNdHours() : r.getNdHours() == null ? null : r.getNdHours().negate());
-            if (approve) {
+            if (approve != wasApproved) {
+                BigDecimal nd = r.isNdFiled() ? r.getNdHours().subtract(nightFromLogs(p, r)) : r.getNdHours();
+                addNd(p.getId(), r.getEmployeeId(), nd == null || approve ? nd : nd.negate(), r.isNdFiled());
+            }
+            if (r.getHours().signum() == 0) { // night hours only: the overtime on the sheet stays as it is
+            } else if (approve) {
                 cells.add(new PayrollService.CellInput(r.getEmployeeId(), r.getWorkDate().toString(),
                         t == null ? null : t.getRegHours(), r.getHours(), t == null ? null : t.getLateMinutes()));
             } else if (wasApproved && t != null) {
@@ -625,11 +641,22 @@ public class AttendanceService {
     private PayrollPeriodRepository periods;
 
     /** Adds night-differential hours to the employee's row, unless HR typed the ND hours by hand. */
-    private void addNd(Long periodId, Long employeeId, BigDecimal hours) {
-        if (hours == null || hours.signum() == 0 || !payroll.settings().isNdFromLogs()) return;
+    private void addNd(Long periodId, Long employeeId, BigDecimal hours, boolean filed) {
+        if (hours == null || hours.signum() == 0 || !(filed || payroll.settings().isNdFromLogs())) return;
         TimesheetRow row = sheetRows.findByPeriodIdAndEmployeeId(periodId, employeeId).orElse(null);
         BigDecimal had = row == null || row.getNdHours() == null ? BigDecimal.ZERO : row.getNdHours();
         setNd(row, periodId, employeeId, had.add(hours).max(BigDecimal.ZERO));
+    }
+
+    /** Night hours of that day the time sheet already has from the time logs, so filed ones are not counted twice. */
+    private BigDecimal nightFromLogs(PayrollPeriod p, OtRequest r) {
+        PayrollSettings s = payroll.settings();
+        TimesheetRow row = sheetRows.findByPeriodIdAndEmployeeId(p.getId(), r.getEmployeeId()).orElse(null);
+        if (!s.isNdFromLogs() || row == null || row.getNdAuto() == null || row.getNdAuto().signum() == 0) return BigDecimal.ZERO;
+        List<LocalDateTime> punches = punchesBy(r.getWorkDate(), r.getWorkDate()).getOrDefault(r.getEmployeeId(), new TreeMap<>()).get(r.getWorkDate());
+        if (punches == null) return BigDecimal.ZERO;
+        Day d = compute(r.getWorkDate(), punches, s, employees.findById(r.getEmployeeId()).map(Employee::isDriver).orElse(false));
+        return !d.usable() ? BigDecimal.ZERO : s.isOtApproval() ? d.ndReg() : d.ndReg().add(d.ndOt());
     }
 
     private void setNd(TimesheetRow row, Long periodId, Long employeeId, BigDecimal nd) {
@@ -642,6 +669,7 @@ public class AttendanceService {
         sheetRows.save(row);
     }
 
+    private static boolean nightFiled(OtRequest r) { return r != null && "APPROVED".equals(r.getStatus()) && r.isNdFiled() && r.getNdHours() != null; }
     private static int min(LocalTime t) { return t.getHour() * 60 + t.getMinute(); }
     private static int overlap(int a1, int a2, int b1, int b2) { return Math.max(0, Math.min(a2, b2) - Math.max(a1, b1)); }
 
@@ -668,7 +696,11 @@ public class AttendanceService {
         int people = 0, kept = 0, incomplete = 0;
         boolean holdOt = s.isOtApproval();
         Map<String, OtRequest> otBy = new HashMap<>();
-        if (holdOt) for (OtRequest r : otRequests.findByPeriodIdOrderByWorkDateAscEmployeeIdAsc(p.getId())) otBy.put(r.getEmployeeId() + "|" + r.getWorkDate(), r);
+        Map<Long, List<OtRequest>> filedNight = new HashMap<>();
+        for (OtRequest r : otRequests.findByPeriodIdOrderByWorkDateAscEmployeeIdAsc(p.getId())) {
+            if (holdOt || nightFiled(r)) otBy.put(r.getEmployeeId() + "|" + r.getWorkDate(), r);
+            if (nightFiled(r)) filedNight.computeIfAbsent(r.getEmployeeId(), k -> new ArrayList<>()).add(r);
+        }
         List<OtRequest> otSave = new ArrayList<>();
         Map<Long, TimesheetRow> rowBy = new HashMap<>();
         for (TimesheetRow r : sheetRows.findByPeriodId(p.getId())) rowBy.put(r.getEmployeeId(), r);
@@ -678,13 +710,16 @@ public class AttendanceService {
             if (group != null && !group.isBlank() && !group.equals(e.getPayGroup() == null || e.getPayGroup().isBlank() ? "No group" : e.getPayGroup().trim())) continue;
             boolean any = false;
             BigDecimal nd = BigDecimal.ZERO;
+            Set<LocalDate> nightDone = new HashSet<>();
             for (var d : en.getValue().entrySet()) {
                 Day day = compute(d.getKey(), d.getValue(), s, e.isDriver());
                 if (!day.usable()) { if (!"NONE".equals(day.status())) incomplete++; continue; }
                 TimeEntry t = existing.get(e.getId() + "|" + d.getKey());
                 OtRequest req = otBy.get(e.getId() + "|" + d.getKey());
-                nd = nd.add(day.ndReg());
-                if (!holdOt || (req != null && "APPROVED".equals(req.getStatus()))) nd = nd.add(day.ndOt());
+                if (nightFiled(req)) { nd = nd.add(req.getNdHours()); nightDone.add(d.getKey()); }
+                else nd = nd.add(day.ndReg());
+                if (nightDone.contains(d.getKey())) { /* the approved form already has all night hours of this day */ }
+                else if (!holdOt || (req != null && "APPROVED".equals(req.getStatus()))) nd = nd.add(day.ndOt());
                 // A day holding only approved OT (approved before the logs were applied) still gets its REG hours
                 boolean onlyOt = t != null && t.getRegHours() == null && t.getLateMinutes() == null && req != null && "APPROVED".equals(req.getStatus());
                 if (!replace && t != null && !t.isEmpty() && !onlyOt) { kept++; continue; }
@@ -694,7 +729,8 @@ public class AttendanceService {
                     OtRequest r = req;
                     if (r != null && !r.isFromLogs()) {
                         // Filed on a form: the hours stay as filed; the approver sees the machine's times beside them
-                        r.setTimeIn(hm(day.in())); r.setTimeOut(hm(day.out())); if (r.isPending()) r.setNdHours(day.ndOt());
+                        r.setTimeIn(hm(day.in())); r.setTimeOut(hm(day.out())); if (r.isPending() && !r.isNdFiled()) r.setNdHours(day.ndOt());
+                        if (r.isPending() && r.getHours().signum() == 0 && ot != null) r.setHours(ot); // only night hours were filed, but the machine has overtime too
                         otSave.add(r);
                     } else if (ot != null && (r == null || r.isPending())) {
                         if (r == null) { r = new OtRequest(); r.setPeriodId(p.getId()); r.setEmployeeId(e.getId()); r.setWorkDate(d.getKey()); }
@@ -710,6 +746,7 @@ public class AttendanceService {
                 any = true;
             }
             if (any) people++;
+            for (OtRequest r : filedNight.getOrDefault(e.getId(), List.of())) if (!nightDone.contains(r.getWorkDate())) nd = nd.add(r.getNdHours());
             if (s.isNdFromLogs()) setNd(rowBy.get(e.getId()), p.getId(), e.getId(), nd);
         }
         payroll.saveTimesheet(p, new PayrollService.TimesheetSave(cells, List.of()));

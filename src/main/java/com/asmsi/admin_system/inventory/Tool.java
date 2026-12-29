@@ -20,6 +20,8 @@ public class Tool {
     @Column(name = "item_condition", nullable = false, length = 14) public String condition = "GOOD";
     /** AVAILABLE, ISSUED, MAINTENANCE, RETIRED. */
     @Column(nullable = false, length = 12) public String status = "AVAILABLE";
+    /** The office or warehouse it belongs to; location says where in it. */
+    @Column(name = "office_id") public Long officeId;
     @Column(length = 120) public String location;
     @Column(name = "next_maintenance") public LocalDate nextMaintenance;
     @Column(length = 600) public String notes;

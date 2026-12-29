@@ -51,11 +51,12 @@ public class JobSafetyController {
 
     static boolean closed(JobOrder j) { return "COMPLETED".equals(j.getStatus()) || "CANCELLED".equals(j.getStatus()); }
 
+    /** j is null for a general meeting. */
     private static SafetyRecord start(JobOrder j, String kind, LocalDate on, String notes, User me) {
-        if (closed(j)) throw new IllegalArgumentException("This job order is already closed.");
+        if (j != null && closed(j)) throw new IllegalArgumentException("This job order is already closed.");
         if (on == null || on.isAfter(LocalDate.now())) throw new IllegalArgumentException("Enter the date. It can't be after today.");
         SafetyRecord r = new SafetyRecord();
-        r.jobOrderId = j.getId(); r.kind = kind; r.heldOn = on; r.notes = cut(notes, 2000);
+        r.jobOrderId = j == null ? SafetyRecord.GENERAL : j.getId(); r.kind = kind; r.heldOn = on; r.notes = cut(notes, 2000);
         r.recordedBy = me.getName(); r.recordedById = me.getId();
         return r;
     }
@@ -65,9 +66,24 @@ public class JobSafetyController {
     public String toolbox(@PathVariable Long id, @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate heldOn,
                           @RequestParam(required = false) String topic, @RequestParam(required = false) String others, @RequestParam(required = false) String notes,
                           @RequestParam(name = "files", required = false) List<MultipartFile> uploads, HttpServletRequest request, RedirectAttributes ra) throws IOException {
+        saveToolbox(job(id), heldOn, topic, others, notes, uploads, request, ra);
+        return "redirect:/JobOrders/" + id + "#safety";
+    }
+
+    /** A general toolbox meeting, not for one job order. From Safety > Toolbox Meetings. */
+    @PostMapping("/safety/toolbox")
+    @Transactional
+    public String generalToolbox(@RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE) LocalDate heldOn,
+                                 @RequestParam(required = false) String topic, @RequestParam(required = false) String others, @RequestParam(required = false) String notes,
+                                 @RequestParam(name = "files", required = false) List<MultipartFile> uploads, HttpServletRequest request, RedirectAttributes ra) throws IOException {
+        saveToolbox(null, heldOn, topic, others, notes, uploads, request, ra);
+        return "redirect:/Safety/Toolbox";
+    }
+
+    private void saveToolbox(JobOrder j, LocalDate heldOn, String topic, String others, String notes, List<MultipartFile> uploads, HttpServletRequest request, RedirectAttributes ra) throws IOException {
         User me = auth.getCurrentUser();
         try {
-            SafetyRecord r = start(job(id), "TOOLBOX", heldOn, notes, me);
+            SafetyRecord r = start(j, "TOOLBOX", heldOn, notes, me);
             r.topic = cut(topic, 200);
             if (r.topic == null) throw new IllegalArgumentException("Enter what the toolbox meeting was about.");
             // names are read as sent: some hold a comma
@@ -82,7 +98,6 @@ public class JobSafetyController {
             if (any) files.addOwn(AttachmentService.Owner.SAFETY, r.id, uploads, "Photo", me);
             ra.addFlashAttribute("success", "Toolbox meeting saved, " + people.size() + (people.size() == 1 ? " person" : " people") + " attended.");
         } catch (IllegalArgumentException e) { ra.addFlashAttribute("error", e.getMessage()); }
-        return "redirect:/JobOrders/" + id + "#safety";
     }
 
     @GetMapping("/{id}/safety/inspect")
@@ -152,7 +167,7 @@ public class JobSafetyController {
     public String view(@PathVariable Long rid, Model model) {
         SafetyRecord r = find(rid);
         model.addAttribute("r", r);
-        model.addAttribute("jobOrder", job(r.jobOrderId));
+        model.addAttribute("jobOrder", r.isGeneral() ? null : job(r.jobOrderId));
         model.addAttribute("canRemove", mayRemove(r));
         model.addAttribute("activePage", r.isInspection() ? "safety-inspections" : "safety-toolbox");
         return "safety-record";
@@ -171,7 +186,7 @@ public class JobSafetyController {
         files.removeAll(AttachmentService.Owner.SAFETY, r.id);
         records.delete(r);
         ra.addFlashAttribute("success", r.getKindLabel() + " removed." + (r.getUnsafe() > 0 ? " The problems it reported are kept." : ""));
-        return "redirect:/JobOrders/" + r.jobOrderId + "#safety";
+        return r.isGeneral() ? "redirect:/Safety/Toolbox" : "redirect:/JobOrders/" + r.jobOrderId + "#safety";
     }
 
     private static String line(String s) { return s == null ? "" : s.replaceAll("\\s+", " ").trim(); }

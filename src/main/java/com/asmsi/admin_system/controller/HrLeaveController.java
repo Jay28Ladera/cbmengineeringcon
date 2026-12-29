@@ -160,6 +160,7 @@ public class HrLeaveController {
         LeaveRequest l = requests.findById(id).orElse(null);
         if (l == null) return "redirect:/HR/Leave";
         try {
+            if (!approve && blank(note)) throw new IllegalArgumentException("Write the reason, so the employee knows why.");
             leave.decide(l, approve, withoutPay, note, currentUser());
             String mailed = notices.leaveDecided(l, approve, note, me());
             redirect.addFlashAttribute("success", (approve ? (l.isPaid() ? "Leave approved. It now counts on the pay sheet." : "Leave approved without pay.") : "Leave rejected.") + mailed);
@@ -283,11 +284,11 @@ public class HrLeaveController {
     /** HR encodes an employee's OT form. */
     @PostMapping("/OtApprovals/file")
     public String fileOt(@RequestParam(required = false) Long employeeId, @RequestParam(required = false) String workDate,
-                         @RequestParam(required = false) BigDecimal hours, @RequestParam(required = false) String timeIn,
+                         @RequestParam(required = false) BigDecimal hours, @RequestParam(required = false) BigDecimal nightHours, @RequestParam(required = false) String timeIn,
                          @RequestParam(required = false) String timeOut, @RequestParam(required = false) String reason,
                          @RequestParam(defaultValue = "false") boolean special, RedirectAttributes redirect) {
         try {
-            OtRequest r = attendance.fileOt(employeeId, parseDate(workDate), hours, time(timeIn), time(timeOut), reason, special, "FORM", currentUser());
+            OtRequest r = attendance.fileOt(employeeId, parseDate(workDate), hours, nightHours, time(timeIn), time(timeOut), reason, special, "FORM", currentUser());
             notices.otFiled(r, me());
             redirect.addFlashAttribute("success", "Overtime encoded. It goes on the time sheet once it's approved.");
             return "redirect:/HR/OtApprovals?period=" + r.getPeriodId();

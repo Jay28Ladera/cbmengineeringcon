@@ -8,7 +8,7 @@
 <body>
 <header class="doc-head" th:fragment="head(kind, number, date)">
   <div class="doc-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" />
-    <div><div class="name" th:text="${company != null ? company.name : 'CBM Engineering & Construction'}"></div><div class="kind" th:text="${kind}"></div>
+    <div><div class="name" th:text="${company != null ? company.documentName : 'CBM Engineering'}"></div><div class="kind" th:text="${kind}"></div>
       <div class="co-line small text-muted mt-1" th:if="${company != null and !#strings.isEmpty(company.contactLine)}" th:text="${company.contactLine}"></div></div></div>
   <div class="doc-meta"><div class="doc-no" th:text="${number}"></div><div class="date" th:if="${date != null}" th:text="${#temporals.format(date, 'MMMM d, yyyy')}"></div></div>
 </header>

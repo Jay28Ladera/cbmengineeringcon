@@ -76,7 +76,7 @@
           <button th:if="${canApprove}" type="button" class="btn btn-success" th:disabled="${!hasSignature}" data-open-dialog="approveSendDialog"><i class="bi bi-send-check"></i>Approve &amp; send to client</button>
         </div>
         <th:block th:if="${canApprove and (!needsCheck or canCheck)}">
-          <div th:replace="~{fragments/quote-doc :: approveSendDialog(@{/Quotations/{id}/approve-send(id=${quotation.id})}, ${inq.email}, ${submitterEmail}, ${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'})}"></div>
+          <div th:replace="~{fragments/quote-doc :: approveSendDialog(@{/Quotations/{id}/approve-send(id=${quotation.id})}, ${inq.email}, ${submitterEmail}, ${'Thank you for considering CBM Engineering for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'})}"></div>
         </th:block>
       </div>
 
@@ -171,7 +171,7 @@
                 <div class="form-hint">The approver is copied by default. Separate several addresses with commas.</div></div>
               <div class="col-12"><label class="form-label" for="sendMsg">Message</label>
                 <textarea id="sendMsg" name="message" class="form-control" rows="4" maxlength="2000"
-                          th:text="${'Thank you for considering CBM Engineering & Construction for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'}"></textarea></div>
+                          th:text="${'Thank you for considering CBM Engineering for ' + inq.projectName + '. Please find our quotation below. You can review it, then accept it by signing online or uploading a signed copy.'}"></textarea></div>
             </div>
           </div>
           <footer class="dialog-footer">

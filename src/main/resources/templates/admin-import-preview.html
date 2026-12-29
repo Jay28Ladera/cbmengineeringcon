@@ -9,8 +9,9 @@
     <main class="content-area" th:fragment="page" data-section="Administration" data-title="Check import">
       <div class="page-header">
         <div><div class="page-eyebrow"><a th:if="${backTo == null}" th:href="@{/Admin/Data(kind=${kind.key})}">Import &amp; Backup</a><a th:if="${backTo != null}" th:href="@{${backTo}}" th:text="${kind.label}"></a></div><h1 class="page-title" th:text="${'Check: ' + kind.label}"></h1>
-          <p class="page-sub" th:text="${fileName + ' · ' + #lists.size(p.rows()) + ' rows. Nothing is saved yet.'}"></p></div>
+          <p class="page-sub" th:text="${fileName + ' · ' + #lists.size(p.rows()) + ' rows'}"></p></div>
       </div>
+      <div class="alert alert-warning mb-3" th:if="${p.ok}"><b>Not saved yet.</b> Check the rows, then press Import to add them.</div>
       <div class="kpi-grid">
         <div class="kpi"><div class="kpi-label">New<i class="bi bi-plus-circle"></i></div><div class="kpi-value" th:text="${p.count('NEW')}"></div></div>
         <div class="kpi"><div class="kpi-label">Update<i class="bi bi-arrow-repeat"></i></div><div class="kpi-value" th:text="${p.count('UPDATE')}"></div></div>
@@ -25,7 +26,7 @@
             <input id="impDate" type="date" name="date" class="form-control" th:value="${today}" required /></div>
           <span class="small text-muted" th:unless="${kind.key == 'MATERIALS' or kind.key == 'OPENING'}">Fix the problem rows in the file and check again, or import the rest now.</span>
           <div class="d-flex gap-2"><a class="btn btn-ghost" th:href="${backTo != null} ? @{${backTo ?: '/'}} : @{/Admin/Data(kind=${kind.key})}">Cancel</a>
-            <button class="btn btn-primary" type="submit" th:disabled="${!p.ok}"><i class="bi bi-check2-circle"></i>Import</button></div>
+            <button class="btn btn-primary" type="submit" th:disabled="${!p.ok}"><i class="bi bi-check2-circle"></i><span th:text="${'Import ' + (p.count('NEW') + p.count('UPDATE')) + ' row(s)'}"></span></button></div>
         </form>
       </section>
       <section class="panel">

@@ -7,9 +7,9 @@
   <div class="main-content">
     <div th:replace="~{fragments/header :: header(${username})}"></div>
     <main class="content-area content-narrow" th:fragment="page" data-section="Safety" data-title="Safety record">
-      <div class="page-header"><div><div class="page-eyebrow" th:text="${jobOrder.jobOrderNumber}"></div><h1 class="page-title" th:text="${r.kindLabel}"></h1>
+      <div class="page-header"><div><div class="page-eyebrow" th:text="${jobOrder != null ? jobOrder.jobOrderNumber : 'General meeting'}"></div><h1 class="page-title" th:text="${r.kindLabel}"></h1>
         <p class="page-sub" th:text="${#temporals.format(r.heldOn, 'EEEE, MMMM d, yyyy') + ' · recorded by ' + r.recordedBy}"></p></div>
-        <div class="page-actions no-print"><a class="btn btn-ghost" th:href="@{/JobOrders/{id}(id=${jobOrder.id})} + '#safety'"><i class="bi bi-arrow-left"></i>Job order</a>
+        <div class="page-actions no-print"><a class="btn btn-ghost" th:if="${jobOrder != null}" th:href="@{/JobOrders/{id}(id=${jobOrder.id})} + '#safety'"><i class="bi bi-arrow-left"></i>Job order</a><a class="btn btn-ghost" th:if="${jobOrder == null}" th:href="@{/Safety/Toolbox}"><i class="bi bi-arrow-left"></i>Toolbox meetings</a>
           <button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
           <form th:if="${canRemove}" class="d-inline" th:action="@{/JobOrders/safety/{id}/remove(id=${r.id})}" method="post" data-confirm="Remove this safety record? This cannot be undone." data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-ghost" type="submit"><i class="bi bi-trash"></i>Remove</button></form></div></div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>

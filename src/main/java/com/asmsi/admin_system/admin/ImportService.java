@@ -73,7 +73,8 @@ public class ImportService {
                 "category", "category,group",
                 "unit", "unit,uom,unitofmeasure",
                 "reorder", "reorderlevel,reorder,minimum,minstock",
-                "location", "location,bin,warehouse",
+                "place", "location,warehouse,office,branch",
+                "location", "rackorshelf,rack,shelf,bin",
                 "qty", "openingqty,qty,quantity,onhand,stock,balance",
                 "cost", "unitcost,cost,averagecost,price",
                 "notes", "notes,remarks"));
@@ -121,6 +122,7 @@ public class ImportService {
     private final EmployeeRepository employees;
     private final AccountRepository accounts;
     private final Ledger ledger;
+    @org.springframework.beans.factory.annotation.Autowired private ExpenseOfficeRepository offices;
     private final JdbcTemplate jdbc;
 
     public ImportService(SupplierRepository suppliers, MaterialRepository materials, MaterialCategoryRepository categories,
@@ -242,13 +244,14 @@ public class ImportService {
     // ---------------------------------------------------------------- templates
 
     public String template(Kind kind) {
+        String place = "\"" + offices.findByActiveTrueOrderBySortOrderAscIdAsc().stream().findFirst().map(o -> o.name).orElse("Head Office").replace("\"", "") + "\"";
         return switch (kind) {
             case SUPPLIERS -> "Name,Contact person,Phone,Email,Address,TIN,VAT registered,EWT rate,Payment terms,Supplies,Subcontractor,Trade,Payee type,ATC,Notes\n"
                     + "Citi Hardware,Ana Cruz,0917 123 4567,sales@citihardware.ph,\"Mandaue City, Cebu\",005-112-334-000,Yes,1,30 days,\"Cement, rebars, plywood\",No,,Corporation,,\n"
                     + "Volt Electrical Services,Ramon Tan,0918 222 3344,,Cebu City,201-555-777-000,Yes,2,15 days,,Yes,Electrical,Corporation,,\n";
-            case MATERIALS -> "Code,Name,Category,Unit,Reorder level,Location,Opening qty,Unit cost,Notes\n"
-                    + ",Portland cement 40kg,Cement and aggregates,bag,50,Main warehouse,120,265.00,\n"
-                    + ",Deformed bar 10mm x 6m,Steel,pc,100,Main warehouse,340,185.50,\n";
+            case MATERIALS -> "Code,Name,Category,Unit,Reorder level,Location,Rack or shelf,Opening qty,Unit cost,Notes\n"
+                    + ",Portland cement 40kg,Cement and aggregates,bag,50," + place + ",Rack A1,120,265.00,\n"
+                    + ",Deformed bar 10mm x 6m,Steel,pc,100," + place + ",,340,185.50,\n";
             case EMPLOYEES -> "Employee no,Full name,Position,Department,Admin or site,Pay group,Rate type,Daily rate,Monthly rate,SSS,PhilHealth,Pag-IBIG,Contribution cutoff,Date hired,Biometric ID,TIN,SSS no,PhilHealth no,Pag-IBIG no,Birth date,Address,Tax status\n"
                     + "E-0101,\"DELA CRUZ, JUAN\",Mason,Construction,Site,Site crew,DAILY,680,,,,,SECOND,2024-03-01,101,,34-1234567-8,,,1990-05-14,\"Talisay, Cebu\",REGULAR\n"
                     + "E-0102,\"REYES, MARIA\",Accounting Staff,Finance,Admin,Office,MONTHLY,,25000,1250,625,200,SECOND,2023-06-15,102,123-456-789-000,,,,,Cebu City,REGULAR\n";
@@ -336,6 +339,10 @@ public class ImportService {
         for (Material m : materials.findAll()) { byCode.put(key(m.code), m); byName.put(key(m.name), m); }
         Map<String, MaterialCategory> cats = new HashMap<>();
         for (MaterialCategory c : categories.findAll()) cats.put(key(c.name), c);
+        Map<String, ExpenseOffice> places = new LinkedHashMap<>();
+        for (ExpenseOffice o : offices.findByActiveTrueOrderBySortOrderAscIdAsc()) places.put(norm(o.name), o);
+        String main = places.values().stream().findFirst().map(o -> o.name).orElse("the first location");
+        Set<String> unknownPlaces = new TreeSet<>();
         Set<String> newCats = new TreeSet<>();
         List<Row> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
@@ -374,21 +381,34 @@ public class ImportService {
             }
             if (v(r, "unit") != null) m.unit = cut(v(r, "unit").toLowerCase(), 20);
             if (reorder != null) m.reorderLevel = reorder;
-            m.location = pick(v(r, "location"), m.location, 120);
+            String where = v(r, "place");
+            ExpenseOffice at = where == null ? null : place(places, where);
+            if (at != null) m.officeId = at.id;
+            else if (where != null) unknownPlaces.add(where);
+            m.location = pick(v(r, "location") != null || at != null ? v(r, "location") : where, m.location, 120);
             m.notes = pick(v(r, "notes"), m.notes, 600);
-            if (stockIn) { stockValue = stockValue.add(qty.multiply(cost)); notes.add(0, "opening " + qty.stripTrailingZeros().toPlainString() + " " + (m.unit == null ? "" : m.unit) + " @ ₱" + cost.setScale(2, RoundingMode.HALF_UP).toPlainString()); }
+            if (stockIn) { stockValue = stockValue.add(qty.multiply(cost)); notes.add(0, "opening " + qty.stripTrailingZeros().toPlainString() + " " + (m.unit == null ? "" : m.unit) + " @ ₱" + cost.setScale(2, RoundingMode.HALF_UP).toPlainString() + " at " + (at != null ? at.name : m.officeId != null && offices.findById(m.officeId).isPresent() ? offices.findById(m.officeId).get().name : main)); }
             if (save) {
                 if (m.code == null) m.code = inventory.nextMaterialCode();
                 materials.saveAndFlush(m);
                 byCode.put(key(m.code), m); byName.put(key(m.name), m);
-                if (stockIn) inventory.move(m.id, qty, cost, "OPENING", date, "OPENING", null, "Opening stock (import)", by);
+                if (stockIn) inventory.move(m.id, qty, cost, "OPENING", date, "OPENING", null, "Opening stock (import)", by, InventoryService.Place.at(m.officeId));
             }
             out.add(new Row(line, isNew ? "NEW" : "UPDATE", label, String.join("; ", notes)));
         }
         List<String> warn = new ArrayList<>();
         if (!newCats.isEmpty()) warn.add("New categories: " + String.join(", ", newCats) + ".");
+        if (!unknownPlaces.isEmpty()) warn.add("Not one of your locations: " + String.join(", ", unknownPlaces) + ". That stock goes to " + main + ". Your locations: " + String.join(", ", places.values().stream().map(o -> o.name).toList()) + ".");
         if (stockValue.signum() > 0) warn.add("Opening stock worth ₱" + String.format("%,.2f", stockValue) + ". Afterwards, bring it into the books in Accounting › Opening balances (inventory).");
         return new Preview(Kind.MATERIALS, out, warn);
+    }
+
+    /** "Mandaue", "mandaue warehouse" and "Warehouse - Mandaue" are the same place; null when it is not on the list. */
+    private static ExpenseOffice place(Map<String, ExpenseOffice> places, String typed) {
+        String t = norm(typed);
+        if (places.containsKey(t)) return places.get(t);
+        List<ExpenseOffice> like = places.entrySet().stream().filter(e -> !e.getKey().isEmpty() && !t.isEmpty() && t.contains(e.getKey())).map(Map.Entry::getValue).toList();
+        return like.size() == 1 ? like.get(0) : null;
     }
 
     // ---- employees

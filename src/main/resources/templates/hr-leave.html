@@ -62,15 +62,9 @@
                     </td>
                     <td class="actions leave-acts">
                       <th:block th:if="${canApprove and l.pending}">
-                        <form class="d-inline" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post" th:attr="data-confirm=${r.over != null ? 'This is ' + r.over.stripTrailingZeros().toPlainString() + ' day(s) more than they have left. Approve all of it with pay?' : null},data-confirm-ok=${r.over != null ? 'Approve with pay' : null}">
-                          <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-check2"></i>Approve</button>
-                        </form>
-                        <form class="d-inline" th:if="${r.over != null}" th:action="@{/HR/Leave/{id}/approve(id=${l.id})}" method="post"><input type="hidden" name="withoutPay" value="true" />
-                          <button class="btn btn-sm btn-outline" type="submit">Approve without pay</button>
-                        </form>
-                        <form class="d-inline" th:action="@{/HR/Leave/{id}/reject(id=${l.id})}" method="post" data-confirm="Reject this leave?" data-confirm-ok="Reject" data-confirm-tone="danger">
-                          <button class="btn btn-sm btn-outline" type="submit">Reject</button>
-                        </form>
+                        <button type="button" class="btn btn-sm btn-primary" data-fill="leaveDecide" th:attr="data-action=@{/HR/Leave/{id}/approve(id=${l.id})},data-title=${r.over != null ? 'Approve with pay? This is ' + r.over.stripTrailingZeros().toPlainString() + ' day(s) more than they have left.' : 'Approve this leave'}"><i class="bi bi-check2"></i>Approve</button>
+                        <button type="button" class="btn btn-sm btn-outline" th:if="${r.over != null}" data-fill="leaveDecide" data-title="Approve without pay" data-f-without-pay="true" th:attr="data-action=@{/HR/Leave/{id}/approve(id=${l.id})}">Approve without pay</button>
+                        <button type="button" class="btn btn-sm btn-outline" data-fill="leaveReject" th:attr="data-action=@{/HR/Leave/{id}/reject(id=${l.id})}">Reject</button>
                       </th:block>
                       <form class="d-inline" th:if="${(l.pending and (canApprove or access.contains('HR'))) or (canApprove and l.approved)}" th:action="@{/HR/Leave/{id}/cancel(id=${l.id})}" method="post" data-confirm="Cancel this leave?" data-confirm-ok="Cancel leave" data-confirm-tone="danger">
                         <button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Cancel leave"><i class="bi bi-x-lg"></i></button>
@@ -179,6 +173,20 @@
             <div class="col-12"><label class="oc-switch"><input type="checkbox" name="active" value="true" /><span></span>Can be filed</label></div>
           </div></div>
           <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="kindDialog">Cancel</button><button type="submit" class="btn btn-primary">Save</button></footer>
+        </form>
+      </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="leaveDecide" aria-labelledby="leaveDecideTitle" th:if="${canApprove}">
+        <form method="post" th:action="@{/HR/Leave}"><input type="hidden" name="withoutPay" />
+          <header class="dialog-header"><div><h2 id="leaveDecideTitle" data-dialog-title>Approve</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="leaveDecide"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><label class="form-label" for="leaveOkNote">Remarks (optional)</label><textarea class="form-control" id="leaveOkNote" name="note" rows="3" maxlength="400"></textarea><div class="form-hint">The employee sees this.</div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="leaveDecide">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Approve</button></footer>
+        </form>
+      </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="leaveReject" aria-labelledby="leaveRejectTitle" th:if="${canApprove}">
+        <form method="post" th:action="@{/HR/Leave}">
+          <header class="dialog-header"><div><h2 id="leaveRejectTitle">Reject this leave</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="leaveReject"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><label class="form-label" for="leaveNoNote">Reason <span class="req">*</span></label><textarea class="form-control" id="leaveNoNote" name="note" rows="3" maxlength="400" required></textarea><div class="form-hint">The employee sees this.</div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="leaveReject">Cancel</button><button type="submit" class="btn btn-danger">Reject</button></footer>
         </form>
       </dialog>
     </main>

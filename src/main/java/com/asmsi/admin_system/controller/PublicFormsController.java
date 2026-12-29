@@ -163,7 +163,7 @@ public class PublicFormsController {
     public String request(@RequestParam(required = false) String employeeNo, @RequestParam(defaultValue = "LEAVE") String type, @RequestParam(required = false) String kind,
                           @RequestParam(required = false) String startDate, @RequestParam(required = false) String endDate, @RequestParam(defaultValue = "false") boolean halfDay,
                           @RequestParam(required = false) String amount, @RequestParam(required = false) String cutoffs, @RequestParam(required = false) String email,
-                          @RequestParam(required = false) String workDate, @RequestParam(required = false) String hours,
+                          @RequestParam(required = false) String workDate, @RequestParam(required = false) String hours, @RequestParam(required = false) String nightHours,
                           @RequestParam(required = false) String timeIn, @RequestParam(required = false) String timeOut,
                           @RequestParam(required = false) String reason, @RequestParam(required = false) MultipartFile certificate,
                           @RequestParam(required = false) String website, HttpServletRequest request, RedirectAttributes ra) {
@@ -183,7 +183,7 @@ public class PublicFormsController {
                 hrNotices.received(d);
                 ra.addFlashAttribute("reference", ("LOAN".equals(type) ? "LN-" : "CA-") + d.getId());
             } else if ("OVERTIME".equals(type)) {
-                OtRequest r = overtime(e, date(workDate), hours, timeIn, timeOut, reason, to, by);
+                OtRequest r = overtime(e, date(workDate), hours, nightHours, timeIn, timeOut, reason, to, by);
                 hrNotices.otFiled(r, null);
                 hrNotices.received(r);
                 ra.addFlashAttribute("reference", "OT-" + r.getId());
@@ -204,7 +204,7 @@ public class PublicFormsController {
         } catch (IllegalArgumentException ex) {
             ra.addFlashAttribute("error", ex.getMessage());
             keep(ra, "employeeNo", employeeNo, "type", type, "kind", kind, "startDate", startDate, "endDate", endDate, "reason", reason, "amount", amount, "cutoffs", cutoffs, "email", email,
-                    "workDate", workDate, "hours", hours, "timeIn", timeIn, "timeOut", timeOut);
+                    "workDate", workDate, "hours", hours, "nightHours", nightHours, "timeIn", timeIn, "timeOut", timeOut);
             return "redirect:/employee-requests";
         }
     }
@@ -215,13 +215,14 @@ public class PublicFormsController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.payroll.AttendanceService attendance;
 
     /** Overtime to approve: PM, OM or HR. What HR encoded or the employee already sent for that day can't be replaced from here. */
-    private OtRequest overtime(Employee e, LocalDate day, String hours, String timeIn, String timeOut, String reason, String email, String by) {
+    private OtRequest overtime(Employee e, LocalDate day, String hours, String nightHours, String timeIn, String timeOut, String reason, String email, String by) {
         if (day == null) throw new IllegalArgumentException("Enter the date of the overtime.");
-        java.math.BigDecimal h;
-        try { h = new java.math.BigDecimal(nz(hours).trim()); } catch (NumberFormatException x) { throw new IllegalArgumentException("Enter the overtime hours, for example 2.5."); }
+        java.math.BigDecimal h, night;
+        try { night = blank(nightHours) ? null : new java.math.BigDecimal(nightHours.trim()); h = blank(hours) && night != null ? null : new java.math.BigDecimal(nz(hours).trim()); }
+        catch (NumberFormatException x) { throw new IllegalArgumentException("Enter the overtime hours, for example 2.5, or the night hours."); }
         if (otRequests.findTop30ByEmployeeIdOrderByWorkDateDesc(e.getId()).stream().anyMatch(o -> day.equals(o.getWorkDate()) && (o.isSpecial() || o.isPending() && !o.isFromLogs())))
             throw new IllegalArgumentException("There is already an overtime request for that day. Please ask HR to change it.");
-        OtRequest r = attendance.fileOt(e.getId(), day, h, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", cut(by, 120));
+        OtRequest r = attendance.fileOt(e.getId(), day, h, night, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", cut(by, 120));
         r.contactEmail = email;
         return otRequests.save(r);
     }
@@ -235,7 +236,7 @@ public class PublicFormsController {
         int n = 1;
         if ("LOAN".equals(type)) {
             try { n = Integer.parseInt(nz(cutoffs).trim()); } catch (NumberFormatException x) { n = 0; }
-            if (n < 1 || n > 48) throw new IllegalArgumentException("Enter in how many cut-offs you will pay it back, 1 to 48.");
+            if (n < 1 || n > 48) throw new IllegalArgumentException((n > 48 ? "You typed " + n + " payments. " : "") + "Enter how many times you will pay, from 1 to 48 cut-offs. This is not the amount in pesos.");
         }
         String what = "LOAN".equals(type) ? "loan" : "cash advance";
         if (plans.findByEmployeeIdAndKind(e.getId(), type).stream().anyMatch(p -> p.isWaiting() || p.isApproved()))

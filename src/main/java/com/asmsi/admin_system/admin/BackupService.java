@@ -130,7 +130,7 @@ public class BackupService {
     }
 
     private static String readme(int tables, String who) {
-        return "CBM Engineering & Construction portal: data backup\n"
+        return "CBM Engineering portal: data backup\n"
                 + "Made " + LocalDateTime.now().format(DateTimeFormatter.ofPattern("MMMM d, yyyy h:mm a")) + " by " + who + "\n"
                 + tables + " tables, one CSV each in data/ (open any of them in Excel to look).\n\n"
                 + "To restore into an empty database, see the steps at the top of restore.sql.\n"

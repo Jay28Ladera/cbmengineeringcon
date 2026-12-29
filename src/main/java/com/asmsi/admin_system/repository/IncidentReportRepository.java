@@ -7,5 +7,6 @@ import java.util.*;
 
 public interface IncidentReportRepository extends JpaRepository<IncidentReport, Long> {
     List<IncidentReport> findAllByOrderByHappenedAtDescIdDesc();
+    List<IncidentReport> findByJobOrderIdOrderByHappenedAtDescIdDesc(Long jobOrderId);
     long countByStatus(String status);
 }

@@ -62,8 +62,7 @@ public class HrNotices {
                 + "</b>. The Project Manager, the Operations Manager and the CEO have to approve it. You will get another email when it is decided.</p>" + NOT_YOU);
     }
     public void received(OtRequest r) {
-        toEmployee(r.getEmployeeId(), r.contactEmail, null, "Overtime filed: " + day(r), "<p>We received your overtime for <b>" + esc(day(r)) + "</b> (" + esc(plain(r.getHours()))
-                + " h). It is paid once it is approved. You will get another email when it is decided.</p>" + NOT_YOU);
+        toEmployee(r.getEmployeeId(), r.contactEmail, null, "Overtime filed: " + day(r), "<p>We received your overtime for <b>" + esc(day(r)) + "</b> (" + esc(r.getHoursText()) + "). It is paid once it is approved. You will get another email when it is decided.</p>" + NOT_YOU);
     }
     private static final String NOT_YOU = "<p>If you did not send this, tell HR right away.</p>";
 
@@ -89,7 +88,7 @@ public class HrNotices {
         String name = employeeName(r.getEmployeeId());
         String subject = "Overtime for approval: " + name + " · " + day(r);
         String html = "<p><b>" + esc(name) + "</b> has overtime on <b>" + esc(day(r)) + "</b>"
-                + (r.getHours() == null ? "" : " (" + esc(r.getHours().stripTrailingZeros().toPlainString()) + " h)")
+                + " (" + esc(r.getHoursText()) + ")"
                 + (by != null && !name.equalsIgnoreCase(nz(by.getName())) ? ", encoded by " + esc(by.getName()) : "") + ".</p>"
                 + (blank(r.getReason()) ? "" : quote(r.getReason()))
                 + "<p>It goes on the time sheet once it's approved.</p>";
@@ -105,7 +104,7 @@ public class HrNotices {
             list.sort(Comparator.comparing(OtRequest::getWorkDate));
             StringBuilder rows = new StringBuilder("<ul>");
             for (OtRequest r : list) rows.append("<li>").append(esc(day(r)))
-                    .append(r.getHours() == null ? "" : " · " + esc(r.getHours().stripTrailingZeros().toPlainString()) + " h").append("</li>");
+                    .append(" · " + esc(r.getHoursText())).append("</li>");
             rows.append("</ul>");
             String subject = "Overtime " + (approved ? "approved" : "not approved") + (list.size() == 1 ? ": " + day(list.get(0)) : " (" + list.size() + " days)");
             String html = "<p>Your overtime was <b>" + (approved ? "approved" : "not approved") + "</b>"
@@ -130,7 +129,7 @@ public class HrNotices {
         String name = employeeName(d.getEmployeeId());
         toApprovers(step, by, what(d) + " for approval: " + name + " · " + peso(d.getTotalAmount()),
                 "<p><b>" + esc(name) + "</b> asks for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount()) + "</b>, paid back "
-                        + peso(d.getPerCutoff()) + " every cut-off from " + DAY.format(d.getStartDate()) + ".</p>" + (blank(d.getDescription()) ? "" : quote(d.getDescription())),
+                        + peso(d.getPerCutoff()) + " every cut-off" + (d.getPayments() > 0 ? " (" + d.getPayments() + (d.getPayments() == 1 ? " payment" : " payments") + ")" : "") + " from " + DAY.format(d.getStartDate()) + ".</p>" + (blank(d.getDescription()) ? "" : quote(d.getDescription())),
                 "/HR/Loans", "Open loans");
     }
 

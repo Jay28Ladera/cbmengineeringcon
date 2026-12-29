@@ -7,7 +7,7 @@
 -->
 <header class="qp-bar">
   <div class="qp-bar-in">
-    <div class="qp-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" /><span>CBM Engineering &amp; Construction</span></div>
+    <div class="qp-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" /><span>CBM Engineering</span></div>
     <button th:if="${invalid == null}" type="button" class="btn btn-outline btn-sm" onclick="window.print()"><i class="bi bi-printer"></i>Print or save as PDF</button>
   </div>
 </header>
@@ -16,7 +16,7 @@
   <th:block th:if="${invalid != null}">
     <div class="qp-card qp-center">
       <h1>This link is not valid</h1>
-      <p class="text-muted">The quotation link may be incomplete. Please open it again from the email, or contact CBM Engineering &amp; Construction.</p>
+      <p class="text-muted">The quotation link may be incomplete. Please open it again from the email, or contact CBM Engineering.</p>
     </div>
   </th:block>
 

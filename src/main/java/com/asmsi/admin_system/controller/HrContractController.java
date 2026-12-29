@@ -128,9 +128,13 @@ public class HrContractController {
                 if (pay != null && pay.signum() > 0) v.put("pay", peso(pay) + (monthly ? " per month" : " per day"));
             }
             var co = settings.company();
+            String body = t.body();
+            if (!sub && endDate == null && !"PROBATIONARY".equals(t.code())) body = ContractTexts.openEnded(body);
+            String boss = blank(f.get("reportsTo")) ? null : cut(f.get("reportsTo"), 160);
+            if (!sub) { v.put("reportsTo", boss); if (boss != null) body = ContractTexts.reportsTo(body); }
             v.put("name", c.partyName); v.put("start", startDate == null ? null : LONG.format(startDate)); v.put("end", endDate == null ? null : LONG.format(endDate)); v.put("today", LONG.format(LocalDate.now()));
             v.put("company", co.name); v.put("companyAddress", co.address); v.put("signatory", co.signatory); v.put("signatoryTitle", co.signatoryTitle);
-            c.title = t.name(); c.body = ContractTexts.fill(t.body(), v).trim(); c.startDate = startDate; c.endDate = endDate;
+            c.title = t.name(); c.body = ContractTexts.fill(body, v).trim(); c.startDate = startDate; c.endDate = endDate;
             c.number = numbers.nextNumber("hr_contract", "CON"); c.preparedBy = me.getName(); c.preparedById = me.getId();
             contracts.save(c);
             ra.addFlashAttribute("success", c.body.contains(ContractTexts.BLANK) ? "Draft made. Click Edit to complete the blank lines (____)." : "Draft made. Read it before it is signed.");

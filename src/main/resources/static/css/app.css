@@ -1548,6 +1548,9 @@ body:has(.pos) .report-fab { display: none; }
 .leave-tile.is-out b, .leave-note, .flag-red, input[type="date"].is-invalid { color: #b3121a; }
 .leave-note { font-size: .84rem; margin: 6px 0 0; }
 .data-table .cell-sub.flag-red { color: #b3121a; font-weight: 600; }
+.loan-plan { padding: 10px 14px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); color: var(--navy-900); font-size: .9rem; }
+.loan-plan:empty { display: none; }
+.loan-plan.is-bad { border-color: #e3b3b5; background: #fdf3f3; color: #b3121a; }
 .leave-acts form { display: block !important; margin: 3px 0; }
 .leave-acts .btn { width: 100%; max-width: 118px; white-space: normal; }
 .leave-dates { min-width: 96px; }

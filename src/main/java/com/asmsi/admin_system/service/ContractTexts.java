@@ -22,7 +22,7 @@ public class ContractTexts {
     static {
         FIELDS.put("name", "Employee or subcontractor"); FIELDS.put("address", "Their address"); FIELDS.put("position", "Position"); FIELDS.put("department", "Department");
         FIELDS.put("pay", "Pay, e.g. ₱600.00 per day"); FIELDS.put("project", "Job order and project"); FIELDS.put("scope", "Scope of work"); FIELDS.put("amount", "Subcontract price");
-        FIELDS.put("downpayment", "Downpayment %"); FIELDS.put("retention", "Retention %"); FIELDS.put("start", "Start date"); FIELDS.put("end", "End date");
+        FIELDS.put("downpayment", "Downpayment %"); FIELDS.put("retention", "Retention %"); FIELDS.put("start", "Start date"); FIELDS.put("end", "End date"); FIELDS.put("reportsTo", "Who the employee reports to");
         FIELDS.put("today", "Date the contract was made"); FIELDS.put("company", "CBM's registered name"); FIELDS.put("companyAddress", "CBM's address"); FIELDS.put("signatory", "CBM's signatory"); FIELDS.put("signatoryTitle", "Their position");
     }
     private static final Pattern FIELD = Pattern.compile("\\{\\{\\s*(\\w+)\\s*}}");
@@ -53,6 +53,19 @@ public class ContractTexts {
             m.appendReplacement(sb, Matcher.quoteReplacement(v == null || v.isBlank() ? BLANK : v.trim()));
         }
         return m.appendTail(sb).toString();
+    }
+
+    /** No end date was given: the text says it lasts until the project is done, not "ends on ____". */
+    public static String openEnded(String body) {
+        return body.replace("is expected to be completed on {{end}}", "continues until the project is completed").replaceAll("\\{\\{\\s*end\\s*}}", "the completion of the project");
+    }
+
+    /** Adds who the employee reports to under the first heading, unless the template has its own place for it. */
+    public static String reportsTo(String body) {
+        if (body.matches("(?s).*\\{\\{\\s*reportsTo\\s*}}.*")) return body;
+        String line = "The Employee reports to {{reportsTo}}.";
+        Matcher m = Pattern.compile("(?m)^\\s*1\\.\\s\\S.*\\R(.+)$").matcher(body);
+        return m.find() ? body.substring(0, m.end()) + " " + line + body.substring(m.end()) : body + "\n\n" + line;
     }
 
     private static final String EMPLOYEE_START = """

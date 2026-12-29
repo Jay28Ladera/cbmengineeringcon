@@ -119,6 +119,7 @@ public class InventoryController {
         Map<Long, String> where = new HashMap<>();
         at.forEach((mid, byPlace) -> where.put(mid, byPlace.entrySet().stream().sorted(Comparator.comparing(e -> placeMap.containsKey(e.getKey()) ? placeMap.get(e.getKey()).sortOrder : 999))
                 .map(e -> (placeMap.containsKey(e.getKey()) ? placeMap.get(e.getKey()).name : "No location") + " " + InventoryService.plain(e.getValue())).collect(java.util.stream.Collectors.joining(" · "))));
+        for (Material m : all) if (m.officeId != null && !where.containsKey(m.id) && placeMap.containsKey(m.officeId)) where.put(m.id, placeMap.get(m.officeId).name);
         model.addAttribute("where", where);
         model.addAttribute("at", at);
         model.addAttribute("place", place);
@@ -129,7 +130,7 @@ public class InventoryController {
         boolean lowOnly = "1".equals(low);
         List<Material> shown = all.stream()
                 .filter(m -> !lowOnly || (m.active && m.isLow()))
-                .filter(m -> place == null || at.getOrDefault(m.id, Map.of()).containsKey(place))
+                .filter(m -> place == null || at.getOrDefault(m.id, Map.of()).containsKey(place) || (place.equals(m.officeId) && m.onHand.signum() == 0))
                 .filter(m -> text.isEmpty() || (m.code != null && m.code.toLowerCase(Locale.ROOT).contains(text)) || (m.name != null && m.name.toLowerCase(Locale.ROOT).contains(text)))
                 .toList();
         var pager = com.asmsi.admin_system.service.Pager.of(request, page, shown.size());
@@ -154,7 +155,7 @@ public class InventoryController {
                                @RequestParam(required = false) String categoryId, @RequestParam(required = false) String unit,
                                @RequestParam(required = false) String reorderLevel, @RequestParam(required = false) String location,
                                @RequestParam(required = false) String notes, @RequestParam(defaultValue = "false") boolean active,
-                               @RequestParam(required = false) String openingQty, @RequestParam(required = false) String openingCost,
+                               @RequestParam(required = false) String openingQty, @RequestParam(required = false) String openingCost, @RequestParam(required = false) String officeId,
                                RedirectAttributes ra) {
         if (blank(name)) { ra.addFlashAttribute("error", "Enter the material name."); return "redirect:/Inventory/Materials"; }
         Material m = id == null ? new Material() : materials.findById(id).orElse(null);
@@ -163,12 +164,13 @@ public class InventoryController {
         if (!c.equals(m.code) && materials.existsByCode(c)) { ra.addFlashAttribute("error", "Code " + c + " is already used."); return "redirect:/Inventory/Materials"; }
         m.code = c; m.name = cut(name, 200); m.categoryId = Forms.id(categoryId); m.unit = blank(unit) ? "pc" : cut(unit, 20);
         BigDecimal r = num(reorderLevel); m.reorderLevel = r == null || r.signum() <= 0 ? null : r;
+        m.officeId = Forms.id(officeId);
         m.location = cut(location, 120); m.notes = cut(notes, 600); m.active = id == null || active;
         materials.save(m);
         BigDecimal oq = num(openingQty);
         if (id == null && oq != null && oq.signum() > 0) {
             BigDecimal oc = num(openingCost);
-            inventory.adjust(m.id, oq, oc == null ? BigDecimal.ZERO : oc, "OPENING", null, "Opening balance", LocalDate.now(), user());
+            inventory.adjust(m.id, oq, oc == null ? BigDecimal.ZERO : oc, "OPENING", null, "Opening balance", LocalDate.now(), user(), m.officeId);
         }
         ra.addFlashAttribute("success", (id == null ? "Added " : "Saved ") + m.code + " " + m.name + ".");
         return "redirect:/Inventory/Materials";
@@ -542,6 +544,8 @@ public class InventoryController {
             if (t.isMaintenanceDue()) due++;
         }
         model.addAttribute("rows", rows);
+        model.addAttribute("places", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
+        model.addAttribute("placeMap", offices.byId());
         model.addAttribute("issuedCount", issued);
         model.addAttribute("overdueCount", overdue);
         model.addAttribute("maintenanceCount", due);
@@ -564,14 +568,14 @@ public class InventoryController {
                            @RequestParam(required = false) String serialNumber, @RequestParam(required = false) String purchaseDate,
                            @RequestParam(required = false) String cost, @RequestParam(required = false) String condition,
                            @RequestParam(required = false) String location, @RequestParam(required = false) String nextMaintenance,
-                           @RequestParam(required = false) String status, @RequestParam(required = false) String notes, RedirectAttributes ra) {
+                           @RequestParam(required = false) String status, @RequestParam(required = false) String notes, @RequestParam(required = false) String officeId, RedirectAttributes ra) {
         if (blank(tag) || blank(name)) { ra.addFlashAttribute("error", "Enter the asset tag and the name."); return "redirect:/Inventory/ToolsAndEquipments"; }
         Tool t = id == null ? new Tool() : tools.findById(id).orElse(null);
         if (t == null) return "redirect:/Inventory/ToolsAndEquipments";
         String tg = cut(tag, 40).toUpperCase();
         if (!tg.equals(t.tag) && tools.existsByTag(tg)) { ra.addFlashAttribute("error", "Asset tag " + tg + " is already used."); return "redirect:/Inventory/ToolsAndEquipments"; }
         t.tag = tg; t.name = cut(name, 160); t.category = cut(category, 80); t.brandModel = cut(brandModel, 120); t.serialNumber = cut(serialNumber, 80);
-        t.purchaseDate = date(purchaseDate); t.cost = num(cost); t.location = cut(location, 120); t.nextMaintenance = date(nextMaintenance); t.notes = cut(notes, 600);
+        t.purchaseDate = date(purchaseDate); t.cost = num(cost); t.officeId = Forms.id(officeId); t.location = cut(location, 120); t.nextMaintenance = date(nextMaintenance); t.notes = cut(notes, 600);
         if (List.of("GOOD", "FAIR", "NEEDS_REPAIR").contains(condition)) t.condition = condition;
         if (!"ISSUED".equals(t.status) && List.of("AVAILABLE", "MAINTENANCE", "RETIRED").contains(status)) t.status = status;
         tools.save(t);

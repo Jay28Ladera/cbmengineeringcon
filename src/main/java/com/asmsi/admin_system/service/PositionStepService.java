@@ -52,9 +52,9 @@ public class PositionStepService {
 
     private static final List<Standard> STANDARD = List.of(
             new Standard("GM", "General Manager", "Management", null,
-                    List.of(QUOTE, "CANVASS_NOTE", PAYMENT, "BILLING_APPROVE", "MRF_FINAL", "LOAN_CEO", "PERIOD_OVERRIDE")),
+                    List.of(QUOTE, "CANVASS_NOTE", PAYMENT, "BILLING_APPROVE", "LOAN_CEO", "PERIOD_OVERRIDE")),
             new Standard("OM", "Operations Manager", "Operations", "GM", List.of("QUOTE_CHECK", "CANVASS_APPROVE", "MRF_APPROVE", "OT_APPROVE", "LEAVE_APPROVE", "LOAN_OM")),
-            new Standard("PM", "Project Manager", "Projects", "OM", List.of("OT_APPROVE", "LEAVE_APPROVE", "LOAN_PM")),
+            new Standard("PM", "Project Manager", "Projects", "OM", List.of("MRF_APPROVE", "OT_APPROVE", "LEAVE_APPROVE", "LOAN_PM")),
             new Standard("QS", "Quantity Surveyor (QS)", "Quantity Surveying", "OM", List.of("JO_CREATE")),
             new Standard("QA", "Quality Assurance (QA)", "Quality Assurance", "OM", List.of("JO_CREATE")),
             new Standard("PE", "Project Engineer", "Projects", "PM", List.of()),

@@ -149,7 +149,7 @@
       live.replaceWith(next);
       var titleEl = doc.querySelector('title');
       var pageTitle = next.getAttribute('data-title');
-      document.title = titleEl ? titleEl.textContent : (pageTitle ? pageTitle + ' | CBM Engineering & Construction' : document.title);
+      document.title = titleEl ? titleEl.textContent : (pageTitle ? pageTitle + ' | CBM Engineering' : document.title);
 
       var finalUrl = result.finalUrl.href + (url.hash || '');
       if (push) window.history.pushState({ app: true }, '', finalUrl);

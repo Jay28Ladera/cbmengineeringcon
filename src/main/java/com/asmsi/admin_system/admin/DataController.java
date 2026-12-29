@@ -91,6 +91,9 @@ public class DataController {
             LocalDate d = date == null || date.isBlank() ? null : LocalDate.parse(date);
             ImportService.Preview p = imports.apply(k, rows, d, who());
             session.removeAttribute(SESSION + k.name());
+            String[] open = switch (k) { case SUPPLIERS -> new String[]{"/Purchasing/Suppliers", "Open Suppliers"}; case MATERIALS -> new String[]{"/Inventory/Materials", "Open Materials"};
+                case EMPLOYEES -> new String[]{"/HR/Employees", "Open Employees"}; case OPENING -> new String[]{"/Accounting/Opening", "Open Opening balances"}; };
+            ra.addFlashAttribute("openPath", open[0]); ra.addFlashAttribute("openLabel", open[1]);
             ra.addFlashAttribute("success", k.label + " imported: " + p.count("NEW") + " added, " + p.count("UPDATE") + " updated"
                     + (p.count("ERROR") > 0 ? ", " + p.count("ERROR") + " rows with problems skipped" : "") + "."
                     + (p.warnings().isEmpty() ? "" : " " + String.join(" ", p.warnings())));

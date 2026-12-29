@@ -155,11 +155,11 @@ public class MyHrController {
     }
 
     @PostMapping("/overtime")
-    public String fileOt(@AuthenticationPrincipal User me, @RequestParam(required = false) String workDate, @RequestParam(required = false) BigDecimal hours,
+    public String fileOt(@AuthenticationPrincipal User me, @RequestParam(required = false) String workDate, @RequestParam(required = false) BigDecimal hours, @RequestParam(required = false) BigDecimal nightHours,
                          @RequestParam(required = false) String timeIn, @RequestParam(required = false) String timeOut,
                          @RequestParam(required = false) String reason, RedirectAttributes ra) {
         return act(me, ra, e -> {
-            notices.otFiled(attendance.fileOt(e.getId(), parseDate(workDate), hours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName()), me);
+            notices.otFiled(attendance.fileOt(e.getId(), parseDate(workDate), hours, nightHours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName()), me);
             return "Overtime filed. It's paid once it's approved.";
         });
     }
