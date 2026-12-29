@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+  HR papers as printed and as read on the signing page.
+  memo(m, copy) : a memo, notice or warning; copy = one employee's copy, or null for a memo with a list of people
+  contract(c)   : a contract with both signatures
+-->
+<body>
+<header class="doc-head" th:fragment="head(kind, number, date)">
+  <div class="doc-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" />
+    <div><div class="name" th:text="${company != null ? company.name : 'CBM Engineering & Construction'}"></div><div class="kind" th:text="${kind}"></div>
+      <div class="co-line small text-muted mt-1" th:if="${company != null and !#strings.isEmpty(company.contactLine)}" th:text="${company.contactLine}"></div></div></div>
+  <div class="doc-meta"><div class="doc-no" th:text="${number}"></div><div class="date" th:if="${date != null}" th:text="${#temporals.format(date, 'MMMM d, yyyy')}"></div></div>
+</header>
+
+<article class="doc" th:fragment="memo(m, copy)">
+  <header th:replace="~{fragments/hr-doc :: head(${m.kindLabel}, ${m.number}, ${m.issuedAt != null ? m.issuedAt : m.createdAt})}"></header>
+  <section class="doc-section"><dl class="memo-lines">
+    <dt>To</dt><dd><th:block th:if="${copy != null}"><b th:text="${copy.employeeName}"></b><span th:if="${copy.position != null or copy.department != null}" th:text="${', ' + (copy.position ?: '') + (copy.position != null and copy.department != null ? ', ' : '') + (copy.department ?: '')}"></span></th:block><b th:if="${copy == null}" th:text="${m.audience ?: 'The employees listed below'}"></b></dd>
+    <dt>From</dt><dd th:text="${m.issuedBy != null ? m.issuedBy + (m.issuedTitle != null ? ', ' + m.issuedTitle : '') : m.preparedBy}"></dd>
+    <dt>Subject</dt><dd><b th:text="${m.subject}"></b></dd>
+    <th:block th:if="${m.incidentDate}"><dt>Date it happened</dt><dd th:text="${#temporals.format(m.incidentDate, 'MMMM d, yyyy')}"></dd></th:block>
+  </dl></section>
+  <section class="doc-section"><p class="pre-line mb-0" th:text="${m.body}"></p>
+    <p class="mt-3 mb-0" th:if="${m.replyBy}">Please give your written explanation on or before <b th:text="${#temporals.format(m.replyBy, 'EEEE, MMMM d, yyyy')}"></b>. If none is received, the matter will be decided based on the records available.</p></section>
+  <section class="doc-section" th:if="${copy != null and copy.reply != null}"><h2 th:text="${'Explanation of the employee, ' + #temporals.format(copy.repliedAt, 'MMMM d, yyyy, h:mm a')}"></h2><p class="pre-line mb-0" th:text="${copy.reply}"></p></section>
+  <section class="doc-section sig-block"><div class="sig-grid">
+    <div class="sig-box"><h2>Issued by</h2><div class="sig-img"><img th:if="${m.issuerSigUrl}" th:src="${m.issuerSigUrl}" alt="Signature" /></div><div class="sig-name" th:text="${m.issuedBy}"></div><div class="sig-role" th:text="${m.issuedTitle}"></div><div class="sig-date" th:if="${m.issuedAt}" th:text="${#temporals.format(m.issuedAt, 'MMMM d, yyyy')}"></div></div>
+    <div class="sig-box" th:if="${copy != null}"><h2>Received by</h2><div class="sig-img"><img th:if="${copy.signatureUrl}" th:src="${copy.signatureUrl}" alt="Signature" /></div><div class="sig-name" th:text="${copy.employeeName}"></div>
+      <div class="sig-date" th:if="${copy.signed}" th:text="${#temporals.format(copy.signedAt, 'MMMM d, yyyy, h:mm a') + ' · ' + copy.signedHow}"></div>
+      <div class="sig-date" th:if="${copy.refused}" th:text="${'Would not sign, ' + #temporals.format(copy.refusedAt, 'MMMM d, yyyy') + ' · ' + copy.refusedNote + ' · recorded by ' + copy.refusedBy}"></div>
+      <div class="sig-date" th:unless="${m.general}">Signing means the employee received this. It does not mean they agree with it.</div></div>
+  </div></section>
+</article>
+
+<article class="doc" th:fragment="contract(c)">
+  <header th:replace="~{fragments/hr-doc :: head(${c.subcontract ? 'Subcontract' : 'Employment'}, ${c.number}, ${c.createdAt})}"></header>
+  <section class="doc-section contract-text"><h1 th:text="${c.title}"></h1>
+    <th:block th:each="l : ${c.lines}"><h3 th:if="${l.heading()}" th:text="${l.text()}"></h3><p th:unless="${l.heading()}" th:text="${l.text()}"></p></th:block></section>
+  <section class="doc-section sig-block"><div class="sig-grid">
+    <div class="sig-box"><h2>For CBM</h2><div class="sig-img"><img th:if="${c.cbmSigUrl}" th:src="${c.cbmSigUrl}" alt="Signature" /></div><div class="sig-name" th:text="${c.cbmSigner ?: (company != null ? company.signatory : '')}"></div>
+      <div class="sig-role" th:text="${c.cbmSigner != null ? c.cbmSignerTitle : (company != null ? company.signatoryTitle : '')}"></div><div class="sig-date" th:if="${c.cbmSignedAt}" th:text="${#temporals.format(c.cbmSignedAt, 'MMMM d, yyyy')}"></div><div class="sig-date" th:unless="${c.cbmSignedAt}">Date: ____________</div></div>
+    <div class="sig-box"><h2 th:text="${c.subcontract ? 'Subcontractor' : 'Employee'}"></h2><div class="sig-img"><img th:if="${c.partySigUrl}" th:src="${c.partySigUrl}" alt="Signature" /></div><div class="sig-name" th:text="${c.partySigner ?: c.partyName}"></div>
+      <div class="sig-role" th:if="${c.partySigner != null and c.subcontract}" th:text="${'for ' + c.partyName}"></div><div class="sig-date" th:if="${c.signedAt}" th:text="${#temporals.format(c.signedAt, 'MMMM d, yyyy') + ' · ' + c.signedHow}"></div><div class="sig-date" th:unless="${c.signedAt}">Date: ____________</div></div>
+  </div></section>
+</article>
+</body>
+</html>

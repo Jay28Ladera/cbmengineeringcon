@@ -166,6 +166,8 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
         if (pkg.endsWith(".admin")) return "Administration";
         if (pkg.endsWith(".inventory"))
             return n.startsWith("Canvass") || n.startsWith("Purchase") || n.equals("Supplier") || n.equals("MarketPrice") || n.startsWith("MaterialRequest") ? "Purchasing" : "Inventory";
+        if (n.startsWith("Sales")) return "Sales";
+        if (n.equals("IncidentReport")) return "Projects";
         if (n.startsWith("Quot") || n.startsWith("Quote") || n.equals("Inquiry")) return "Sales";
         if (n.startsWith("Job")) return "Projects";
         if (n.startsWith("User") || n.equals("FlowAssignment") || n.equals("Attachment") || n.equals("DepartmentAccess") || n.equals("StaffActivation")) return "Administration";

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Memo')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Human Resources" data-title="Memos &amp; Warnings">
+      <div class="page-header no-print"><div><div class="page-eyebrow"><a th:href="@{/HR/Memos}">Memos &amp; warnings</a></div><h1 class="page-title" th:text="${m.kindLabel}"></h1><p class="page-sub" th:text="${m.number + ' · prepared by ' + m.preparedBy}"></p></div>
+        <div class="page-actions">
+          <button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+          <th:block th:if="${m.draft}"><a class="btn btn-outline" th:href="@{/HR/Memos/{id}/edit(id=${m.id})}"><i class="bi bi-pencil"></i>Edit</a>
+            <form class="d-inline" th:action="@{/HR/Memos/{id}/delete(id=${m.id})}" method="post" data-confirm="Delete this draft?" data-confirm-ok="Delete" data-confirm-tone="danger"><button class="btn btn-ghost" type="submit">Delete</button></form>
+            <form class="d-inline" th:action="@{/HR/Memos/{id}/issue(id=${m.id})}" method="post" th:attr="data-confirm=${'Issue this to ' + (#lists.size(copies) == 1 ? copies[0].employeeName : #lists.size(copies) + ' employees') + '? It can no longer be changed after.'}" data-confirm-ok="Issue"><button class="btn btn-primary" type="submit"><i class="bi bi-send"></i>Issue</button></form></th:block>
+          <button th:if="${m.issued}" class="btn btn-ghost" type="button" data-open-dialog="memoCancel">Cancel memo</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3 no-print" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3 no-print" th:text="${error}"></div>
+      <div class="alert alert-warning" th:if="${m.status == 'CANCELLED'}" th:text="${'Cancelled by ' + m.cancelledBy + ': ' + m.cancelReason}"></div>
+      <div class="alert alert-warning no-print" th:unless="${#lists.isEmpty(before)}"><b>Earlier notices and warnings:</b> <th:block th:each="b, s : ${before}"><a th:href="@{/HR/Memos/{id}(id=${b.id})}" th:text="${b.kindLabel + ', ' + #temporals.format(b.issuedAt, 'MMM d, yyyy') + ' (' + b.subject + ')'}"></a><span th:unless="${s.last}">; </span></th:block></div>
+      <article th:replace="~{fragments/hr-doc :: memo(${m}, ${copy})}"></article>
+      <section class="panel mt-3" th:classappend="${copy != null} ? 'no-print'">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-people"></i>Received by <span class="count-badge" th:text="${signedCount + ' of ' + #lists.size(copies)}"></span></h2></div>
+        <div class="table-wrap"><table class="data-table"><thead><tr><th>Employee</th><th>Opened</th><th>Signature</th><th class="actions no-print" th:if="${m.issued}"></th></tr></thead>
+          <tbody><tr th:each="x : ${copies}">
+            <td><div class="cell-main" th:text="${x.employeeName}"></div><div class="cell-sub" th:text="${(x.position ?: '') + (x.position != null and x.department != null ? ' · ' : '') + (x.department ?: '')}"></div></td>
+            <td class="small" th:text="${x.seenAt != null ? #temporals.format(x.seenAt, 'MMM d, h:mm a') : '—'}"></td>
+            <td class="small"><img class="memo-sig" th:if="${x.signatureUrl}" th:src="${x.signatureUrl}" alt="Signature" /><div th:if="${x.signed}" th:text="${#temporals.format(x.signedAt, 'MMM d, yyyy, h:mm a') + ', ' + x.signedHow}"></div>
+              <div class="flag-red" th:if="${x.refused}" th:text="${'Would not sign: ' + x.refusedNote}"></div><span th:if="${!x.signed and !x.refused}">—</span><div th:if="${x.reply}"><i class="bi bi-chat-left-text"></i> <span th:text="${'Explained ' + #temporals.format(x.repliedAt, 'MMM d')}"></span></div></td>
+            <td class="actions no-print" th:if="${m.issued}"><a class="btn btn-sm btn-outline" target="_blank" data-full-load th:href="@{/m/{t}(t=${x.publicToken})}" th:text="${x.signed ? 'Open' : 'Sign here'}" title="Opens the employee's page, to sign on this screen"></a>
+              <button th:unless="${x.signed}" type="button" class="btn btn-sm btn-ghost" th:attr="data-open-dialog=${'paper' + x.id}">Not online</button></td></tr></tbody></table></div>
+      </section>
+      <th:block th:if="${m.issued}"><dialog class="app-dialog app-dialog-sm" th:each="x : ${copies}" th:unless="${x.signed}" th:id="${'paper' + x.id}">
+        <form method="post" th:action="@{/HR/Memos/{id}/copy/{c}/refused(id=${m.id},c=${x.id})}"><header class="dialog-header"><div><h2 th:text="${x.employeeName}"></h2></div><button class="dialog-close" type="button" aria-label="Close" th:attr="data-close-dialog=${'paper' + x.id}"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><p>If they signed the printed copy, record it here and attach the scan under Files.</p><button class="btn btn-outline" type="submit" formnovalidate th:formaction="@{/HR/Memos/{id}/copy/{c}/paper(id=${m.id},c=${x.id})}"><i class="bi bi-pen"></i>Signed on paper</button>
+            <hr /><label class="form-label" th:for="${'pn' + x.id}">Or they would not sign. Who was there?</label><input th:id="${'pn' + x.id}" name="note" class="form-control" maxlength="300" required placeholder="Witnesses and what happened" /></div>
+          <footer class="dialog-footer"><button type="submit" class="btn btn-primary">Record that they would not sign</button></footer></form></dialog></th:block>
+      <div class="mt-3"><section th:replace="~{fragments/files :: panel('MEMO', ${m.id})}"></section></div>
+      <dialog class="app-dialog app-dialog-sm" id="memoCancel"><form method="post" th:action="@{/HR/Memos/{id}/cancel(id=${m.id})}"><header class="dialog-header"><div><h2>Cancel this memo</h2><p>It stays on record, marked as cancelled.</p></div></header>
+        <div class="dialog-body"><label class="form-label" for="mcr">Reason</label><input id="mcr" name="reason" class="form-control" maxlength="300" required /></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="memoCancel">Back</button><button type="submit" class="btn btn-primary">Cancel memo</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

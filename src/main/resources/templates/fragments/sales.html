@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Fields of a prospect: fields(l, sources) -->
+<div class="row g-3" th:fragment="fields(l, sources)">
+  <div class="col-md-7"><label class="form-label" for="s1">Company or person <span class="req">*</span></label><input id="s1" name="name" class="form-control" maxlength="160" required th:value="${l.name}" /></div>
+  <div class="col-md-5"><label class="form-label" for="s2">Contact person</label><input id="s2" name="contactPerson" class="form-control" maxlength="160" th:value="${l.contactPerson}" /></div>
+  <div class="col-md-4"><label class="form-label" for="s3">Phone</label><input id="s3" name="phone" class="form-control" maxlength="60" th:value="${l.phone}" /></div>
+  <div class="col-md-4"><label class="form-label" for="s4">Email</label><input id="s4" type="email" name="email" class="form-control" maxlength="160" th:value="${l.email}" /></div>
+  <div class="col-md-4"><label class="form-label" for="s5">Location</label><input id="s5" name="location" class="form-control" maxlength="200" th:value="${l.location}" /></div>
+  <div class="col-12"><label class="form-label" for="s6">What they need</label><textarea id="s6" name="need" class="form-control" rows="2" maxlength="600" th:text="${l.need}"></textarea></div>
+  <div class="col-md-4"><label class="form-label" for="s7">How we found them</label><select id="s7" name="source" class="form-select"><option value="">Not stated</option><option th:each="s : ${sources}" th:value="${s}" th:text="${s}" th:selected="${s == l.source}"></option></select></div>
+  <div class="col-md-4"><label class="form-label" for="s8">Estimated value (₱)</label><input id="s8" name="value" class="form-control" inputmode="decimal" th:value="${l.value != null ? #numbers.formatDecimal(l.value, 1, 'COMMA', 2, 'POINT') : ''}" /></div>
+  <div class="col-md-4"><label class="form-label" for="s9">Next follow-up</label><input id="s9" type="date" name="followUpOn" class="form-control" th:value="${l.followUpOn}" /></div>
+</div>
+</body>
+</html>

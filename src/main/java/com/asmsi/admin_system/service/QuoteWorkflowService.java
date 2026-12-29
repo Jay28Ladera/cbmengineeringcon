@@ -158,6 +158,8 @@ public class QuoteWorkflowService {
         askApproval(q, by, approvers(), "For approval", by.getName(), "checked and approved this quotation. It is waiting for your approval.");
     }
 
+    @org.springframework.beans.factory.annotation.Autowired private SalesService sales;
+
     /** Records the client's answer when it came by phone or on paper. */
     @Transactional
     public void recordDecision(Quotation q, User by, String decision) {
@@ -170,6 +172,7 @@ public class QuoteWorkflowService {
         signoffs.save(so);
         q.setStatus(d); q.setDecidedAt(LocalDateTime.now());
         quotations.save(q);
+        if (d.equals("ACCEPTED")) sales.quotationAccepted(q);
     }
 
     @Transactional
@@ -324,6 +327,7 @@ public class QuoteWorkflowService {
         Quotation q = v.quotation();
         q.setStatus("ACCEPTED"); q.setDecidedAt(LocalDateTime.now());
         quotations.save(q);
+        sales.quotationAccepted(q);
         notifyTeam(q, so, "Accepted by the client: " + q.getQuotationNumber(),
                 "<p><b>" + esc(so.clientName) + "</b>" + (so.clientTitle == null ? "" : " (" + esc(so.clientTitle) + ")") + " accepted quotation "
                         + esc(q.getQuotationNumber()) + " and " + (so.clientSig != null ? "signed it online" : "uploaded a signed copy") + ".</p>" + summaryTable(q)

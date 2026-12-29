@@ -226,6 +226,20 @@ HR > Evaluations now follows CBM's own form instead of one evaluator scoring 1 t
 - Evaluations made before keep their 1 to 5 scores. New tables: hr_appraisal, hr_appraisal_rater, hr_appraisal_member,
   hr_appraisal_rating. New optional columns on hr_evaluation: out_of, appraisal_id.
 
+### Sales, memos, contracts and incident reports (Carl's messages, December 2026)
+- **Sales menu:** Prospects (from first contact to won or lost), Activities (calls, meetings, visits, marketing) and Reports: weekly, monthly
+  and yearly, by sales person, with Excel and print. "Make an inquiry" sends a prospect to the Clients page for its quotation; when the client
+  accepts the quotation, the prospect is marked as won at the quoted total.
+- **HR > Memos & Warnings:** memos for everyone, a department or chosen employees; notices to explain; first, second and final written warnings.
+  Employees read, sign and explain in My HR or through a private link. HR can also record a signature on paper, or that someone would not sign.
+- **HR > Contracts:** probationary, regular, project-based and subcontractor contracts written from templates that CBM can change. An
+  administrator signs for CBM with the signature saved in My profile, and the other side signs on the portal. Printing and recording a
+  copy signed on paper (scan attached) also work.
+- **Safety > Incident Reports:** printable form with photos. It stays open until the correction is done. "Hazards & Accidents" is now "Hazards".
+- **Access:** departments named Sales or Marketing get the Sales menu until Department Access is saved again. Others need the Sales tick.
+- **Not built yet:** the driver checklist in Implementation. It waits for CBM's own form.
+- New tables: hr_memo, hr_memo_copy, hr_contract, hr_contract_template, job_incident, sales_lead, sales_activity, sales_report. They sync by themselves.
+
 ### Where the workbook changed an earlier answer
 | Topic | Before | Now |
 |---|---|---|

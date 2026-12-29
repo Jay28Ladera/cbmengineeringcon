@@ -1595,3 +1595,23 @@ body:has(.pos) .report-fab { display: none; }
 .ap-signs > div { border-top: 1px solid #333; padding-top: 4px; }
 .ap-form h3 { break-after: avoid; }
 @media print { .ap-form { border: 0; box-shadow: none; max-width: none; } .ap-form .panel-body { padding: 0 2px; } .ap-form table, .ap-box { font-size: 8.5pt; line-height: 1.25; } .ap-form table { margin-bottom: 7px; } .ap-form th, .ap-form td { padding: 2px 6px; } .ap-company { margin-bottom: 6px; } .ap-form h3 { margin-top: 8px; } .ap-write { min-height: 48px; } .ap-ticks { margin: 8px 0; } .ap-signs { padding-top: 26px; row-gap: 28px; } .ap-box, .ap-form tr, .ap-signs { break-inside: avoid; } }
+
+/* Memos, contracts and incident reports (fragments/hr-doc.html) */
+.memo-lines { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 18px; margin: 0; font-size: .92rem; }
+.memo-lines dt { font-weight: 500; color: var(--steel-600); }
+.memo-lines dd { margin: 0; overflow-wrap: anywhere; }
+.contract-text h1 { margin: 0 0 18px; font-size: 1.35rem; font-weight: 700; text-align: center; color: var(--navy-900); }
+.contract-text h3 { margin: 18px 0 4px; font-size: .95rem; font-weight: 600; color: var(--navy-900); break-after: avoid; }
+.contract-text p { margin: 0 0 10px; font-size: .93rem; line-height: 1.6; overflow-wrap: anywhere; }
+.sig-grid-3 { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.memo-sig { display: block; max-width: 150px; max-height: 44px; }
+.incident-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.incident-photos img { width: 100%; max-height: 260px; object-fit: contain; background: var(--steel-50); break-inside: avoid; }
+.memo-people { max-height: 260px; padding: 12px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); }
+/* the fields follow the kind of memo and who it is for */
+.memo-form:has(option[value="MEMO"]:checked) .only-notice, .memo-form:not(:has(option[value="MEMO"]:checked)) .only-memo, .memo-form .for-dept { display: none; }
+.memo-form:has(option[value="MEMO"]:checked):has(input[value="DEPT"]:checked) .for-dept { display: block; }
+.memo-form:has(option[value="MEMO"]:checked):not(:has(input[value="PEOPLE"]:checked)) .for-people { display: none; }
+@media (max-width: 700px) { .sig-grid-3 { grid-template-columns: 1fr; } }
+@media print { .doc-head, .doc-section { padding: 12px 0; } .contract-text p { font-size: 10.5pt; line-height: 1.45; } .qp-card { display: none; } .sig-grid-3 { grid-template-columns: repeat(3, 1fr); } }
+@media print { .table-wrap:has(.report-table) { overflow: visible; } .report-table { min-width: 0; width: 100%; } .report-table th, .report-table td { padding: 4px 5px !important; font-size: 7.5pt !important; letter-spacing: 0 !important; white-space: normal; } }

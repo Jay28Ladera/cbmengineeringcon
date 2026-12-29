@@ -58,7 +58,7 @@ public class DepartmentAccessController {
         List<Row> rows = new ArrayList<>();
         names.forEach((key, name) -> {
             DepartmentAccess d = saved.get(key);
-            Set<AccessModule> mods = d != null ? AccessService.parse(d.getModules()) : accessService.departmentModules(name);
+            Set<AccessModule> mods = accessService.departmentModules(name);
             Set<String> keys = new HashSet<>();
             mods.forEach(m -> keys.add(m.name()));
             long[] c = counts.getOrDefault(key, new long[2]);
@@ -89,6 +89,7 @@ public class DepartmentAccessController {
             d.setDepartmentKey(key);
             d.setDepartmentName(name.trim());
             d.setModules(AccessService.join(mods));
+            d.setSalesSet(true);
             if (request.getParameter("pagesShown_" + i) != null) {
                 String[] on = request.getParameterValues("pages_" + i);
                 d.setPagesOff(com.asmsi.admin_system.service.PortalPages.offFrom(on == null ? List.of() : List.of(on)));

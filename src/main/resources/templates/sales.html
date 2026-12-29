@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Prospects')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Sales" data-title="Prospects">
+      <div class="page-header"><div><div class="page-eyebrow">Sales</div><h1 class="page-title">Prospects</h1><p class="page-sub">Possible clients, from the first contact until the project is won or lost.</p></div>
+        <div class="page-actions"><a class="btn btn-outline" th:href="@{/Sales/Reports}"><i class="bi bi-bar-chart-line"></i>Report</a><button class="btn btn-primary" type="button" data-open-dialog="leadDialog"><i class="bi bi-plus-lg"></i>Add prospect</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="kpi-grid"><div class="kpi"><div class="kpi-label">Open prospects</div><div class="kpi-value" th:text="${openCount}"></div><div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(openValue, 1, 'COMMA', 2, 'POINT') + ' estimated'}"></div></div>
+        <a class="kpi" th:classappend="${dueCount > 0} ? 'kpi-warn'" th:href="@{/Sales(show='due',mine=${mine})}"><div class="kpi-label">To follow up</div><div class="kpi-value" th:text="${dueCount}"></div><div class="kpi-note">due today or earlier</div></a>
+        <div class="kpi"><div class="kpi-label">New this month</div><div class="kpi-value" th:text="${newCount}"></div></div><div class="kpi"><div class="kpi-label">Won this month</div><div class="kpi-value" th:text="${wonCount}"></div><div class="kpi-note" th:text="${'₱' + #numbers.formatDecimal(wonValue, 1, 'COMMA', 2, 'POINT')}"></div></div></div>
+      <section class="panel"><div class="panel-header"><nav class="seg-links" aria-label="Filter"><a th:each="s : ${ {'open','due','won','lost','all'} }" th:href="@{/Sales(show=${s},mine=${mine})}" th:classappend="${show == s} ? 'on'" th:text="${s == 'due' ? 'To follow up' : #strings.capitalize(s)}"></a></nav>
+          <div class="table-toolbar"><nav class="seg-links" aria-label="Whose"><a th:href="@{/Sales(show=${show})}" th:classappend="${!mine} ? 'on'">Everyone</a><a th:href="@{/Sales(show=${show},mine=true)}" th:classappend="${mine} ? 'on'">Mine</a></nav>
+            <div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="leadTable" aria-label="Search prospects" /></div></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table" id="leadTable"><thead><tr><th>Prospect</th><th>Need</th><th class="money">Value</th><th>Stage</th><th>Follow up</th><th>Sales person</th></tr></thead>
+          <tbody><tr th:each="l : ${rows}" class="row-link" th:attr="data-href=@{/Sales/{id}(id=${l.id})}"><td><a th:href="@{/Sales/{id}(id=${l.id})}" th:text="${l.name}"></a><div class="cell-sub" th:text="${(l.contactPerson ?: '') + (l.contactPerson != null and l.phone != null ? ' · ' : '') + (l.phone ?: '')}"></div></td>
+            <td class="cell-wrap" th:text="${l.need ?: '—'}"></td><td class="money" th:text="${l.value != null ? #numbers.formatDecimal(l.value, 1, 'COMMA', 2, 'POINT') : '—'}"></td>
+            <td><span class="status" th:classappend="${l.stage == 'WON' ? 'status-accepted' : (l.stage == 'LOST' ? 'status-rejected' : (l.stage == 'NEW' ? 'status-new' : 'status-sent'))}" th:text="${l.stageLabel}"></span><div class="cell-sub" th:if="${quotes.get(l.id) != null}" th:text="${quotes.get(l.id).quotationNumber + ', ' + #strings.toLowerCase(#strings.replace(quotes.get(l.id).status, '_', ' '))}"></div></td>
+            <td class="text-nowrap" th:classappend="${l.due} ? 'flag-red'" th:text="${l.followUpOn != null ? #temporals.format(l.followUpOn, 'MMM d, yyyy') : '—'}"></td><td th:text="${l.ownerName}"></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-person-plus"></i></div><h3>No prospects here</h3><p>Add each company or person you are talking to.</p></div></section>
+      <dialog class="app-dialog" id="leadDialog" aria-labelledby="leadTitle" th:attr="data-open-now=${openForm != null ? 'yes' : null}"><form th:action="@{/Sales}" method="post"><header class="dialog-header"><div><h2 id="leadTitle">Add prospect</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="leadDialog"><i class="bi bi-x-lg"></i></button></header>
+        <div class="dialog-body"><p class="alert alert-danger" th:if="${openForm != null and error != null}" th:text="${error}"></p><div th:replace="~{fragments/sales :: fields(${l}, ${sources})}"></div><label class="mt-3" th:if="${openForm != null}"><input type="checkbox" name="again" value="true" /> Another project of the same client</label></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="leadDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i>Save</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

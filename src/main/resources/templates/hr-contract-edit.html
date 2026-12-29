@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Edit contract')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Human Resources" data-title="Contracts">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/HR/Contracts/{id}(id=${c.id})}" th:text="${c.number}"></a></div><h1 class="page-title">Edit contract</h1><p class="page-sub" th:text="${c.partyName}"></p></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form class="panel" th:action="@{/HR/Contracts/{id}(id=${c.id})}" method="post"><div class="panel-body row g-3">
+        <div class="col-md-6"><label class="form-label" for="e1">Title</label><input id="e1" name="title" class="form-control" maxlength="200" required th:value="${c.title}" /></div>
+        <div class="col-md-3"><label class="form-label" for="e2">Start</label><input id="e2" type="date" name="startDate" class="form-control" th:value="${c.startDate}" /></div>
+        <div class="col-md-3"><label class="form-label" for="e3">End</label><input id="e3" type="date" name="endDate" class="form-control" th:value="${c.endDate}" /></div>
+        <div class="col-md-6" th:if="${c.subcontract}"><label class="form-label" for="e4">Email for signing</label><input id="e4" type="email" name="partyEmail" class="form-control" maxlength="160" th:value="${c.partyEmail}" /></div>
+        <div class="col-12"><label class="form-label" for="e5">Contract</label><textarea id="e5" name="body" class="form-control" rows="28" maxlength="60000" required th:text="${typed}"></textarea><div class="form-hint">The dates above are for the list and the reminder. If you change them, change them in the text too. A line such as "3. Pay" prints as a heading.</div></div>
+      </div><div class="panel-body d-flex justify-content-end gap-2 border-top"><a class="btn btn-ghost" th:href="@{/HR/Contracts/{id}(id=${c.id})}">Cancel</a><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save</button></div></form>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

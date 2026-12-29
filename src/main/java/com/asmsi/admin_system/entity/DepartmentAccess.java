@@ -22,6 +22,11 @@ public class DepartmentAccess {
     @Column(length = 400)
     private String modules = "";
 
+    /** True once the Sales tick was offered and saved. Until then a department named after sales or marketing has it (AccessService). */
+    @Column(name = "sales_set") private Boolean salesSet;
+    public boolean isSalesSet() { return Boolean.TRUE.equals(salesSet); }
+    public void setSalesSet(boolean v) { salesSet = v; }
+
     /** Pages switched off inside those modules (paths of the menu, comma-separated). */
     @Column(name = "pages_off", length = 3000)
     private String pagesOff;

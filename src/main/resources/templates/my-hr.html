@@ -23,7 +23,15 @@
       <section class="panel" th:unless="${employee}"><div class="empty-state"><div class="empty-icon"><i class="bi bi-person-badge"></i></div><h3>Your account isn't linked to an employee record</h3><p>Ask an administrator to link your account to your box on the organizational chart.</p></div></section>
 
       <th:block th:if="${employee}">
+        <section class="panel mb-3" id="papers" th:unless="${#lists.isEmpty(papers)}">
+          <div class="panel-header"><h2 class="panel-title"><i class="bi bi-envelope-paper"></i>Memos and contracts <span class="nav-count ms-0" th:if="${toSign > 0}" th:text="${toSign + ' to sign'}"></span></h2></div>
+          <div class="table-wrap"><table class="data-table"><tbody><tr th:each="p : ${papers}">
+            <td><div class="cell-main" th:text="${p.title()}"></div><div class="cell-sub" th:text="${p.kind() + ' · ' + #temporals.format(p.on(), 'MMM d, yyyy')}"></div></td>
+            <td><span class="status" th:classappend="${p.signed() ? 'status-accepted' : 'status-sent'}" th:text="${p.signed() ? 'Signed' : 'Please sign'}"></span><div class="cell-sub flag-red" th:if="${p.replyBy() != null}" th:text="${'Explanation due ' + #temporals.format(p.replyBy(), 'MMM d, yyyy')}"></div></td>
+            <td class="actions"><a class="btn btn-sm" data-full-load th:classappend="${p.signed() ? 'btn-outline' : 'btn-primary'}" th:href="${p.link()}" th:text="${p.signed() ? 'View' : 'Read and sign'}"></a></td></tr></tbody></table></div>
+        </section>
         <div class="row g-3">
+
           <div class="col-lg-6">
             <section class="panel h-100">
               <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Payslips</h2></div>

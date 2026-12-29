@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${invalid != null ? 'Link not valid' : (m != null ? m.kindLabel : c.title)})}"></head>
+<body class="qp-body">
+<!-- Where an employee or subcontractor reads and signs a memo or a contract (no sign-in; see SignController). -->
+<header class="qp-bar"><div class="qp-bar-in">
+  <div class="qp-brand"><img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" /><span>CBM Engineering &amp; Construction</span></div>
+  <div class="d-flex gap-2"><a th:if="${signedIn}" class="btn btn-outline btn-sm" th:href="@{/MyHR}">My HR</a>
+    <button th:if="${invalid == null}" type="button" class="btn btn-outline btn-sm" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></div>
+</div></header>
+<main class="qp-main">
+  <div class="qp-card qp-center" th:if="${invalid != null}"><h1>This link is not valid</h1><p class="text-muted">It may be incomplete. Open it again from the email or from My HR, or ask CBM's HR.</p></div>
+  <th:block th:if="${invalid == null}">
+    <div th:if="${success}" class="alert alert-success" th:text="${success}"></div>
+    <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>
+  </th:block>
+
+  <th:block th:if="${invalid == null and m != null}">
+    <div class="qp-status no-print">
+      <div class="qp-note bad" th:if="${m.status == 'CANCELLED'}"><i class="bi bi-x-circle"></i><span th:text="${'HR cancelled this. ' + m.cancelReason}"></span></div>
+      <div class="qp-note ok" th:if="${m.issued and copy.signed}"><i class="bi bi-check2-circle"></i><span th:text="${'Signed on ' + #temporals.format(copy.signedAt, 'MMMM d, yyyy') + '.'}"></span></div>
+      <div class="qp-note" th:if="${m.issued and !copy.signed}"><span>Please read this, then sign at the bottom that you received it.</span></div>
+    </div>
+    <article th:replace="~{fragments/hr-doc :: memo(${m}, ${copy})}"></article>
+    <section class="qp-card no-print" th:if="${m.issued and !m.general and copy.reply == null}"><h2 class="h5">Your explanation</h2>
+      <form th:action="@{/m/{t}/reply(t=${copy.publicToken})}" method="post" onsubmit="return confirm('Send your explanation to HR? You can\'t change it after.');">
+        <label class="form-label" for="rp">Your side of what happened</label>
+        <textarea id="rp" name="reply" class="form-control" rows="7" maxlength="5000" required th:text="${draftReply}"></textarea>
+        <div class="d-flex justify-content-end mt-3"><button class="btn btn-outline" type="submit"><i class="bi bi-send"></i>Send explanation</button></div>
+      </form></section>
+    <section class="qp-card no-print" th:if="${m.issued and !copy.signed}"><h2 class="h5">Sign that you received it</h2>
+      <p class="small text-muted" th:unless="${m.general}">Signing means you received it. It does not mean you agree with it.</p>
+      <form th:action="@{/m/{t}/sign(t=${copy.publicToken})}" method="post" data-sig-form>
+        <th:block th:replace="~{sign :: pad}"></th:block>
+        <div class="d-flex justify-content-end mt-3"><button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-pen"></i>Sign as received</button></div>
+      </form></section>
+  </th:block>
+
+  <th:block th:if="${invalid == null and c != null}">
+    <div class="qp-status no-print">
+      <div class="qp-note bad" th:if="${c.status == 'CANCELLED'}"><i class="bi bi-x-circle"></i><span>This contract was cancelled. Please ask CBM's HR.</span></div>
+      <div class="qp-note ok" th:if="${c.signed}"><i class="bi bi-check2-circle"></i><span th:text="${'Signed on ' + #temporals.format(c.signedAt, 'MMMM d, yyyy') + '. You can print or save your copy.'}"></span></div>
+      <div class="qp-note" th:if="${c.sent}"><b th:text="${'Hello ' + c.partyName + ','}"></b><span>please read the whole contract, then sign at the bottom. If something is not right, don't sign yet and tell HR.</span></div>
+    </div>
+    <article th:replace="~{fragments/hr-doc :: contract(${c})}"></article>
+    <section class="qp-card no-print" th:if="${c.sent}"><h2 class="h5">Sign the contract</h2>
+      <form th:action="@{/c/{t}/sign(t=${c.publicToken})}" method="post" data-sig-form>
+        <div class="mb-3"><label class="form-label" for="sn">Your full name <span class="req">*</span></label><input id="sn" name="name" class="form-control" required maxlength="160" autocomplete="name" th:value="${c.subcontract ? '' : c.partyName}" /></div>
+        <th:block th:replace="~{sign :: pad}"></th:block>
+        <label class="qp-agree mt-3"><input type="checkbox" name="agree" value="true" required /><span th:text="${c.subcontract ? 'I have read this contract, I agree to it, and I am authorized to sign it.' : 'I have read this contract and I agree to it.'}"></span></label>
+        <div class="d-flex justify-content-end mt-3"><button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-pen"></i>Sign the contract</button></div>
+      </form></section>
+  </th:block>
+</main>
+<th:block th:if="false"><th:block th:fragment="pad">
+  <div class="form-label">Your signature</div>
+  <div class="sig-pad" data-sig-pad><canvas aria-label="Signature pad: draw your signature with your mouse or finger"></canvas><span class="sig-line"></span>
+    <button type="button" class="btn btn-sm btn-ghost sig-clear" data-sig-clear><i class="bi bi-eraser"></i>Clear</button></div>
+  <input type="hidden" name="signatureData" data-sig-out />
+  <div class="small text-danger mt-1" data-sig-msg hidden>Sign in the box first.</div>
+</th:block></th:block>
+<script th:src="@{/js/signature.js}" defer></script>
+</body>
+</html>

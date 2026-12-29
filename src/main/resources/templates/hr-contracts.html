@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Contracts')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Contracts">
+      <div class="page-header"><div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">Contracts</h1><p class="page-sub">Contracts of employees and subcontractors, signed on the portal or on paper.</p></div>
+        <div class="page-actions"><a class="btn btn-ghost" th:href="@{/HR/Contracts/Templates}"><i class="bi bi-file-earmark-text"></i>Templates</a><a class="btn btn-outline" th:href="@{/HR/Contracts/new(party='SUBCON')}"><i class="bi bi-plus-lg"></i>Subcontractor</a><a class="btn btn-primary" th:href="@{/HR/Contracts/new}"><i class="bi bi-plus-lg"></i>Employee contract</a></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <div class="panel-header"><nav class="seg-links" aria-label="Filter"><a th:href="@{/HR/Contracts}" th:classappend="${show == 'all'} ? 'on'">All</a><a th:href="@{/HR/Contracts(show='employees')}" th:classappend="${show == 'employees'} ? 'on'">Employees</a><a th:href="@{/HR/Contracts(show='subcontractors')}" th:classappend="${show == 'subcontractors'} ? 'on'">Subcontractors</a>
+            <a th:href="@{/HR/Contracts(show='waiting')}" th:classappend="${show == 'waiting'} ? 'on'" th:text="${'To sign (' + waiting + ')'}"></a><a th:href="@{/HR/Contracts(show='ending')}" th:classappend="${show == 'ending'} ? 'on'" th:text="${'Ending in 30 days (' + ending + ')'}"></a></nav>
+          <div class="table-toolbar"><div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="conTable" aria-label="Search contracts" /></div></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table" id="conTable">
+          <thead><tr><th>Name</th><th>Contract</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="c : ${rows}" class="row-link" th:attr="data-href=@{/HR/Contracts/{id}(id=${c.id})}">
+            <td><a th:href="@{/HR/Contracts/{id}(id=${c.id})}" th:text="${c.partyName}"></a><div class="cell-sub" th:text="${c.subcontract ? 'Subcontractor' : 'Employee'}"></div></td>
+            <td th:text="${c.title}"></td>
+            <td class="text-nowrap" th:text="${c.startDate != null ? #temporals.format(c.startDate, 'MMM d, yyyy') : '—'}"></td>
+            <td class="text-nowrap"><span th:text="${c.endDate != null ? #temporals.format(c.endDate, 'MMM d, yyyy') : '—'}"></span><div class="cell-sub flag-red" th:if="${c.ending}">Ending soon</div><div class="cell-sub" th:if="${c.ended}">Ended</div></td>
+            <td><span class="status" th:classappend="${c.draft ? 'status-draft' : (c.sent ? 'status-sent' : (c.signed ? 'status-accepted' : 'status-rejected'))}" th:text="${c.statusLabel}"></span></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-file-earmark-text"></i></div><h3>No contracts here</h3><p>Pick an employee or subcontractor and the contract is written from a template.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -136,7 +136,7 @@ public class AccessService {
     /** Saved modules for a department, or suggested defaults if it hasn't been saved yet. */
     public Set<AccessModule> departmentModules(String department) {
         return departmentAccess.findByDepartmentKey(DepartmentAccess.keyOf(department))
-                .map(d -> parse(d.getModules()))
+                .map(d -> { Set<AccessModule> m = parse(d.getModules()); if (!d.isSalesSet() && isSales(d.getDepartmentKey())) m.add(AccessModule.SALES); return m; })
                 // Safety works under Engineering: until it has its own ticks it opens what Engineering opens
                 .orElseGet(() -> DepartmentAccess.keyOf(department).contains("safety")
                         ? engineering().map(d -> parse(d.getModules())).orElseGet(() -> suggested("engineering")) : suggested(department));
@@ -145,6 +145,8 @@ public class AccessService {
     public boolean isSaved(String department) {
         return departmentAccess.findByDepartmentKey(DepartmentAccess.keyOf(department)).isPresent();
     }
+
+    private static boolean isSales(String key) { return has(key, "sales", "marketing", "business dev"); }
 
     /** Starting suggestion for a department, based on words in its name. Admins can change it. */
     public static Set<AccessModule> suggested(String department) {
@@ -157,6 +159,7 @@ public class AccessService {
         }
         if (has(d, "quantity survey", "qs")) { s.add(AccessModule.INQUIRY); s.add(AccessModule.IMPLEMENTATION); s.add(AccessModule.PURCHASING); }
         if (has(d, "sales", "marketing", "business", "estimat")) s.add(AccessModule.INQUIRY);
+        if (isSales(d)) s.add(AccessModule.SALES);
         if (has(d, "purchas", "procure", "supply")) { s.add(AccessModule.PURCHASING); s.add(AccessModule.INVENTORY); }
         if (has(d, "store", "retail", "cashier")) s.add(AccessModule.POS);
         if (has(d, "warehouse", "inventory", "logistic", "stock")) s.add(AccessModule.INVENTORY);

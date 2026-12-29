@@ -9,7 +9,7 @@
     <main class="content-area" th:fragment="page" data-section="Safety" data-title="Overview">
       <div class="page-header">
         <div><div class="page-eyebrow">Safety</div><h1 class="page-title">Safety overview</h1><p class="page-sub">The safety of every open job order.</p></div>
-        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Issues/new(kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard or accident</a></div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Issues/new(kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard</a></div>
       </div>
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>

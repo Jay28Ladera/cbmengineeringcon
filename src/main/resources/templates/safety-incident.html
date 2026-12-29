@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Incident report')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Safety" data-title="Incident Reports">
+      <div class="page-header no-print"><div><div class="page-eyebrow"><a th:href="@{/Safety/Incidents}">Incident reports</a></div><h1 class="page-title" th:text="${r.kindLabel}"></h1><p class="page-sub" th:text="${r.number + ' · reported by ' + r.reportedBy}"></p></div>
+        <div class="page-actions"><span class="status" th:classappend="${r.open} ? 'status-sent' : 'status-accepted'" th:text="${r.open ? 'Open' : 'Closed'}"></span><button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+          <th:block th:if="${r.open}"><a class="btn btn-outline" th:href="@{/Safety/Incidents/{id}/edit(id=${r.id})}"><i class="bi bi-pencil"></i>Edit</a><button class="btn btn-primary" type="button" data-open-dialog="incClose"><i class="bi bi-check2"></i>Close report</button></th:block>
+          <form th:unless="${r.open}" class="d-inline" th:action="@{/Safety/Incidents/{id}/reopen(id=${r.id})}" method="post"><button class="btn btn-ghost" type="submit">Reopen</button></form></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3 no-print" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3 no-print" th:text="${error}"></div>
+      <article class="doc"><header th:replace="~{fragments/hr-doc :: head('Incident report', ${r.number}, ${r.reportedAt})}"></header>
+        <section class="doc-section"><dl class="memo-lines"><dt>Kind</dt><dd th:text="${r.kindLabel}"></dd><dt>When</dt><dd th:text="${#temporals.format(r.happenedAt, 'EEEE, MMMM d, yyyy, h:mm a')}"></dd><dt>Where</dt><dd th:text="${r.place}"></dd>
+          <th:block th:if="${job}"><dt>Job order</dt><dd th:text="${job.label()}"></dd></th:block><dt>Injury</dt><dd th:text="${r.severityLabel + (r.daysLost != null and r.daysLost > 0 ? '. Work days lost: ' + r.daysLost : '')}"></dd></dl></section>
+        <section class="doc-section"><h2>Who was hurt or involved</h2><p class="pre-line mb-0" th:text="${r.people ?: 'Nobody'}"></p></section>
+        <section class="doc-section"><h2>What happened</h2><p class="pre-line mb-0" th:text="${r.description}"></p></section>
+        <section class="doc-section" th:if="${r.actionTaken}"><h2>What was done right away</h2><p class="pre-line mb-0" th:text="${r.actionTaken}"></p></section>
+        <section class="doc-section" th:if="${r.witnesses}"><h2>Witnesses</h2><p class="pre-line mb-0" th:text="${r.witnesses}"></p></section>
+        <section class="doc-section"><h2>Cause</h2><p class="pre-line mb-0" th:text="${r.cause ?: 'Under investigation'}"></p></section>
+        <section class="doc-section"><h2>So it does not happen again</h2><p class="pre-line mb-0" th:text="${r.prevention ?: 'To be decided'}"></p>
+          <p class="mb-0 mt-2" th:if="${r.responsible != null or r.dueOn != null}" th:text="${'To be done by ' + (r.responsible ?: '—') + (r.dueOn != null ? ', on or before ' + #temporals.format(r.dueOn, 'MMMM d, yyyy') : '')}"></p></section>
+        <section class="doc-section" th:unless="${r.open}"><h2 th:text="${'Closed by ' + r.closedBy + ', ' + #temporals.format(r.closedAt, 'MMMM d, yyyy')}"></h2><p class="pre-line mb-0" th:text="${r.closingNote}"></p></section>
+        <section class="doc-section" th:unless="${#lists.isEmpty(photos)}"><h2>Photos</h2><div class="incident-photos"><img th:each="f : ${photos}" th:src="@{/Files/open/{id}(id=${f.id})}" th:alt="${f.fileName}" /></div></section>
+        <section class="doc-section sig-block"><div class="sig-grid sig-grid-3"><div class="sig-box"><h2>Reported by</h2><div class="sig-img"><img th:if="${r.reporterSigUrl}" th:src="${r.reporterSigUrl}" alt="Signature" /></div><div class="sig-name" th:text="${r.reportedBy}"></div></div>
+          <div class="sig-box"><h2>Safety officer</h2><div class="sig-img"></div><div class="sig-date">Name, signature and date</div></div><div class="sig-box"><h2>Project manager</h2><div class="sig-img"></div><div class="sig-date">Name, signature and date</div></div></div></section>
+      </article>
+      <div class="mt-3"><section th:replace="~{fragments/files :: panel('INCIDENT', ${r.id})}"></section></div>
+      <dialog class="app-dialog app-dialog-sm" id="incClose"><form method="post" th:action="@{/Safety/Incidents/{id}/close(id=${r.id})}"><header class="dialog-header"><div><h2>Close this report</h2></div></header><div class="dialog-body"><label class="form-label" for="icn">What was done to correct it</label><textarea id="icn" name="note" class="form-control" rows="4" maxlength="2000" required></textarea></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="incClose">Back</button><button type="submit" class="btn btn-primary">Close report</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

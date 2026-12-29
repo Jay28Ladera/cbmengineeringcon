@@ -16,16 +16,17 @@ DECLARE
     'acc_remittance','acc_subcon_billing','acc_subcon_contract','acc_voucher','acc_voucher_line','acc_year_close',
     'chat_file','chat_group','chat_member','chat_message',
     'hr_attendance_log','hr_deduction_plan','hr_evaluation','hr_leave_request','hr_ot_request','hr_pay_adjustment',
-    'hr_payroll_period','hr_payroll_result','hr_time_entry','hr_timesheet_row',
+    'hr_contract','hr_memo','hr_memo_copy','hr_payroll_period','hr_payroll_result','hr_time_entry','hr_timesheet_row',
     'inquiries','quotations','quotation_line_items','quotation_signoff',
     'inv_batch','inv_batch_take','inv_stock_adjustment','inv_stock_issue','inv_stock_issue_line','inv_stock_movement',
     'inv_stock_receipt','inv_stock_receipt_line','inv_stock_transfer','inv_tool_issue',
-    'job_issue','job_office_staff','job_orders','job_prerequisite','job_safety_record','job_site_report',
+    'job_incident','job_issue','job_office_staff','job_orders','job_prerequisite','job_safety_record','job_site_report',
     'pos_cash_move','pos_collection','pos_delivery','pos_delivery_line','pos_expense','pos_hold','pos_payment',
     'pos_return','pos_return_line','pos_sale','pos_sale_line','pos_shift','pos_stock_move','pos_supplier_payment',
     'pos_transfer','pos_transfer_line',
     'pur_canvass','pur_canvass_item','pur_canvass_quote','pur_canvass_signoff','pur_canvass_supplier',
     'pur_material_request','pur_material_request_item','pur_purchase_order','pur_purchase_order_line',
+    'sales_activity','sales_lead','sales_report',
     'sys_audit','sys_notice','web_job_application'];
   changed text[] := ARRAY['inv_material','pos_stock','pos_customer','pos_store','pur_market_price','sys_attachment','sys_attachment_data'];
   found text;

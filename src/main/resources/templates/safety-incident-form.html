@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Incident report')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Safety" data-title="Incident Reports">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/Safety/Incidents}">Incident reports</a></div><h1 class="page-title" th:text="${r.id == null ? 'New incident report' : 'Edit incident report'}"></h1><p class="page-sub">You can save it now and add the cause and correction after the investigation.</p></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form class="panel" th:action="@{/Safety/Incidents}" method="post" enctype="multipart/form-data" data-compress="1600"><input type="hidden" name="id" th:value="${r.id}" />
+        <div class="panel-header"><h2 class="panel-title">What happened</h2></div><div class="panel-body row g-3">
+          <div class="col-md-4"><label class="form-label" for="i1">Kind</label><select id="i1" name="kind" class="form-select"><option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}" th:selected="${k.key == r.kind}"></option></select></div>
+          <div class="col-md-4"><label class="form-label" for="i2">Date and time <span class="req">*</span></label><input id="i2" type="datetime-local" name="happenedAt" class="form-control" required th:max="${now}" th:value="${r.happenedAt != null ? #temporals.format(r.happenedAt, 'yyyy-MM-dd''T''HH:mm') : ''}" /></div>
+          <div class="col-md-4"><label class="form-label" for="i3">Injury</label><select id="i3" name="severity" class="form-select"><option th:each="k : ${severities}" th:value="${k.key}" th:text="${k.value}" th:selected="${k.key == r.severity}"></option></select></div>
+          <div class="col-md-6"><label class="form-label" for="i4">Job order</label><select id="i4" name="jobOrderId" class="form-select"><option value="">Not on a job order</option><option th:if="${closedJob}" th:value="${closedJob.id()}" th:text="${closedJob.label()}" selected></option><option th:each="j : ${jobs}" th:value="${j.id()}" th:text="${j.label()}" th:selected="${j.id() == r.jobOrderId}"></option></select></div>
+          <div class="col-md-6"><label class="form-label" for="i5">Exact place <span class="req">*</span></label><input id="i5" name="place" class="form-control" maxlength="200" required th:value="${r.place}" placeholder="e.g. 2nd floor, near the duct shaft" /></div>
+          <div class="col-md-9"><label class="form-label" for="i6">Who was hurt or involved, and how</label><textarea id="i6" name="people" class="form-control" rows="3" maxlength="3000" th:text="${r.people}" placeholder="One person per line: name, position, injury"></textarea></div>
+          <div class="col-md-3"><label class="form-label" for="i7">Work days lost</label><input id="i7" type="number" min="0" max="9999" name="daysLost" class="form-control" th:value="${r.daysLost}" /></div>
+          <div class="col-12"><label class="form-label" for="i8">What happened, step by step <span class="req">*</span></label><textarea id="i8" name="description" class="form-control" rows="5" maxlength="5000" required th:text="${r.description}"></textarea></div>
+          <div class="col-md-6"><label class="form-label" for="i9">What was done right away</label><textarea id="i9" name="actionTaken" class="form-control" rows="3" maxlength="3000" th:text="${r.actionTaken}" placeholder="First aid, hospital, work stopped"></textarea></div>
+          <div class="col-md-6"><label class="form-label" for="i10">Witnesses</label><textarea id="i10" name="witnesses" class="form-control" rows="3" maxlength="1000" th:text="${r.witnesses}"></textarea></div></div>
+        <div class="panel-header border-top"><h2 class="panel-title">Cause and correction</h2></div><div class="panel-body row g-3">
+          <div class="col-md-6"><label class="form-label" for="i11">Cause</label><textarea id="i11" name="cause" class="form-control" rows="4" maxlength="3000" th:text="${r.cause}" placeholder="Unsafe act, unsafe condition, and why"></textarea></div>
+          <div class="col-md-6"><label class="form-label" for="i12">So it does not happen again</label><textarea id="i12" name="prevention" class="form-control" rows="4" maxlength="3000" th:text="${r.prevention}"></textarea></div>
+          <div class="col-md-6"><label class="form-label" for="i13">Who will correct it</label><input id="i13" name="responsible" class="form-control" maxlength="160" th:value="${r.responsible}" /></div>
+          <div class="col-md-3"><label class="form-label" for="i14">Done by</label><input id="i14" type="date" name="dueOn" class="form-control" th:value="${r.dueOn}" /></div>
+          <div class="col-md-6"><label class="form-label" for="i15">Photos</label><input id="i15" type="file" name="files" multiple class="form-control" accept="image/*,.pdf" /></div></div>
+        <div class="panel-body d-flex justify-content-end gap-2 border-top"><a class="btn btn-ghost" th:href="${r.id == null ? '/Safety/Incidents' : '/Safety/Incidents/' + r.id}">Cancel</a><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save report</button></div>
+      </form>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

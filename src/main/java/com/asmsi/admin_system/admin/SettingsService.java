@@ -41,7 +41,10 @@ public class SettingsService {
             new Series("PCV", "acc_pcv", "Petty cash voucher", "Accounting"),
             new Series("PCR", "acc_pcf_replenishment", "Petty cash replenishment", "Accounting"),
             new Series("CA", "acc_cash_advance", "Cash advance", "Accounting"),
-            new Series("RM", "acc_remittance", "Remittance", "Accounting"));
+            new Series("RM", "acc_remittance", "Remittance", "Accounting"),
+            new Series("MEMO", "hr_memo", "Memo or warning", "Human Resources"),
+            new Series("CON", "hr_contract", "Contract", "Human Resources"),
+            new Series("INC", "job_incident", "Incident report", "Safety"));
 
     public record SeriesRow(Series s, String last, long lastNo, long next, boolean seeded) {
         public String getNextNumber() { return s.prefix() + "-" + LocalDate.now().getYear() + "-" + String.format("%04d", next); }

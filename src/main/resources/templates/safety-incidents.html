@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Incident reports')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Safety" data-title="Incident Reports">
+      <div class="page-header"><div><div class="page-eyebrow">Safety</div><h1 class="page-title">Incident reports</h1><p class="page-sub">Accidents, injuries and near misses. A report stays open until the correction is done.</p></div>
+        <div class="page-actions"><a class="btn btn-primary" th:href="@{/Safety/Incidents/new}"><i class="bi bi-plus-lg"></i>New incident report</a></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="kpi-grid"><div class="kpi" th:classappend="${openCount > 0} ? 'kpi-warn'"><div class="kpi-label">Open</div><div class="kpi-value" th:text="${openCount}"></div></div><div class="kpi"><div class="kpi-label">This year</div><div class="kpi-value" th:text="${yearCount}"></div></div>
+        <div class="kpi"><div class="kpi-label">With injury</div><div class="kpi-value" th:text="${injuryCount}"></div><div class="kpi-note">this year</div></div><div class="kpi"><div class="kpi-label">Work days lost</div><div class="kpi-value" th:text="${daysLost}"></div><div class="kpi-note">this year</div></div></div>
+      <section class="panel"><div class="panel-header"><nav class="seg-links" aria-label="Filter"><a th:href="@{/Safety/Incidents}" th:classappend="${show != 'open'} ? 'on'">All</a><a th:href="@{/Safety/Incidents(show='open')}" th:classappend="${show == 'open'} ? 'on'">Open</a></nav></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table"><thead><tr><th>Incident</th><th>When</th><th>Where</th><th>Injury</th><th>To correct</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}" class="row-link" th:attr="data-href=@{/Safety/Incidents/{id}(id=${r.id})}"><td><a th:href="@{/Safety/Incidents/{id}(id=${r.id})}" th:text="${r.kindLabel}"></a><div class="cell-sub mono" th:text="${r.number}"></div></td>
+            <td class="text-nowrap" th:text="${#temporals.format(r.happenedAt, 'MMM d, yyyy, h:mm a')}"></td><td><span th:text="${r.place}"></span><div class="cell-sub" th:if="${r.jobOrderId != null and jobMap.get(r.jobOrderId) != null}" th:text="${jobMap.get(r.jobOrderId).label()}"></div></td>
+            <td><span th:classappend="${r.serious} ? 'flag-red'" th:text="${r.severityLabel}"></span></td><td class="small"><span th:text="${r.responsible ?: '—'}"></span><div class="cell-sub" th:classappend="${r.late} ? 'flag-red'" th:if="${r.dueOn}" th:text="${'by ' + #temporals.format(r.dueOn, 'MMM d, yyyy')}"></div></td>
+            <td><span class="status" th:classappend="${r.open} ? 'status-sent' : 'status-accepted'" th:text="${r.open ? 'Open' : 'Closed'}"></span></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-shield-check"></i></div><h3>No incidents here</h3></div></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -54,6 +54,8 @@ public class SecurityConfig {
                                 "/inquiries/public", "/Clients/public",
                                 // A client opening the quotation link from their email (the random link is the key)
                                 "/q/**", "/sb/**",
+                                // An employee or subcontractor reading and signing a memo or contract, the same way
+                                "/m/**", "/c/**",
                                 // Job applications from the website, and leave, loan and cash advance requests by company ID
                                 "/apply", "/employee-requests", "/employee-requests/lookup", "/leave-form",
                                 "/css/**", "/js/**", "/images/**", "/vendor/**", "/webjars/**",

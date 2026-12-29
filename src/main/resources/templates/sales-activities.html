@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Sales activities')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Sales" data-title="Activities">
+      <div class="page-header"><div><div class="page-eyebrow">Sales</div><h1 class="page-title">Activities</h1><p class="page-sub">Calls, meetings, visits and marketing. These are counted on the sales report.</p></div><div class="page-actions"><button class="btn btn-primary" type="button" data-open-dialog="actDialog"><i class="bi bi-plus-lg"></i>Record activity</button></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel"><div class="panel-header"><form class="d-flex flex-wrap gap-2 align-items-end" method="get"><div><label class="form-label" for="af">From</label><input id="af" type="date" name="from" class="form-control form-control-sm" th:value="${from}" /></div><div><label class="form-label" for="at">To</label><input id="at" type="date" name="to" class="form-control form-control-sm" th:value="${to}" /></div><button class="btn btn-sm btn-outline" type="submit">Show</button></form></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table"><thead><tr><th>Date</th><th>Activity</th><th>Prospect</th><th>By</th><th class="actions"></th></tr></thead><tbody><tr th:each="a : ${rows}"><td class="text-nowrap" th:text="${#temporals.format(a.doneOn, 'MMM d, yyyy')}"></td><td class="cell-wrap"><b th:text="${a.kindLabel}"></b><div class="pre-line" th:text="${a.notes}"></div></td>
+          <td><a th:if="${a.leadId != null and names.get(a.leadId) != null}" th:href="@{/Sales/{id}(id=${a.leadId})}" th:text="${names.get(a.leadId)}"></a><span th:if="${a.leadId == null}">General</span></td><td th:text="${a.byName}"></td>
+          <td class="actions"><form th:if="${mayRemoveAll or meId == a.byId}" th:action="@{/Sales/Activities/{id}/delete(id=${a.id})}" method="post" data-confirm="Remove this activity?" data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-sm btn-ghost btn-icon" type="submit" aria-label="Remove activity"><i class="bi bi-x-lg"></i></button></form></td></tr></tbody></table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-telephone"></i></div><h3>No activities in these dates</h3></div></section>
+      <dialog class="app-dialog app-dialog-md" id="actDialog"><form th:action="@{/Sales/Activities}" method="post"><header class="dialog-header"><div><h2>Record activity</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="actDialog"><i class="bi bi-x-lg"></i></button></header><div class="dialog-body"><div class="row g-3">
+        <div class="col-md-6"><label class="form-label" for="b1">What</label><select id="b1" name="kind" class="form-select"><option th:each="k : ${kinds}" th:value="${k.key}" th:text="${k.value}"></option></select></div><div class="col-md-6"><label class="form-label" for="b2">Date</label><input id="b2" type="date" name="doneOn" class="form-control" required th:value="${today}" th:max="${today}" /></div>
+        <div class="col-md-6"><label class="form-label" for="b3">Prospect</label><select id="b3" name="leadId" class="form-select"><option value="">General, no prospect</option><option th:each="l : ${openLeads}" th:value="${l.id}" th:text="${l.name}"></option></select></div><div class="col-md-6"><label class="form-label" for="b4">Next follow-up</label><input id="b4" type="date" name="followUpOn" class="form-control" /></div>
+        <div class="col-12"><label class="form-label" for="b5">What was said or done, and the result</label><textarea id="b5" name="notes" class="form-control" rows="4" maxlength="2000" required th:text="${typedNotes}"></textarea></div></div></div>
+        <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="actDialog">Cancel</button><button type="submit" class="btn btn-primary">Save</button></footer></form></dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

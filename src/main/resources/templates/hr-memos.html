@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Memos and warnings')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Human Resources" data-title="Memos &amp; Warnings">
+      <div class="page-header"><div><div class="page-eyebrow">Human Resources</div><h1 class="page-title">Memos &amp; warnings</h1><p class="page-sub">Memos, notices to explain and written warnings. Employees read and sign them in My HR, or on paper.</p></div>
+        <div class="page-actions"><a class="btn btn-outline" th:href="@{/HR/Memos/new(kind='WARNING_1',employee=${person?.id})}"><i class="bi bi-exclamation-triangle"></i>Written warning</a><a class="btn btn-outline" th:href="@{/HR/Memos/new(kind='EXPLAIN',employee=${person?.id})}"><i class="bi bi-chat-left-text"></i>Notice to explain</a><a class="btn btn-primary" th:href="@{/HR/Memos/new}"><i class="bi bi-plus-lg"></i>New memo</a></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel">
+        <div class="panel-header"><nav class="seg-links" aria-label="Filter"><a th:href="@{/HR/Memos(employee=${person?.id})}" th:classappend="${show == 'all'} ? 'on'">All</a><a th:href="@{/HR/Memos(show='memos',employee=${person?.id})}" th:classappend="${show == 'memos'} ? 'on'">Memos</a><a th:href="@{/HR/Memos(show='warnings',employee=${person?.id})}" th:classappend="${show == 'warnings'} ? 'on'">Notices &amp; warnings</a></nav>
+          <div class="table-toolbar"><div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search…" data-filter-table="memoTable" aria-label="Search memos" /></div></div></div>
+        <p class="px-3 pt-3 mb-0 small" th:if="${person}"><b th:text="${person.fullName}"></b> · <a th:href="@{/HR/Memos(show=${show})}">Show everyone</a></p>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table" id="memoTable">
+          <thead><tr><th>Memo</th><th>Kind</th><th>For</th><th>Date</th><th>Received</th><th>Status</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}" th:with="m=${r.m()}" class="row-link" th:attr="data-href=@{/HR/Memos/{id}(id=${m.id})}">
+            <td><a th:href="@{/HR/Memos/{id}(id=${m.id})}" th:text="${m.subject}"></a><div class="cell-sub mono" th:text="${m.number}"></div></td>
+            <td th:text="${m.kindLabel}"></td><td th:text="${r.to()}"></td>
+            <td class="text-nowrap" th:text="${#temporals.format(m.issuedAt != null ? m.issuedAt : m.createdAt, 'MMM d, yyyy')}"></td>
+            <td><th:block th:unless="${m.draft}"><span th:text="${r.signed() + ' of ' + r.copies() + ' signed'}"></span><div class="cell-sub" th:if="${r.replies() > 0}" th:text="${r.replies() + (r.replies() == 1 ? ' explanation' : ' explanations')}"></div></th:block></td>
+            <td><span class="status" th:classappend="${m.draft ? 'status-draft' : (m.issued ? 'status-accepted' : 'status-rejected')}" th:text="${#strings.capitalize(#strings.toLowerCase(m.status))}"></span></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-envelope-paper"></i></div><h3>No memos here yet</h3><p>Write a memo for everyone, a department, or one employee.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

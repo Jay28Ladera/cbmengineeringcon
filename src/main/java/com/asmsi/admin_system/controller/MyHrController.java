@@ -90,6 +90,9 @@ public class MyHrController {
             LeaveService.Balance b = leave.balance(e.getId(), year, k.code);
             if (b.credits().signum() > 0 || b.used().signum() > 0) balances.add(b);
         }
+        List<Paper> papers = papers(e);
+        model.addAttribute("papers", papers);
+        model.addAttribute("toSign", papers.stream().filter(p -> !p.signed()).count());
         model.addAttribute("year", year);
         model.addAttribute("slips", slips);
         model.addAttribute("leaves", leaves);
@@ -159,6 +162,22 @@ public class MyHrController {
             notices.otFiled(attendance.fileOt(e.getId(), parseDate(workDate), hours, HrLeaveController.time(timeIn), HrLeaveController.time(timeOut), reason, false, "SELF", me.getName()), me);
             return "Overtime filed. It's paid once it's approved.";
         });
+    }
+
+    /** A memo or contract of this employee, on the page where it is read and signed. */
+    public record Paper(String kind, String title, java.time.LocalDateTime on, boolean signed, LocalDate replyBy, String link) {}
+    @org.springframework.beans.factory.annotation.Autowired private HrMemoRepository memos;
+    @org.springframework.beans.factory.annotation.Autowired private HrMemoCopyRepository copies;
+    @org.springframework.beans.factory.annotation.Autowired private HrContractRepository contracts;
+
+    private List<Paper> papers(Employee e) {
+        List<Paper> out = new ArrayList<>();
+        for (HrMemoCopy c : copies.findByEmployeeIdOrderByIdDesc(e.getId())) memos.findById(c.memoId).filter(HrMemo::isIssued)
+                .ifPresent(m -> out.add(new Paper(m.getKindLabel(), m.subject, m.issuedAt, c.isSigned() || c.isRefused(), c.reply == null ? m.replyBy : null, "/m/" + c.publicToken)));
+        for (HrContract c : contracts.findByEmployeeIdOrderByIdDesc(e.getId())) if ((c.isSent() || c.isSigned()) && c.publicToken != null)
+            out.add(new Paper("Contract", c.title, c.cbmSignedAt, c.isSigned(), null, "/c/" + c.publicToken));
+        out.sort(Comparator.comparing(Paper::signed).thenComparing(Paper::on, Comparator.reverseOrder()));
+        return out;
     }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.HrNotices notices;

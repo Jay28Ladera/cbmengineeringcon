@@ -7,7 +7,7 @@
   <div class="panel-header">
     <h2 class="panel-title"><i class="bi bi-cone-striped"></i>Safety <span class="count-badge" th:text="${#lists.size(safety)}">0</span></h2>
     <div class="table-toolbar">
-      <a class="btn btn-sm btn-outline" th:href="@{/Issues/new(job=${jobOrder.id},kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard or accident</a>
+      <a class="btn btn-sm btn-outline" th:href="@{/Issues/new(job=${jobOrder.id},kind='SAFETY')}"><i class="bi bi-exclamation-triangle"></i>Report hazard</a>
       <th:block th:unless="${jobClosed}">
         <button type="button" class="btn btn-sm btn-outline" data-open-dialog="toolboxDialog"><i class="bi bi-people"></i>Toolbox meeting</button>
         <a class="btn btn-sm btn-primary" th:href="@{/JobOrders/{id}/safety/inspect(id=${jobOrder.id})}"><i class="bi bi-clipboard-check"></i>Inspect</a>

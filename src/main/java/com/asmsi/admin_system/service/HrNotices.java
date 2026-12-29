@@ -187,6 +187,23 @@ public class HrNotices {
         return to.isEmpty() ? " No email was sent: " + employeeName(employeeId) + " has no email address. Add one to their box on the org chart." : " An email goes to " + to + ".";
     }
 
+    /** A paper for one employee: email to their account or org chart address, and the bell when they have an account. Returns what to tell HR. */
+    public String personal(Long employeeId, User by, String subject, String html, String path, String button) {
+        User u = userOf(employeeId).orElse(null);
+        String to = u != null ? u.getEmail() : employees.findById(employeeId).map(Employee::getOrgNodeId).flatMap(nodes::findById).map(OrganizationNode::getEmailAddress).orElse(null);
+        if (blank(to)) return " No email was sent: " + employeeName(employeeId) + " has no email address. Let them sign on your screen, or print it.";
+        mail(to, by, subject, "<p>Hi " + esc(u != null ? first(u.getName()) : employeeName(employeeId)) + ",</p>" + html, path, button);
+        return " An email goes to " + to.trim() + ".";
+    }
+    /** Only the bell. False when the employee has no account. */
+    public boolean bellOnly(Long employeeId, String title, String body, String path) {
+        User u = userOf(employeeId).orElse(null);
+        if (u == null) return false;
+        bell.add(u.getId(), "INFO", title, body, path);
+        return true;
+    }
+    static String date(java.time.LocalDate d) { return d == null ? "" : DAY.format(d); }
+
     /** The portal account of an employee: through their box on the org chart. */
     private Optional<User> userOf(Long employeeId) {
         if (employeeId == null) return Optional.empty();

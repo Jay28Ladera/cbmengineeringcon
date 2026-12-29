@@ -38,6 +38,21 @@
         </a>
       </li>
 
+      <li class="sidebar-group" th:if="${access.contains('SALES')}">
+        <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmSales"
+                title="Sales" aria-controls="cbmSales"
+                th:attr="aria-expanded=${#arrays.contains({'sales','sales-activities','sales-reports'}, activePage)}">
+          <i class="bi bi-megaphone"></i><span class="sidebar-text">Sales</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
+        </button>
+        <div id="cbmSales" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'sales','sales-activities','sales-reports'}, activePage)} ? ' show'">
+          <ul>
+            <li th:if="${(navOff == null or !navOff.contains('/Sales'))}"><a th:href="@{/Sales}" class="sidebar-link" th:classappend="${activePage == 'sales'} ? ' active'"><span class="sidebar-text">Prospects</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Sales/Activities'))}"><a th:href="@{/Sales/Activities}" class="sidebar-link" th:classappend="${activePage == 'sales-activities'} ? ' active'"><span class="sidebar-text">Activities</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Sales/Reports'))}"><a th:href="@{/Sales/Reports}" class="sidebar-link" th:classappend="${activePage == 'sales-reports'} ? ' active'"><span class="sidebar-text">Reports</span></a></li>
+          </ul>
+        </div>
+      </li>
+
       <li class="sidebar-group" th:if="${access.contains('INQUIRY')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmInquiry"
                 title="Inquiry" aria-controls="cbmInquiry"
@@ -72,15 +87,16 @@
       <li class="sidebar-group" th:if="${access.contains('IMPLEMENTATION')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmSafety"
                 title="Safety" aria-controls="cbmSafety"
-                th:attr="aria-expanded=${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards','safety-incidents'}, activePage)}">
           <i class="bi bi-cone-striped"></i><span class="sidebar-text">Safety</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmSafety" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards'}, activePage)} ? ' show'">
+        <div id="cbmSafety" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'safety','safety-toolbox','safety-inspections','safety-hazards','safety-incidents'}, activePage)} ? ' show'">
           <ul>
             <li th:if="${(navOff == null or !navOff.contains('/Safety'))}"><a th:href="@{/Safety}" class="sidebar-link" th:classappend="${activePage == 'safety'} ? ' active'"><span class="sidebar-text">Overview</span></a></li>
             <li th:if="${(navOff == null or !navOff.contains('/Safety/Toolbox'))}"><a th:href="@{/Safety/Toolbox}" class="sidebar-link" th:classappend="${activePage == 'safety-toolbox'} ? ' active'"><span class="sidebar-text">Toolbox Meetings</span></a></li>
             <li th:if="${(navOff == null or !navOff.contains('/Safety/Inspections'))}"><a th:href="@{/Safety/Inspections}" class="sidebar-link" th:classappend="${activePage == 'safety-inspections'} ? ' active'"><span class="sidebar-text">Inspections</span></a></li>
-            <li th:if="${(navOff == null or !navOff.contains('/Safety/Hazards'))}"><a th:href="@{/Safety/Hazards}" class="sidebar-link" th:classappend="${activePage == 'safety-hazards'} ? ' active'"><span class="sidebar-text">Hazards &amp; Accidents</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety/Hazards'))}"><a th:href="@{/Safety/Hazards}" class="sidebar-link" th:classappend="${activePage == 'safety-hazards'} ? ' active'"><span class="sidebar-text">Hazards</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Safety/Incidents'))}"><a th:href="@{/Safety/Incidents}" class="sidebar-link" th:classappend="${activePage == 'safety-incidents'} ? ' active'"><span class="sidebar-text">Incident Reports</span></a></li>
           </ul>
         </div>
       </li>
@@ -190,13 +206,15 @@
       <li class="sidebar-group">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmHr"
                 title="Human Resources" aria-controls="cbmHr"
-                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals','applicants','evaluations','my-appraisals'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'organization-chart','employees','contracts','memos','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals','applicants','evaluations','my-appraisals'}, activePage)}">
           <i class="bi bi-people"></i><span class="sidebar-text">Human Resources</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals','applicants','evaluations','my-appraisals'}, activePage)} ? ' show'">
+        <div id="cbmHr" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'organization-chart','employees','contracts','memos','job-openings','holidays','biometric-device','time-logs','payroll-periods','timesheets','paysheets','loans','leave','ot-approvals','applicants','evaluations','my-appraisals'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/organization-chart}" class="sidebar-link" th:classappend="${activePage == 'organization-chart'} ? ' active'"><span class="sidebar-text">Organizational Chart</span></a></li>
             <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Employees'))}"><a th:href="@{/HR/Employees}" class="sidebar-link" th:classappend="${activePage == 'employees'} ? ' active'"><span class="sidebar-text">Employees</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Contracts'))}"><a th:href="@{/HR/Contracts}" class="sidebar-link" th:classappend="${activePage == 'contracts'} ? ' active'"><span class="sidebar-text">Contracts</span></a></li>
+            <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/Memos'))}"><a th:href="@{/HR/Memos}" class="sidebar-link" th:classappend="${activePage == 'memos'} ? ' active'"><span class="sidebar-text">Memos &amp; Warnings</span></a></li>
             <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/BiometricDevice'))}"><a th:href="@{/HR/BiometricDevice}" class="sidebar-link" th:classappend="${activePage == 'biometric-device'} ? ' active'"><span class="sidebar-text">Biometric Device</span></a></li>
             <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/TimeLogs'))}"><a th:href="@{/HR/TimeLogs}" class="sidebar-link" th:classappend="${activePage == 'time-logs'} ? ' active'"><span class="sidebar-text">Time Logs</span></a></li>
             <li th:if="${(access.contains('HR')) and (navOff == null or !navOff.contains('/HR/PayrollPeriod'))}"><a th:href="@{/HR/PayrollPeriod}" class="sidebar-link" th:classappend="${activePage == 'payroll-periods'} ? ' active'"><span class="sidebar-text">Payroll Periods</span></a></li>

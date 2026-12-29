@@ -13,13 +13,17 @@ public final class PortalPages {
         add("/Clients", "Clients");
         add("/Quotations", "Quotations");
         add("/Clients/Services", "Services");
+        add("/Sales", "Prospects");
+        add("/Sales/Activities", "Activities");
+        add("/Sales/Reports", "Sales Reports");
         add("/JobOrders", "Job Orders");
         add("/JobOrders/SiteReports", "Site Reports");
         add("/Subcontractors", "Subcontractors");
         add("/Safety", "Safety Overview");
         add("/Safety/Toolbox", "Toolbox Meetings");
         add("/Safety/Inspections", "Inspections");
-        add("/Safety/Hazards", "Hazards & Accidents");
+        add("/Safety/Hazards", "Hazards");
+        add("/Safety/Incidents", "Incident Reports");
         add("/Purchasing/Suppliers", "Suppliers");
         add("/Purchasing/Canvasses", "Canvasses");
         add("/Purchasing/Procurements", "Procurements");
@@ -66,6 +70,8 @@ public final class PortalPages {
         add("/Accounting/Closing", "Closing");
         add("/Accounting/Opening", "Opening Balances");
         add("/HR/Employees", "Employees");
+        add("/HR/Contracts", "Contracts");
+        add("/HR/Memos", "Memos & Warnings");
         add("/HR/BiometricDevice", "Biometric Device");
         add("/HR/TimeLogs", "Time Logs");
         add("/HR/PayrollPeriod", "Payroll Periods");
