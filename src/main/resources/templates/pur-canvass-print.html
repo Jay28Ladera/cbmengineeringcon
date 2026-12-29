@@ -3,7 +3,7 @@
 <!--
   Canvass sheet in the company's paper format (form CBM-CD-006), for printing or saving as PDF.
   Four suppliers per page, like the Excel form; more suppliers continue on the next page.
-  The letterhead (addresses, phone numbers, emails) is in the "letterhead" block below.
+  The email and motto are in fragments/letterhead.html.
 -->
 <head>
   <meta charset="UTF-8" />
@@ -23,9 +23,6 @@
     .letterhead img { width: 150px; height: auto; }
     .lh-text { font-size: 9.5px; line-height: 1.35; }
     .lh-text .firm { font-size: 15px; font-weight: 700; letter-spacing: .02em; }
-    .lh-text b { color: #c00000; }
-    .lh-text .motto { text-align: center; font-style: italic; }
-    .lh-text a { color: #1155cc; }
     .meta { display: grid; grid-template-columns: 1fr auto; margin-top: 6px; }
     .meta table td { padding: 1px 6px; font-weight: 700; }
     .meta table td:first-child { text-align: right; width: 110px; }
@@ -74,13 +71,8 @@
   <div class="letterhead">
     <img th:src="@{/images/logo-cbm.png}" alt="CBM" />
     <div class="lh-text">
-      <div class="firm">CBM ENGINEERING AIR CONDITIONING SUPPLIES/SERVICES</div>
-      <div><b>CEBU ADDRESS:</b> DUNGGUAN, PERRELOS, CARCAR CITY, CEBU PHILIPPINES</div>
-      <div><b>CONTACT #:</b> 032-4277572, 09778100507</div>
-      <div><b>MANILA ADDRESS:</b> 62 SCOUT CHUATOCO ST. BRGY. ROXAS DISTRICT, QUEZON CITY, METRO MANILA.</div>
-      <div><b>CONTACT #:</b> 09970990253, 09778100507</div>
-      <div><b>EMAIL:</b> <a>cbelectromechanical@gmail.com</a> / <a>cbmengineering.office@gmail.com</a></div>
-      <div class="motto">" CBM Moves ; Work with passion"</div>
+      <div class="firm" th:text="${#strings.toUpperCase(company != null ? company.documentName : 'CBM Engineering')}"></div>
+      <div th:replace="~{fragments/letterhead :: lines}"></div>
     </div>
   </div>
 

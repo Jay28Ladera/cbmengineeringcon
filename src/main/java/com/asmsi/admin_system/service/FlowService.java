@@ -31,7 +31,7 @@ public class FlowService {
         LEAVE_APPROVE("Approves leave", "Operations Manager, HR or Project Manager. Any one of them can approve.", Fallback.ADMINS),
         LOAN_PM("Approves loans and cash advances: first", "Project Manager.", Fallback.ADMINS),
         LOAN_OM("Approves loans and cash advances: second", "Operations Manager.", Fallback.ADMINS),
-        LOAN_CEO("Approves loans and cash advances: final", "CEO. HR releases the money after this.", Fallback.ADMINS),
+        LOAN_CEO("Approves loans and cash advances: final", "CEO. Can approve at any step, also before the PM and OM. HR releases the money after this.", Fallback.ADMINS),
         PAYROLL("Opens pay sheets, rates of deductions and pay rules", "Joan and Carl only. Must also be administrators. While nobody is ticked, every administrator can.", Fallback.ADMINS),
         ACCT_DASHBOARD("Opens the accounting dashboard", "Carl and Joan only. While nobody is ticked, every administrator can.", Fallback.ADMINS),
         PERIOD_OVERRIDE("Closes and overrides accounting periods", "General Manager. Can reopen periods and years, and post into a closed period.", Fallback.ADMINS),

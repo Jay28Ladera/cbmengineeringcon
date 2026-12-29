@@ -14,6 +14,7 @@
     .slip { border: 1px solid #142033; padding: 4mm; display: flex; flex-direction: column; page-break-inside: avoid; }
     .head { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 2px solid #142033; padding-bottom: 2mm; margin-bottom: 2mm; }
     .head .co { font-weight: 700; font-size: 11.5px; text-transform: uppercase; letter-spacing: .02em; }
+    .head .lh { display: flex; align-items: center; gap: 2mm; } .head .lh img { width: 13mm; height: auto; } .head .lh .lh-lines { font-size: 7.5px !important; line-height: 1.25 !important; margin-top: 0 !important; }
     .head .ttl { font-weight: 700; color: #c8151d; letter-spacing: .12em; font-size: 10px; }
     .meta { display: grid; grid-template-columns: 22mm 1fr; row-gap: .6mm; margin-bottom: 2mm; }
     .meta dt { color: #526176; } .meta dd { margin: 0; font-weight: 600; }
@@ -50,7 +51,7 @@
 
   <div class="page" th:each="pg : ${pages}">
     <div class="slip" th:each="l : ${pg}">
-      <div class="head"><span class="co" th:text="${settings.companyName}">Company</span><span class="ttl">PAY SLIP</span></div>
+      <div class="head"><span class="lh"><img th:src="@{/images/logo-cbm.webp}" alt="" /><span><span class="co" th:text="${company != null ? company.documentName : 'CBM Engineering'}"></span><div th:replace="~{fragments/letterhead :: lines}"></div></span></span><span class="ttl">PAY SLIP</span></div>
       <dl class="meta">
         <dt>Date covered</dt><dd><span th:text="${period.label}"></span> <span class="draft" th:unless="${period.locked}">DRAFT</span></dd>
         <dt>Name</dt><dd th:text="${l.name}"></dd>

@@ -422,8 +422,16 @@ textarea.form-control { min-height: 96px; }
 .profile-photo label { position: absolute; right: 4px; bottom: 4px; width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--navy-900); color: #fff; border: 3px solid #fff; cursor: pointer; }
 
 /* ---------- Print (quotations) ---------- */
+/* Heading on portal pages printed without a paper of their own (fragments/letterhead.html) */
+.print-head { display: none; }
 @media print {
   .sidebar, .topbar, .page-header .page-actions, .no-print, .next-step, .stepper, .alert { display: none !important; }
+  .print-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 2px solid var(--navy-900); }
+  .print-head img { width: 84px; height: auto; }
+  .print-head .name { font-family: var(--font-display); font-size: 1.35rem; font-weight: 700; letter-spacing: .03em; text-transform: uppercase; color: var(--navy-900); line-height: 1.05; }
+  body:has(.doc) .print-head { display: none; }
+  /* the paper starts with its heading */
+  body:has(.doc) .page-header, .content-area > .panel:has(~ .doc) { display: none !important; }
   .main-content { margin: 0 !important; }
   .content-area { padding: 0 !important; max-width: none; }
   body { background: #fff; }
@@ -651,7 +659,7 @@ textarea.form-control { min-height: 96px; }
 @media print {
   .oc-toolbar, .oc-legend, .oc-footer, .oc-hint, .oc-toggle { display: none !important; }
   .oc-panel { border: 0; box-shadow: none; }
-  .oc-viewport { height: 92vh; background: #fff; }
+  .oc-viewport { height: 80vh; background: #fff; }
   .oc-card { box-shadow: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .oc-avatar { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }

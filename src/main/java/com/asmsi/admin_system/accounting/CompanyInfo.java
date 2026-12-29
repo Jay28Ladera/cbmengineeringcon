@@ -21,11 +21,13 @@ public class CompanyInfo {
     /** Name on client cheques; blank = the registered name. */
     @Column(name = "payable_to", length = 160) public String payableTo;
 
-    /** Name printed on quotations and job orders; the registered name stays on BIR forms, billings and vouchers. */
+    /** Name in the heading of every printed paper; the registered name stays on BIR forms and in contract texts. */
     @Column(name = "doc_name", length = 160) public String docName;
     public String getDocumentName() { return docName == null || docName.isBlank() ? "CBM Engineering" : docName; }
     public String getPayee() { return payableTo == null || payableTo.isBlank() ? name : payableTo; }
-    /** One line for document headers: address · phone · email · TIN. */
+    /** The email on printed papers. */
+    public String getPrintEmail() { return email == null || email.isBlank() ? "cbelectromechanical@gmail.com / cbmengineering.office@gmail.com" : email.trim(); }
+    /** One line for emails to clients: address · phone · email · TIN. */
     public String getContactLine() {
         java.util.List<String> p = new java.util.ArrayList<>();
         if (address != null && !address.isBlank()) p.add(address.trim() + (zipCode == null || zipCode.isBlank() ? "" : " " + zipCode.trim()));

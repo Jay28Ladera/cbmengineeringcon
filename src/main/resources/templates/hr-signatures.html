@@ -30,7 +30,8 @@
 <body>
   <div class="bar"><b th:text="${'Signature sheet · ' + period.label}"></b><span th:unless="${period.locked}">· Draft — lock the payroll to make it final</span><button type="button" onclick="window.print()">Print</button></div>
   <div class="sheet">
-    <h1 th:text="${settings.companyName + ' — Payroll'}">Payroll</h1>
+    <div style="display:flex;align-items:center;gap:12px;border-bottom:2px solid #142033;padding-bottom:8px;margin-bottom:10px"><img th:src="@{/images/logo-cbm.webp}" alt="" style="width:80px;height:auto" /><div><b style="font-size:15px;text-transform:uppercase" th:text="${company != null ? company.documentName : 'CBM Engineering'}"></b><div th:replace="~{fragments/letterhead :: lines}"></div></div></div>
+    <h1>Payroll</h1>
     <div class="sub" th:text="${'Date covered: ' + period.label}"></div>
     <table>
       <thead><tr><th>No.</th><th>Name</th><th style="text-align:right">Net pay</th><th>Signature</th></tr></thead>

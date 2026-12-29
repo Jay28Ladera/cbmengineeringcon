@@ -32,14 +32,13 @@
     .sign .line img { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); max-height: 46px; max-width: 90%; }
     .stamp { display: inline-block; margin-top: 4px; padding: 2px 8px; border: 2px solid #a15c00; color: #a15c00; font-weight: 700; letter-spacing: .08em; }
     @media print { @page { size: A4; margin: 0; } body { background: #fff; } .bar { display: none; } .sheet { margin: 0; box-shadow: none; } }
-      .co-line { display: block; font-size: 10px; color: #555; max-width: 420px; margin-top: 2px; line-height: 1.35; }
   </style>
 </head>
 <body>
   <div class="bar"><b th:text="${b.title + ' · ' + b.number}"></b><button type="button" onclick="window.print()">Print / save as PDF</button></div>
   <div class="sheet">
     <div class="top">
-      <div class="co"><img th:src="@{/images/logo-cbm.webp}" alt="" /><div><b th:text="${company != null ? company.name : 'CBM Engineering'}">CBM Engineering</b><span>Billing statement</span><small class="co-line" th:if="${company != null and !#strings.isEmpty(company.contactLine)}" th:text="${company.contactLine}"></small></div></div>
+      <div class="co"><img th:src="@{/images/logo-cbm.webp}" alt="" /><div><b th:text="${company != null ? company.documentName : 'CBM Engineering'}">CBM Engineering</b><span>Billing statement</span><div th:replace="~{fragments/letterhead :: lines}"></div></div></div>
       <div class="ttl"><h1 th:text="${b.title}"></h1><div class="no" th:text="${b.number}"></div>
         <div th:text="${'Date: ' + #temporals.format(b.billingDate, 'MMMM d, yyyy')}"></div>
         <div th:text="${'Due: ' + #temporals.format(b.dueDate, 'MMMM d, yyyy')}"></div>

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<!--
+  The heading of every printed paper: logo, CBM ENGINEERING, email, motto. No address and no phone number.
+  lines : email and motto, for papers that place the logo and name themselves
+  print : the whole heading, shown only when a portal page without its own paper is printed
+-->
+<body>
+<div class="lh-lines" th:fragment="lines" style="font-size:10px;line-height:1.4;margin-top:3px;color:#555">
+  <div class="lh-email" th:text="${company != null ? company.printEmail : 'cbelectromechanical@gmail.com / cbmengineering.office@gmail.com'}"></div>
+  <div class="lh-motto" style="font-weight:600;letter-spacing:.04em;color:#c8102e">CBM MOVES; WORK WITH PASSION</div>
+</div>
+<div class="print-head" th:fragment="print">
+  <img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" />
+  <div><div class="name" th:text="${company != null ? company.documentName : 'CBM Engineering'}"></div><div th:replace="~{fragments/letterhead :: lines}"></div></div>
+</div>
+</body>
+</html>

@@ -24,7 +24,7 @@ import static com.asmsi.admin_system.controller.HrEmployeeController.*;
 
 /**
  * Loans, cash advances and other installments. A loan or cash advance is asked for by HR, approved by the PM, then the OM,
- * then the CEO, and released by HR. Only then does it come off the pay sheets, every cut-off until it is paid.
+ * then the CEO, and released by HR. The CEO can approve at any step, and that is final. Only then does it come off the pay sheets, every cut-off until it is paid.
  */
 @Controller
 @RequestMapping("/HR/Loans")
@@ -52,14 +52,17 @@ public class HrLoanController {
 
     private boolean hr(User u) { return access.forUser(u).can(AccessModule.HR); }
 
-    /** The portal account of the person borrowing: nobody approves their own loan. */
+    /** The portal account of the person borrowing: nobody but the CEO approves their own loan. */
     private Long borrower(DeductionPlan d) {
         return employees.findById(d.getEmployeeId()).map(Employee::getOrgNodeId).flatMap(nodes::findById).map(OrganizationNode::getAccountUserId).orElse(null);
     }
 
+    /** Ticked in Users for the final approval: decides at any step, also on their own loan, without waiting for the PM and OM. */
+    private boolean isCeo(User u) { return flows.assigned(Step.LOAN_CEO) && flows.can(u, Step.LOAN_CEO); }
+
     private boolean canDecide(DeductionPlan d, User u) {
         Step s = STEP.get(d.getState());
-        return s != null && flows.can(u, s) && (!u.getId().equals(borrower(d)) || onlyBorrower(d));
+        return s != null && isCeo(u) || s != null && flows.can(u, s) && (!u.getId().equals(borrower(d)) || onlyBorrower(d));
     }
 
     /** Shown to the people who approve loans when the buttons are not there for them: who has to decide this one. */
@@ -105,6 +108,7 @@ public class HrLoanController {
         model.addAttribute("payAccess", pay);
         model.addAttribute("hrAccess", hr);
         model.addAttribute("fileCounts", files.counts("LOAN", requests.stream().map(r -> r.plan().getId()).toList()));
+        model.addAttribute("isCeo", isCeo(me));
         model.addAttribute("pmNames", flows.names(Step.LOAN_PM)); model.addAttribute("omNames", flows.names(Step.LOAN_OM)); model.addAttribute("ceoNames", flows.names(Step.LOAN_CEO));
         model.addAttribute("today", LocalDate.now().toString());
         model.addAttribute("activePage", "loans");
@@ -180,6 +184,7 @@ public class HrLoanController {
             DeductionPlan d = find(id);
             if (!d.isWaiting()) throw new IllegalStateException("This one is not waiting for approval.");
             if (!canDecide(d, me)) throw new IllegalStateException("This step is for " + flows.names(STEP.get(d.getState())) + (me.getId().equals(borrower(d)) ? ". You can't approve your own loan." : "."));
+            if (isCeo(me)) { d.ceoBy = me.getName(); d.ceoAt = LocalDateTime.now(); d.approvalStatus = "APPROVED"; }
             boolean first = true;
             // someone ticked for the next step too signs both at once
             while (d.isWaiting() && (first || (flows.assigned(STEP.get(d.getState())) && canDecide(d, me)))) {

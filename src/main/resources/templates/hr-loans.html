@@ -12,7 +12,7 @@
         <div>
           <div class="page-eyebrow">Human Resources</div>
           <h1 class="page-title">Loans &amp; deductions</h1>
-          <p class="page-sub">A loan or cash advance is approved by the PM, then the OM, then the CEO, and HR releases it. From then on it shows on the pay sheet every cut-off and comes off the balance when the payroll is locked.</p>
+          <p class="page-sub">A loan or cash advance is approved by the PM, then the OM, then the CEO, and HR releases it. The CEO can approve at any time, and that is final. From then on it shows on the pay sheet every cut-off and comes off the balance when the payroll is locked.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" type="button" data-hr-new-loan th:if="${hrAccess}"><i class="bi bi-plus-lg"></i>New loan or cash advance</button>
@@ -47,6 +47,7 @@
                   <th:block th:if="${r.canDecide()}">
                     <button type="button" class="btn btn-sm btn-success" data-fill="loanApprove" th:attr="data-action=@{/HR/Loans/{id}/approve(id=${d.id})},data-title=${'Approve: ' + n}"><i class="bi bi-check2"></i>Approve</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-fill="loanReturn" data-title="Not approved" th:attr="data-f-id=${d.id}">Not approved</button>
+                    <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${isCeo and d.stateLabel != 'Waiting for CEO'}">Your approval is final. It does not wait for the others.</div>
                   </th:block>
                   <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${r.why() != null}" th:text="${r.why()}"></div>
                   <button type="button" class="btn btn-sm btn-primary" th:if="${d.approved and hrAccess}" data-fill="loanRelease" data-title="Release" th:attr="data-f-id=${d.id},data-f-start-date=${d.startDate},data-f-date=${today}">Release</button>

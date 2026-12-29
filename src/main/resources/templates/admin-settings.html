@@ -30,8 +30,8 @@
               <div class="row g-3">
                 <div class="col-md-8"><label class="form-label" for="coName">Registered name</label><input id="coName" name="name" class="form-control" maxlength="160" required th:value="${co.name}" /></div>
                 <div class="col-md-4"><label class="form-label" for="coTin">TIN</label><input id="coTin" name="tin" class="form-control" maxlength="40" placeholder="000-000-000-00000" th:value="${co.tin}" /></div>
-                <div class="col-md-12"><label class="form-label" for="coDoc">Name on memos, quotations, job and purchase orders</label><input id="coDoc" name="docName" class="form-control" maxlength="160" th:value="${co.documentName}" />
-                  <div class="form-text">BIR forms, billings, vouchers and contracts use the registered name above. Change it only if that is how the company is registered.</div></div>
+                <div class="col-md-12"><label class="form-label" for="coDoc">Name in the heading of printed papers</label><input id="coDoc" name="docName" class="form-control" maxlength="160" th:value="${co.documentName}" />
+                  <div class="form-text">BIR forms and the text of contracts use the registered name above. Change it only if that is how the company is registered.</div></div>
                 <div class="col-md-8"><label class="form-label" for="coAddr">Registered address</label><input id="coAddr" name="address" class="form-control" maxlength="300" th:value="${co.address}" /></div>
                 <div class="col-md-2"><label class="form-label" for="coZip">ZIP</label><input id="coZip" name="zipCode" class="form-control" maxlength="10" th:value="${co.zipCode}" /></div>
                 <div class="col-md-2"><label class="form-label" for="coRdo">RDO</label><input id="coRdo" name="rdoCode" class="form-control" maxlength="10" th:value="${co.rdoCode}" /></div>
@@ -56,8 +56,8 @@
             <div class="panel-header"><h2 class="panel-title"><i class="bi bi-eye"></i>On printouts</h2></div>
             <div class="panel-body">
               <div class="preview-head"><img th:src="@{/images/logo-cbm.webp}" alt="" />
-                <div><b th:text="${co.name}"></b><small th:text="${#strings.isEmpty(co.contactLine) ? 'Add the address, phone and TIN to show them here.' : co.contactLine}"></small></div></div>
-              <p class="small text-muted mt-3 mb-0">Used on quotations (and the quotation email), purchase orders, payment vouchers, client billing statements and BIR Form 2307.</p>
+                <div><b th:text="${co.documentName}"></b><small th:text="${co.printEmail}"></small><small>CBM MOVES; WORK WITH PASSION</small></div></div>
+              <p class="small text-muted mt-3 mb-0">The heading of every printed paper. The address and phone number are not printed in it. BIR forms still show the registered name, TIN and address, because the BIR asks for them.</p>
             </div>
           </section>
         </div>

@@ -11,7 +11,7 @@
   <header class="doc-head">
     <div class="doc-brand">
       <img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM" />
-      <div><div class="name" th:text="${company != null ? company.documentName : 'CBM Engineering'}">CBM Engineering</div><div class="kind">Project quotation</div><div class="co-line" th:if="${company != null and !#strings.isEmpty(company.contactLine)}" th:text="${company.contactLine}" style="font-size:11px;color:#666;margin-top:4px;max-width:420px;line-height:1.35"></div></div>
+      <div><div class="name" th:text="${company != null ? company.documentName : 'CBM Engineering'}">CBM Engineering</div><div class="kind">Project quotation</div><div th:replace="~{fragments/letterhead :: lines}"></div></div>
     </div>
     <div class="doc-meta">
       <div class="doc-no" th:text="${quotation.quotationNumber}"></div>

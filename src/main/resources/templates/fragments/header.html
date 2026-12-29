@@ -1,5 +1,6 @@
 <!-- fragments/header.html: top bar of the signed-in app. Styles are in /css/app.css. -->
-<header th:fragment="header(username)" class="topbar">
+<th:block th:fragment="header(username)">
+<header class="topbar">
   <button class="topbar-menu" type="button" id="mobileMenuButton" aria-label="Open menu" aria-controls="sidebar">
     <i class="bi bi-list"></i>
   </button>
@@ -59,3 +60,5 @@
   <div id="cw-root" class="cw-root" th:if="${myUserId != null}"
        th:attr="data-me=${myUserId},data-inbox=@{/Messages},data-sockjs=@{/webjars/sockjs-client/1.5.1/sockjs.min.js},data-stomp=@{/webjars/stomp-websocket/2.3.4/stomp.min.js},data-socket=@{/chat-ws}"></div>
 </header>
+<div th:replace="~{fragments/letterhead :: print}"></div>
+</th:block>
