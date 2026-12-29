@@ -266,18 +266,28 @@ h3 { margin: 0 0 6px; font-size: 1.2rem; font-weight: 600; line-height: 1.3; col
 @keyframes grid-drift { to { background-position: 96px 96px, 96px 96px, 24px 24px, 24px 24px; } }
 
 
-/* ---------- The name of the system comes out over the building, then the system lights up ---------- */
-.hero-draw { position: relative; container-type: inline-size; }
-.bld { transition: opacity .35s ease; }
-.bld-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 13cqw/1 var(--display); text-transform: uppercase; white-space: nowrap; color: var(--c); opacity: 0; pointer-events: none; transition: opacity .35s ease; }
-.bld-word[data-show="structure"] { --c: #fff; }
-.bld-word[data-show="hvac"] { --c: var(--hvac); }
-.bld-word[data-show="electrical"] { --c: var(--electrical); }
-.bld-word[data-show="plumbing"] { --c: var(--plumbing); }
-.bld-word[data-show="fire"] { --c: var(--fire); }
-.is-word .bld { opacity: .16; }
-.is-word .bld-word { opacity: 1; animation: word-in .55s cubic-bezier(.2,.8,.3,1); }
-@keyframes word-in { from { opacity: 0; transform: translateY(18%) scale(.9); } }
+/* ---------- An arrow draws itself from the lit system to its name, outside the building ---------- */
+.call { visibility: hidden; color: var(--c); }
+.call.is-on { visibility: visible; }
+.call[data-show="structure"] { --c: #fff; }
+.call[data-show="hvac"] { --c: var(--hvac); }
+.call[data-show="electrical"] { --c: var(--electrical); }
+.call[data-show="plumbing"] { --c: var(--plumbing); }
+.call[data-show="fire"] { --c: var(--fire); }
+.call .line, .call .head { fill: none; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.call .dot, .call text { fill: currentColor; }
+.call text { font: 700 36px var(--display); text-transform: uppercase; }
+@media (max-width: 600px) { .call text { font-size: 42px; } .call .line, .call .head { stroke-width: 5; } }
+@media (prefers-reduced-motion: no-preference) {
+  .call .line { stroke-dasharray: 1 1.1; }
+  .call.is-on .dot { animation: call-show .25s ease .25s backwards; }
+  .call.is-on .line { animation: call-draw .85s cubic-bezier(.5,.1,.3,1) .35s backwards; }
+  .call.is-on .head { animation: call-show .2s ease 1.1s backwards; }
+  .call.is-on text { animation: call-name .4s ease 1.2s backwards; }
+}
+@keyframes call-show { from { opacity: 0; } }
+@keyframes call-draw { from { stroke-dashoffset: 1.05; } }
+@keyframes call-name { from { opacity: 0; transform: translateY(8px); } }
 .hero .layers .tour { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; }
 .hero .layers .tour::before { display: none; }
 .hero .layers .tour:hover { border-color: #fff; }

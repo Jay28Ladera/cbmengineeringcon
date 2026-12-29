@@ -49,7 +49,7 @@
           </div>
         </div>
         <div class="hero-draw">
-        <svg class="bld" id="bld" viewBox="0 40 760 556" role="img" aria-labelledby="bld-t">
+        <svg class="bld" id="bld" viewBox="0 10 760 586" role="img" aria-labelledby="bld-t">
           <title id="bld-t">A three-storey building cut open to show its structure, air conditioning, electrical, plumbing and fire protection lines</title>
           <rect class="shell" x="130" y="120" width="516" height="420"/><path class="soil" d="M0 540H760V596H0z"/>
           <g class="win"><rect x="338" y="186" width="52" height="44"/><rect x="410" y="186" width="52" height="44"/><rect x="498" y="186" width="52" height="44"/><rect x="566" y="186" width="52" height="44"/><rect x="338" y="326" width="52" height="44"/><rect x="410" y="326" width="52" height="44"/><rect x="498" y="326" width="52" height="44"/><rect x="566" y="326" width="52" height="44"/><rect x="338" y="466" width="52" height="44"/><rect x="410" y="466" width="52" height="44"/><rect x="498" y="466" width="52" height="44"/><rect x="566" y="466" width="52" height="44"/></g>
@@ -60,8 +60,8 @@
           <g class="sys electrical"><path d="M152 178H604"/><rect class="fill" x="145" y="182" width="15" height="26" rx="1.5"/><path d="M225 178v8"/><path class="fill" d="M220 186h10l5 8h-20z"/><path d="M372 178v8"/><path class="fill" d="M367 186h10l5 8h-20z"/><path d="M448 178v8"/><path class="fill" d="M443 186h10l5 8h-20z"/><path d="M516 178v8"/><path class="fill" d="M511 186h10l5 8h-20z"/><path d="M602 178v8"/><path class="fill" d="M597 186h10l5 8h-20z"/><path d="M152 318H604"/><rect class="fill" x="145" y="322" width="15" height="26" rx="1.5"/><path d="M225 318v8"/><path class="fill" d="M220 326h10l5 8h-20z"/><path d="M372 318v8"/><path class="fill" d="M367 326h10l5 8h-20z"/><path d="M448 318v8"/><path class="fill" d="M443 326h10l5 8h-20z"/><path d="M516 318v8"/><path class="fill" d="M511 326h10l5 8h-20z"/><path d="M602 318v8"/><path class="fill" d="M597 326h10l5 8h-20z"/><path d="M152 458H604"/><rect class="fill" x="145" y="462" width="15" height="26" rx="1.5"/><path d="M225 458v8"/><path class="fill" d="M220 466h10l5 8h-20z"/><path d="M372 458v8"/><path class="fill" d="M367 466h10l5 8h-20z"/><path d="M448 458v8"/><path class="fill" d="M443 466h10l5 8h-20z"/><path d="M516 458v8"/><path class="fill" d="M511 466h10l5 8h-20z"/><path d="M602 458v8"/><path class="fill" d="M597 466h10l5 8h-20z"/><path d="M152 150V504M36 96C70 128 100 140 130 150h22"/><path class="pole" d="M36 540V78M18 92h36M22 92v-7M50 92v-7"/></g>
           <g class="sys fire"><path d="M624 143H170"/><path d="M200 143v5m-4 0h8"/><path d="M262 143v5m-4 0h8"/><path d="M392 143v5m-4 0h8"/><path d="M492 143v5m-4 0h8"/><path d="M540 143v5m-4 0h8"/><path d="M592 143v5m-4 0h8"/><path d="M624 283H170"/><path d="M200 283v5m-4 0h8"/><path d="M262 283v5m-4 0h8"/><path d="M392 283v5m-4 0h8"/><path d="M492 283v5m-4 0h8"/><path d="M540 283v5m-4 0h8"/><path d="M592 283v5m-4 0h8"/><path d="M624 423H170"/><path d="M200 423v5m-4 0h8"/><path d="M262 423v5m-4 0h8"/><path d="M392 423v5m-4 0h8"/><path d="M492 423v5m-4 0h8"/><path d="M540 423v5m-4 0h8"/><path d="M592 423v5m-4 0h8"/><path d="M624 143V566H706v-26"/><path class="fill" d="M698 540v-22c0-8 16-8 16 0v22zM694 524h24v6h-24z"/><path class="fill" d="M612 486h10v24h-10z"/></g>
           <path class="ground" d="M0 540H118M658 540H760"/>
+          <g class="call" id="bldCall"><circle class="dot" r="6.5"/><path class="line" pathLength="1"/><path class="head" d="M-10 15L0 0L10 15"/><text x="758" y="56" text-anchor="end"></text></g>
         </svg>
-          <div class="bld-word" id="bldWord" aria-hidden="true"></div>
         </div>
         <div class="layers" role="group" aria-label="Show one system in the building">
           <button type="button" data-show="" aria-pressed="true">Whole building</button>
@@ -215,33 +215,44 @@
   </footer>
 
   <script>
-    // The building in the hero. It goes through the systems by itself: the name comes out large, then that system
-    // lights up. Choosing a button stops it there; the pause button stops and continues it.
+    // The building in the hero. It goes through the systems by itself: the system lights up, an arrow draws itself
+    // from it to its name outside the building. Choosing a button stops it there; the pause button stops and continues it.
     (function () {
-      var bld = document.getElementById('bld'), draw = bld.parentNode, word = document.getElementById('bldWord'), tour = document.getElementById('bldTour');
+      var bld = document.getElementById('bld'), call = document.getElementById('bldCall'), tour = document.getElementById('bldTour');
       var buttons = [].slice.call(document.querySelectorAll('.layers [data-show]'));
       var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      var WORD = 1500, LOOK = 3200, WHOLE = 3500;
-      var at = 0, playing = false, seen = true, wordTimer, nextTimer;
+      var LOOK = 4500, WHOLE = 3500;
+      // for each system: where the arrow starts, its way, where it ends and the direction of its head
+      var ARROWS = {
+        structure: [646, 206, 'M646 206C692 204 704 150 704 78', 704, 74, 0],
+        hvac: [490, 92, 'M490 92C560 112 636 116 640 78', 640, 74, 0],
+        electrical: [606, 190, 'M606 190C684 192 704 150 704 78', 704, 74, 0],
+        plumbing: [240, 62, 'M240 62C310 14 470 22 584 43', 588, 44, 101],
+        fire: [706, 504, 'M706 504C738 380 732 200 706 78', 705, 74, -10]
+      };
+      var at = 0, playing = false, seen = true, nextTimer;
 
       function show(i) {
         at = i;
         var b = buttons[i], name = b.getAttribute('data-show');
-        clearTimeout(wordTimer);
         buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
         bld.setAttribute('data-show', name);
-        draw.classList.remove('is-word');
-        if (!name || still) return;
-        word.textContent = b.textContent;
-        word.setAttribute('data-show', name);
-        void word.offsetWidth; // start the word again from the beginning
-        draw.classList.add('is-word');
-        wordTimer = setTimeout(function () { draw.classList.remove('is-word'); }, WORD);
+        call.classList.remove('is-on');
+        var a = ARROWS[name];
+        if (!a) return;
+        call.setAttribute('data-show', name);
+        call.querySelector('text').textContent = b.textContent;
+        call.querySelector('.dot').setAttribute('cx', a[0]);
+        call.querySelector('.dot').setAttribute('cy', a[1]);
+        call.querySelector('.line').setAttribute('d', a[2]);
+        call.querySelector('.head').setAttribute('transform', 'translate(' + a[3] + ' ' + a[4] + ') rotate(' + a[5] + ')');
+        call.getBoundingClientRect(); // start the arrow again from the beginning
+        call.classList.add('is-on');
       }
       function wait() {
         clearTimeout(nextTimer);
         if (!playing || !seen || document.hidden) return;
-        nextTimer = setTimeout(function () { show((at + 1) % buttons.length); wait(); }, at === 0 ? WHOLE : WORD + LOOK);
+        nextTimer = setTimeout(function () { show((at + 1) % buttons.length); wait(); }, at === 0 ? WHOLE : LOOK);
       }
       function play(on) {
         playing = on;
@@ -254,7 +265,7 @@
       tour.hidden = false;
       tour.addEventListener('click', function () { if (!playing) show((at + 1) % buttons.length); play(!playing); });
       document.addEventListener('visibilitychange', wait);
-      if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; wait(); }, { threshold: 0.2 }).observe(draw);
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; wait(); }, { threshold: 0.2 }).observe(bld);
       play(true);
     })();
 
