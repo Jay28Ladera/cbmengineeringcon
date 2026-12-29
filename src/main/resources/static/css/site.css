@@ -265,3 +265,21 @@ h3 { margin: 0 0 6px; font-size: 1.2rem; font-weight: 600; line-height: 1.3; col
 @media (prefers-reduced-motion: no-preference) { .hero { animation: grid-drift 60s linear infinite; } }
 @keyframes grid-drift { to { background-position: 96px 96px, 96px 96px, 24px 24px, 24px 24px; } }
 
+
+/* ---------- The name of the system comes out over the building, then the system lights up ---------- */
+.hero-draw { position: relative; container-type: inline-size; }
+.bld { transition: opacity .35s ease; }
+.bld-word { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 13cqw/1 var(--display); text-transform: uppercase; white-space: nowrap; color: var(--c); opacity: 0; pointer-events: none; transition: opacity .35s ease; }
+.bld-word[data-show="structure"] { --c: #fff; }
+.bld-word[data-show="hvac"] { --c: var(--hvac); }
+.bld-word[data-show="electrical"] { --c: var(--electrical); }
+.bld-word[data-show="plumbing"] { --c: var(--plumbing); }
+.bld-word[data-show="fire"] { --c: var(--fire); }
+.is-word .bld { opacity: .16; }
+.is-word .bld-word { opacity: 1; animation: word-in .55s cubic-bezier(.2,.8,.3,1); }
+@keyframes word-in { from { opacity: 0; transform: translateY(18%) scale(.9); } }
+.hero .layers .tour { display: inline-flex; align-items: center; justify-content: center; width: 44px; padding: 0; }
+.hero .layers .tour::before { display: none; }
+.hero .layers .tour:hover { border-color: #fff; }
+.tour .i-play, .tour.is-paused .i-pause { display: none; }
+.tour.is-paused .i-play { display: inline; }

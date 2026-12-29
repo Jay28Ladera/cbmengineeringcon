@@ -61,6 +61,7 @@
           <g class="sys fire"><path d="M624 143H170"/><path d="M200 143v5m-4 0h8"/><path d="M262 143v5m-4 0h8"/><path d="M392 143v5m-4 0h8"/><path d="M492 143v5m-4 0h8"/><path d="M540 143v5m-4 0h8"/><path d="M592 143v5m-4 0h8"/><path d="M624 283H170"/><path d="M200 283v5m-4 0h8"/><path d="M262 283v5m-4 0h8"/><path d="M392 283v5m-4 0h8"/><path d="M492 283v5m-4 0h8"/><path d="M540 283v5m-4 0h8"/><path d="M592 283v5m-4 0h8"/><path d="M624 423H170"/><path d="M200 423v5m-4 0h8"/><path d="M262 423v5m-4 0h8"/><path d="M392 423v5m-4 0h8"/><path d="M492 423v5m-4 0h8"/><path d="M540 423v5m-4 0h8"/><path d="M592 423v5m-4 0h8"/><path d="M624 143V566H706v-26"/><path class="fill" d="M698 540v-22c0-8 16-8 16 0v22zM694 524h24v6h-24z"/><path class="fill" d="M612 486h10v24h-10z"/></g>
           <path class="ground" d="M0 540H118M658 540H760"/>
         </svg>
+          <div class="bld-word" id="bldWord" aria-hidden="true"></div>
         </div>
         <div class="layers" role="group" aria-label="Show one system in the building">
           <button type="button" data-show="" aria-pressed="true">Whole building</button>
@@ -69,6 +70,7 @@
           <button type="button" data-show="electrical" aria-pressed="false">Electrical</button>
           <button type="button" data-show="plumbing" aria-pressed="false">Plumbing</button>
           <button type="button" data-show="fire" aria-pressed="false">Fire protection</button>
+          <button type="button" class="tour" id="bldTour" aria-label="Pause the animation" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
         </div>
       </div>
     </section>
@@ -213,16 +215,47 @@
   </footer>
 
   <script>
-    // The building in the hero: each button shows one system and fades the others.
+    // The building in the hero. It goes through the systems by itself: the name comes out large, then that system
+    // lights up. Choosing a button stops it there; the pause button stops and continues it.
     (function () {
-      var bld = document.getElementById('bld');
-      var buttons = document.querySelectorAll('.layers button');
-      buttons.forEach(function (b) {
-        b.addEventListener('click', function () {
-          bld.setAttribute('data-show', b.getAttribute('data-show'));
-          buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
-        });
-      });
+      var bld = document.getElementById('bld'), draw = bld.parentNode, word = document.getElementById('bldWord'), tour = document.getElementById('bldTour');
+      var buttons = [].slice.call(document.querySelectorAll('.layers [data-show]'));
+      var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var WORD = 1500, LOOK = 3200, WHOLE = 3500;
+      var at = 0, playing = false, seen = true, wordTimer, nextTimer;
+
+      function show(i) {
+        at = i;
+        var b = buttons[i], name = b.getAttribute('data-show');
+        clearTimeout(wordTimer);
+        buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        bld.setAttribute('data-show', name);
+        draw.classList.remove('is-word');
+        if (!name || still) return;
+        word.textContent = b.textContent;
+        word.setAttribute('data-show', name);
+        void word.offsetWidth; // start the word again from the beginning
+        draw.classList.add('is-word');
+        wordTimer = setTimeout(function () { draw.classList.remove('is-word'); }, WORD);
+      }
+      function wait() {
+        clearTimeout(nextTimer);
+        if (!playing || !seen || document.hidden) return;
+        nextTimer = setTimeout(function () { show((at + 1) % buttons.length); wait(); }, at === 0 ? WHOLE : WORD + LOOK);
+      }
+      function play(on) {
+        playing = on;
+        tour.classList.toggle('is-paused', !on);
+        tour.setAttribute('aria-label', on ? 'Pause the animation' : 'Play the animation');
+        wait();
+      }
+      buttons.forEach(function (b, i) { b.addEventListener('click', function () { play(false); show(i); }); });
+      if (still) return;
+      tour.hidden = false;
+      tour.addEventListener('click', function () { if (!playing) show((at + 1) % buttons.length); play(!playing); });
+      document.addEventListener('visibilitychange', wait);
+      if ('IntersectionObserver' in window) new IntersectionObserver(function (e) { seen = e[e.length - 1].isIntersecting; wait(); }, { threshold: 0.2 }).observe(draw);
+      play(true);
     })();
 
     // Job details: each job card opens its dialog; the × button, a click outside or Esc closes it.
