@@ -5,12 +5,12 @@
   <meta charset="utf-8" />
   <script>document.documentElement.classList.add('js');</script>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#0b1524" />
+  <meta name="theme-color" content="#ffffff" />
   <!-- Requesting the CSRF token here (top of the page) makes Spring create it before any HTML is sent;
        otherwise the quote form near the bottom fails to render for first-time visitors. -->
   <meta name="_csrf" th:content="${_csrf.token}" />
-  <meta name="description" content="CBM Engineering &amp; Construction: engineering, construction, HVAC, electrical and technical services in Cebu, Manila and nearby areas. Request a project quotation online." />
-  <title>CBM Engineering &amp; Construction | Engineering, construction and technical services</title>
+  <meta name="description" content="CBM Engineering: engineering, construction, HVAC, electrical and technical services in Cebu, Manila and nearby areas. Request a project quotation online." />
+  <title>CBM Engineering | Work with passion</title>
   <link rel="icon" type="image/png" th:href="@{/images/favicon.png}" />
   <link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/vendor/fonts/barlow-condensed-latin-700-normal.woff2}" />
   <link rel="preload" as="font" type="font/woff2" crossorigin th:href="@{/vendor/fonts/ibm-plex-sans-latin-400-normal.woff2}" />
@@ -19,182 +19,95 @@
 <body>
   <a class="skip" href="#main">Skip to content</a>
 
-  <div class="topline">
-    <div class="container">
-      <span>Engineering · Construction · Technical services serving Cebu, Quezon City and nearby areas</span>
-      <a href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a>
-    </div>
-  </div>
-
   <header class="header">
     <div class="container nav">
-      <a class="brand" href="#home" aria-label="CBM Engineering &amp; Construction, home">
+      <a class="brand" href="#home" aria-label="CBM Engineering, work with passion. Home">
         <img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="" />
-        <span><strong>CBM</strong>Engineering &amp; Construction</span>
+        <span><strong>CBM Engineering</strong><small>Work with passion</small></span>
       </a>
       <nav class="links" id="main-nav" aria-label="Main navigation">
         <a href="#services">Services</a>
         <a href="#process">How we work</a>
         <a href="#careers">Careers</a>
-        <a href="#inquiry">Request a quote</a>
+        <a href="#contact">Contact</a>
+        <a class="login" th:href="@{/login}">Workspace login</a>
       </nav>
-      <a class="btn btn-line" th:href="@{/login}">Workspace login</a>
-      <button class="menu-toggle" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="main-nav">☰</button>
+      <a class="btn btn-red" href="#inquiry">Request a quote</a>
+      <button class="menu-toggle" type="button" aria-label="Menu" aria-expanded="false" aria-controls="main-nav"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </div>
   </header>
 
   <main id="main">
     <section class="hero" id="home">
       <div class="container hero-inner">
-        <div>
-          <span class="eyebrow rv" style="--d:.05s">CBM Engineering &amp; Construction</span>
-          <h1 class="rv-lines"><span class="ln"><span style="--d:.15s">Built on skill.</span></span><span class="ln"><em style="--d:.3s">Driven by people.</em></span></h1>
-          <p class="lede rv" style="--d:.5s">Engineering, construction and technical services under one team so your project keeps moving and your building keeps running.</p>
-          <div class="hero-actions rv" style="--d:.62s">
-            <a class="btn btn-red" href="#inquiry">Request a quotation <span class="arrow">→</span></a>
-            <a class="btn btn-line" href="#services">Explore our services</a>
-          </div>
-          <div class="hero-facts rv" style="--d:.75s">
-            <span>Skilled technical team</span>
-            <span>Project-focused delivery</span>
-            <span>Based in Mandaue, Cebu, Carcar, Cebu and Quezon City</span>
+        <div class="hero-text">
+          <h1><span>CBM Engineering</span> <em>Work with passion</em></h1>
+          <p class="lede">We build it, wire it, cool it and keep it running. One team for construction and technical work in Cebu, Quezon City and nearby areas.</p>
+          <div class="hero-actions">
+            <a class="btn btn-red" href="#inquiry">Request a quote</a>
+            <a class="btn btn-line" href="#services">See our services</a>
           </div>
         </div>
-        <aside class="spec-card rv rv-right" style="--d:.35s" aria-label="Company summary">
-          <img th:src="@{/images/logo-cbm.webp}" width="360" height="208" alt="CBM logo" />
-          <div class="spec-title">Company sheet</div>
-          <div class="spec-row" style="--i:0"><span>Disciplines</span><span>Civil · Electrical · Mechanical · HVAC</span></div>
-          <div class="spec-row" style="--i:1"><span>Services</span><span>Plan · Build · Maintain</span></div>
-          <div class="spec-row" style="--i:2"><span>Coverage</span><span>Quezon City · Cebu and nearby areas</span></div>
-          <div class="spec-row" style="--i:3"><span>Quotations</span><span>Request online below</span></div>
-        </aside>
+        <div class="hero-draw">
+        <svg class="bld" id="bld" viewBox="0 40 760 556" role="img" aria-labelledby="bld-t">
+          <title id="bld-t">A three-storey building cut open to show its structure, air conditioning, electrical, plumbing and fire protection lines</title>
+          <rect class="shell" x="130" y="120" width="516" height="420"/><path class="soil" d="M0 540H760V596H0z"/>
+          <g class="win"><rect x="338" y="186" width="52" height="44"/><rect x="410" y="186" width="52" height="44"/><rect x="498" y="186" width="52" height="44"/><rect x="566" y="186" width="52" height="44"/><rect x="338" y="326" width="52" height="44"/><rect x="410" y="326" width="52" height="44"/><rect x="498" y="326" width="52" height="44"/><rect x="566" y="326" width="52" height="44"/><rect x="338" y="466" width="52" height="44"/><rect x="410" y="466" width="52" height="44"/><rect x="498" y="466" width="52" height="44"/><rect x="566" y="466" width="52" height="44"/></g>
+          <g class="furn"><path class="ln" d="M360 230h60m-54 0v30m48-30v30M390 230v-5"/><rect x="378" y="210" width="24" height="15" rx="1.5"/><path class="ln" d="M500 230h60m-54 0v30m48-30v30M530 230v-5"/><rect x="518" y="210" width="24" height="15" rx="1.5"/><circle cx="446" cy="205" r="5.5"/><path d="M439 219c0-9 14-9 14 0v20h-3v23h-8v-23h-3z"/><path class="ln" d="M500 370h60m-54 0v30m48-30v30M530 370v-5"/><rect x="518" y="350" width="24" height="15" rx="1.5"/><circle cx="585" cy="345" r="5.5"/><path d="M578 359c0-9 14-9 14 0v20h-3v23h-8v-23h-3z"/><circle cx="388" cy="345" r="5.5"/><path d="M381 359c0-9 14-9 14 0v20h-3v23h-8v-23h-3z"/><circle cx="560" cy="485" r="5.5"/><path d="M553 499c0-9 14-9 14 0v20h-3v23h-8v-23h-3z"/><circle cx="420" cy="485" r="5.5"/><path d="M413 499c0-9 14-9 14 0v20h-3v23h-8v-23h-3z"/><path class="ln" d="M484 540v-34h52v34"/></g>
+          <g class="sys structure"><rect x="118" y="120" width="540" height="14"/><rect x="130" y="260" width="516" height="14"/><rect x="130" y="400" width="516" height="14"/><rect x="118" y="540" width="540" height="14"/><rect x="118" y="106" width="8" height="14"/><rect x="650" y="106" width="8" height="14"/><rect x="130" y="134" width="12" height="406"/><path d="M130 554h12v22h14v12h-40v-12h14z"/><rect x="304" y="134" width="12" height="406"/><path d="M304 554h12v22h14v12h-40v-12h14z"/><rect x="472" y="134" width="12" height="406"/><path d="M472 554h12v22h14v12h-40v-12h14z"/><rect x="634" y="134" width="12" height="406"/><path d="M634 554h12v22h14v12h-40v-12h14z"/></g>
+          <g class="sys plumbing"><path d="M290 236H212M212 236v-10M290 254H176v-6"/><path class="fix" d="M198 214h28l-4 11h-20z"/><path class="fix" d="M160 218h10v18h-10zM170 236h20c0 10-5 13-9 13v11h-13z"/><path d="M290 376H212M212 376v-10M290 394H176v-6"/><path class="fix" d="M198 354h28l-4 11h-20z"/><path class="fix" d="M160 358h10v18h-10zM170 376h20c0 10-5 13-9 13v11h-13z"/><path d="M290 516H212M212 516v-10M290 534H176v-6"/><path class="fix" d="M198 494h28l-4 11h-20z"/><path class="fix" d="M160 498h10v18h-10zM170 516h20c0 10-5 13-9 13v11h-13z"/><path d="M206 104v8H290V566H0"/><path class="tank" d="M172 58c0-8 68-8 68 0v46h-68zM172 74h68M172 89h68"/></g>
+          <g class="sys hvac"><path class="duct" d="M342 155H608v14H342z"/><path class="duct" d="M398 169h20l6 7h-32z"/><path class="air" d="M399 182v20M408 182v26M417 182v20"/><path class="duct" d="M552 169h20l6 7h-32z"/><path class="air" d="M553 182v20M562 182v26M571 182v20"/><path class="duct" d="M342 295H608v14H342z"/><path class="duct" d="M398 309h20l6 7h-32z"/><path class="air" d="M399 322v20M408 322v26M417 322v20"/><path class="duct" d="M552 309h20l6 7h-32z"/><path class="air" d="M553 322v20M562 322v26M571 322v20"/><path class="duct" d="M342 435H608v14H342z"/><path class="duct" d="M398 449h20l6 7h-32z"/><path class="air" d="M399 462v20M408 462v26M417 462v20"/><path class="duct" d="M552 449h20l6 7h-32z"/><path class="air" d="M553 462v20M562 462v26M571 462v20"/><path class="duct" d="M322 98h28v14h-8v347h-20z"/><rect class="duct" x="350" y="66" width="66" height="48" rx="2"/><path d="M358 114v6m50-6v6"/><circle class="hub" cx="383" cy="90" r="19"/><g class="fan" style="transform-origin:383px 90px"><path class="blade" transform="rotate(0 383 90)" d="M383 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(72 383 90)" d="M383 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(144 383 90)" d="M383 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(216 383 90)" d="M383 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(288 383 90)" d="M383 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/></g><rect class="duct" x="424" y="66" width="66" height="48" rx="2"/><path d="M432 114v6m50-6v6"/><circle class="hub" cx="457" cy="90" r="19"/><g class="fan" style="transform-origin:457px 90px"><path class="blade" transform="rotate(0 457 90)" d="M457 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(72 457 90)" d="M457 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(144 457 90)" d="M457 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(216 457 90)" d="M457 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/><path class="blade" transform="rotate(288 457 90)" d="M457 90c-7-5-7-13 0-16 6 3 5 10 0 16z"/></g></g>
+          <g class="sys electrical"><path d="M152 178H604"/><rect class="fill" x="145" y="182" width="15" height="26" rx="1.5"/><path d="M225 178v8"/><path class="fill" d="M220 186h10l5 8h-20z"/><path d="M372 178v8"/><path class="fill" d="M367 186h10l5 8h-20z"/><path d="M448 178v8"/><path class="fill" d="M443 186h10l5 8h-20z"/><path d="M516 178v8"/><path class="fill" d="M511 186h10l5 8h-20z"/><path d="M602 178v8"/><path class="fill" d="M597 186h10l5 8h-20z"/><path d="M152 318H604"/><rect class="fill" x="145" y="322" width="15" height="26" rx="1.5"/><path d="M225 318v8"/><path class="fill" d="M220 326h10l5 8h-20z"/><path d="M372 318v8"/><path class="fill" d="M367 326h10l5 8h-20z"/><path d="M448 318v8"/><path class="fill" d="M443 326h10l5 8h-20z"/><path d="M516 318v8"/><path class="fill" d="M511 326h10l5 8h-20z"/><path d="M602 318v8"/><path class="fill" d="M597 326h10l5 8h-20z"/><path d="M152 458H604"/><rect class="fill" x="145" y="462" width="15" height="26" rx="1.5"/><path d="M225 458v8"/><path class="fill" d="M220 466h10l5 8h-20z"/><path d="M372 458v8"/><path class="fill" d="M367 466h10l5 8h-20z"/><path d="M448 458v8"/><path class="fill" d="M443 466h10l5 8h-20z"/><path d="M516 458v8"/><path class="fill" d="M511 466h10l5 8h-20z"/><path d="M602 458v8"/><path class="fill" d="M597 466h10l5 8h-20z"/><path d="M152 150V504M36 96C70 128 100 140 130 150h22"/><path class="pole" d="M36 540V78M18 92h36M22 92v-7M50 92v-7"/></g>
+          <g class="sys fire"><path d="M624 143H170"/><path d="M200 143v5m-4 0h8"/><path d="M262 143v5m-4 0h8"/><path d="M392 143v5m-4 0h8"/><path d="M492 143v5m-4 0h8"/><path d="M540 143v5m-4 0h8"/><path d="M592 143v5m-4 0h8"/><path d="M624 283H170"/><path d="M200 283v5m-4 0h8"/><path d="M262 283v5m-4 0h8"/><path d="M392 283v5m-4 0h8"/><path d="M492 283v5m-4 0h8"/><path d="M540 283v5m-4 0h8"/><path d="M592 283v5m-4 0h8"/><path d="M624 423H170"/><path d="M200 423v5m-4 0h8"/><path d="M262 423v5m-4 0h8"/><path d="M392 423v5m-4 0h8"/><path d="M492 423v5m-4 0h8"/><path d="M540 423v5m-4 0h8"/><path d="M592 423v5m-4 0h8"/><path d="M624 143V566H706v-26"/><path class="fill" d="M698 540v-22c0-8 16-8 16 0v22zM694 524h24v6h-24z"/><path class="fill" d="M612 486h10v24h-10z"/></g>
+          <path class="ground" d="M0 540H118M658 540H760"/>
+        </svg>
+        </div>
+        <div class="layers" role="group" aria-label="Show one system in the building">
+          <button type="button" data-show="" aria-pressed="true">Whole building</button>
+          <button type="button" data-show="structure" aria-pressed="false">Structure</button>
+          <button type="button" data-show="hvac" aria-pressed="false">Air conditioning</button>
+          <button type="button" data-show="electrical" aria-pressed="false">Electrical</button>
+          <button type="button" data-show="plumbing" aria-pressed="false">Plumbing</button>
+          <button type="button" data-show="fire" aria-pressed="false">Fire protection</button>
+        </div>
       </div>
     </section>
 
-    <div class="strip" aria-hidden="true">
-      <div class="container">
-        <div style="--i:0"><small>01</small>Plan</div>
-        <div style="--i:1"><small>02</small>Engineer</div>
-        <div style="--i:2"><small>03</small>Build</div>
-        <div style="--i:3"><small>04</small>Maintain</div>
-      </div>
-    </div>
-
     <section class="section" id="services">
       <div class="container">
-        <div class="section-head rv-group">
-          <div>
-            <span class="eyebrow rv">What we do</span>
-            <h2 class="rv" style="--d:.1s">Practical work.<br />Professional results.</h2>
-          </div>
-          <p class="lede rv" style="--d:.2s">From a single repair to a full fit-out, CBM supports building projects and facilities with dependable technical services from planning through completion.</p>
-        </div>
-        <div class="service-grid">
-          <article class="service rv" style="--d:0.00s">
-            <div class="no">01</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M3 21h18M5 21V10l7-5 7 5v11"/><path pathLength="1" d="M9 21v-6h6v6"/><path pathLength="1" d="M12 5V2"/></svg>
-            <h3>Engineering &amp; construction</h3>
-            <p>Civil and architectural works for commercial, industrial and residential projects, from site preparation to turnover.</p>
-          </article>
-          <article class="service rv" style="--d:0.08s">
-            <div class="no">02</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle pathLength="1" cx="12" cy="12" r="9"/><circle pathLength="1" cx="12" cy="12" r="1.6"/><path pathLength="1" d="M12 10.4c0-3 1-5.4 3.4-5.4M13.6 12c3 0 5.4 1 5.4 3.4M12 13.6c0 3-1 5.4-3.4 5.4M10.4 12c-3 0-5.4-1-5.4-3.4"/></svg>
-            <h3>Air conditioning &amp; ventilation</h3>
-            <p>Supply, installation and servicing of split, packaged and central HVAC systems, including VRF/VRV specialist services, ventilation and exhaust.</p>
-          </article>
-          <article class="service rv" style="--d:0.16s">
-            <div class="no">03</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M13 2 4 14h7l-1 8 9-12h-7l1-8z"/></svg>
-            <h3>Electrical &amp; technical services</h3>
-            <p>Power distribution, lighting, panel upgrades, auxiliary and low-voltage systems, tested and documented.</p>
-          </article>
-          <article class="service rv" style="--d:0.24s">
-            <div class="no">04</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M4 7h7a3 3 0 0 1 3 3v10"/><path pathLength="1" d="M4 4v6M10 20h8M14 14h6"/><circle pathLength="1" cx="18" cy="6" r="2.4"/></svg>
-            <h3>Mechanical, plumbing &amp; sanitary</h3>
-            <p>Mechanical systems, water supply, drainage and sanitary lines for new builds and renovations.</p>
-          </article>
-          <article class="service rv" style="--d:0.32s">
-            <div class="no">05</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M12 3s5 4.5 5 9.5A5 5 0 0 1 7 12.5C7 10 8.5 8.6 9.5 7.8 9.6 10 11 11 12 11c0-3 0-5 0-8z"/><path pathLength="1" d="M5 21h14"/></svg>
-            <h3>Fire protection systems</h3>
-            <p>Fire detection and alarm, sprinkler and suppression works built to code and inspection requirements.</p>
-          </article>
-          <article class="service rv" style="--d:0.40s">
-            <div class="no">06</div>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path pathLength="1" d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4 2.5-2.5z"/></svg>
-            <h3>Maintenance, design &amp; consultation</h3>
-            <p>Preventive maintenance contracts, repairs, estimates and technical consultation for facility owners.</p>
-          </article>
+        <h2>Everything a building needs, from one team</h2>
+        <div class="services">
+          <article class="service structure"><h3>Engineering &amp; construction</h3><p>Civil and architectural works for commercial, industrial and residential projects, from site preparation to turnover.</p></article>
+          <article class="service hvac"><h3>Air conditioning &amp; ventilation</h3><p>Supply, installation and servicing of split, packaged and central systems, including VRF/VRV, ventilation and exhaust.</p></article>
+          <article class="service electrical"><h3>Electrical &amp; technical services</h3><p>Power distribution, lighting, panel upgrades, auxiliary and low-voltage systems, tested and documented.</p></article>
+          <article class="service plumbing"><h3>Mechanical, plumbing &amp; sanitary</h3><p>Mechanical systems, water supply, drainage and sanitary lines for new builds and renovations.</p></article>
+          <article class="service fire"><h3>Fire protection systems</h3><p>Fire detection and alarm, sprinkler and suppression works built to code and inspection requirements.</p></article>
+          <article class="service care"><h3>Maintenance, design &amp; consultation</h3><p>Preventive maintenance contracts, repairs, estimates and technical consultation for facility owners.</p></article>
         </div>
       </div>
     </section>
 
     <section class="section process" id="process">
       <div class="container">
-        <div class="section-head rv-group">
-          <div>
-            <span class="eyebrow rv">How we work</span>
-            <h2 class="rv" style="--d:.1s">A clear path<br />to the finished job.</h2>
-          </div>
-          <p class="lede rv" style="--d:.2s">Every project follows the same accountable steps, so you always know what happens next.</p>
-        </div>
-        <div class="steps rv-steps">
-          <div class="step" style="--i:0"><h3>Inquiry</h3><p>Send your scope through the form below. We review it, call for more information and schedule a site visit when needed.</p></div>
-          <div class="step" style="--i:1"><h3>Site visit &amp; assessment</h3><p>Where useful, our team inspects the site and takes measurements.</p></div>
-          <div class="step" style="--i:2"><h3>Quotation</h3><p>You receive an itemized quotation with clear terms.</p></div>
-          <div class="step" style="--i:3"><h3>Job order &amp; delivery</h3><p>Once approved, the work is scheduled, executed and turned over.</p></div>
-        </div>
-      </div>
-    </section>
-
-    <section class="section careers" id="careers">
-      <div class="container">
-        <div class="section-head rv-group">
-          <div>
-            <span class="eyebrow rv">Grow with CBM</span>
-            <h2 class="rv" style="--d:.1s">Be part of<br />our team.</h2>
-          </div>
-          <p class="lede rv" style="--d:.2s">Bring your skills, reliability and drive to a team that gets important work done. Qualified applicants are welcome.</p>
-        </div>
-        <th:block th:with="openJobs=${@webContent.openJobs()}">
-        <div class="jobs" th:unless="${#lists.isEmpty(openJobs)}">
-          <button type="button" class="job rv" th:each="j, it : ${openJobs}" th:style="${'--d:' + (it.index < 6 ? it.index * 0.08 : 0.4) + 's'}" th:attr="data-job=${it.index}" aria-haspopup="dialog">
-            <div><strong th:text="${j.title}">Job</strong><span th:text="${j.team ?: j.location}"></span></div><span class="count" th:text="${j.openingsText}">1 opening</span>
-          </button>
-        </div>
-        <p class="jobs-none rv" th:if="${#lists.isEmpty(openJobs)}">No openings right now. We still keep résumés on file for future openings.</p>
-        <div class="careers-cta rv" style="--d:.25s">
-          <a class="btn btn-red" th:href="@{/apply}">Apply online <span class="arrow">→</span></a>
-          <span th:text="${#lists.isEmpty(openJobs)} ? 'Fill in the form with your résumé and the kind of work you do.' : 'Tap a job for the details, or fill in the form with your résumé.'">Fill in the form with your résumé.</span>
-        </div>
-        <dialog class="job-dialog" th:each="j, it : ${openJobs}" th:id="${'job-' + it.index}" th:attr="aria-labelledby=${'job-t-' + it.index}">
-          <button type="button" class="job-close" aria-label="Close" data-job-close>×</button>
-          <span class="eyebrow">Job opening</span>
-          <h3 th:id="${'job-t-' + it.index}" th:text="${j.title}">Job</h3>
-          <p class="job-meta"><span th:if="${j.team}" th:text="${j.team}"></span><span th:if="${j.location}" th:text="${j.location}"></span><span th:if="${j.employmentType}" th:text="${j.employmentType}"></span><span th:text="${j.openingsText}"></span><span th:if="${j.closesOn}" th:text="${'Apply by ' + #temporals.format(j.closesOn, 'MMMM d, yyyy')}"></span></p>
-          <div class="job-details" th:if="${j.details}" th:text="${j.details}"></div>
-          <a class="btn btn-red" th:href="@{/apply(job=${j.id})}">Apply for this job <span class="arrow">→</span></a>
-          <p class="job-note">Have your résumé ready. A cover letter and picture are optional.</p>
-        </dialog>
-        </th:block>
+        <h2>From your first message to turnover</h2>
+        <ol class="steps">
+          <li><h3>Inquiry</h3><p>Send your scope through the form below. We review it and call if we need more information.</p></li>
+          <li><h3>Site visit</h3><p>Where useful, our team inspects the site and takes measurements.</p></li>
+          <li><h3>Quotation</h3><p>You receive an itemized quotation with clear terms.</p></li>
+          <li><h3>Work and turnover</h3><p>Once you approve, the work is scheduled, done and turned over to you.</p></li>
+        </ol>
       </div>
     </section>
 
     <section class="section" id="inquiry" aria-labelledby="inquiry-title">
       <div class="container quote-wrap">
         <div class="quote-aside">
-          <span class="eyebrow rv">Project inquiry</span>
-          <h2 id="inquiry-title" class="rv" style="--d:.1s">Request<br />a quote.</h2>
-          <p class="lede rv" style="--d:.2s">Tell us what you need and where the work will take place. Our team will review your scope and get back to you.</p>
-          <ul>
-            <li class="rv" style="--d:0.30s"><b>1</b>Describe the work and the site location.</li>
-            <li class="rv" style="--d:0.40s"><b>2</b>We review the scope and contact you, or arrange a site visit.</li>
-            <li class="rv" style="--d:0.50s"><b>3</b>You receive an itemized quotation.</li>
-          </ul>
+          <h2 id="inquiry-title">Request a quote</h2>
+          <p class="lede">Tell us what you need and where the work will take place. Our team will review it and get back to you.</p>
+          <p class="aside-mail">Prefer email?<br /><a href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a></p>
         </div>
 
-        <form class="quote-form rv rv-up-lg" style="--d:.15s" id="quoteForm" th:action="@{/inquiries/public}" method="post">
+        <form class="quote-form" id="quoteForm" th:action="@{/inquiries/public}" method="post">
           <div class="notice notice-ok" role="status" th:if="${param.inquirySubmitted}">
             <div><strong>Thank you — your inquiry was received.</strong>Our team will review it and contact you using the details you provided.</div>
           </div>
@@ -206,7 +119,7 @@
           </div>
 
           <fieldset>
-            <legend><b>01</b>Contact information</legend>
+            <legend>Contact information</legend>
             <div class="grid-3">
               <div class="field"><label for="q-name">Full name <span class="req">*</span></label><input id="q-name" name="Name" autocomplete="name" maxlength="100" required /></div>
               <div class="field"><label for="q-company">Company / organization</label><input id="q-company" name="Company" autocomplete="organization" maxlength="100" /></div>
@@ -217,7 +130,7 @@
           </fieldset>
 
           <fieldset>
-            <legend><b>02</b>Services needed <span class="req">*</span></legend>
+            <legend>Services needed <span class="req">*</span></legend>
             <div class="checks">
               <label class="check" th:each="s : ${@webContent.services()}"><input type="checkbox" name="Services" th:value="${s}" /><span th:text="${s}">Service</span></label>
             </div>
@@ -225,7 +138,7 @@
           </fieldset>
 
           <fieldset>
-            <legend><b>03</b>Project details</legend>
+            <legend>Project details</legend>
             <div class="grid-3">
               <div class="field"><label for="q-project">Project name <span class="req">*</span></label><input id="q-project" name="Project name" maxlength="120" required /></div>
               <div class="field"><label for="q-location">Project location <span class="req">*</span></label><input id="q-location" name="Location" maxlength="150" placeholder="Barangay, city or municipality" required /></div>
@@ -245,55 +158,71 @@
 
           <div class="form-foot">
             <p>Your details are used only to respond to this inquiry. You can send plans or photos to our email after submitting.</p>
-            <button class="btn btn-red" type="submit">Submit inquiry <span class="arrow">→</span></button>
+            <button class="btn btn-red" type="submit">Submit inquiry</button>
           </div>
         </form>
       </div>
     </section>
 
-    <section class="contact-band" id="contact">
+    <section class="section careers" id="careers">
       <div class="container">
-        <div class="rv">
-          <span class="eyebrow">Let's get to work</span>
-          <h2>Talk with the CBM team.</h2>
-          <p>For project inquiries, email <a class="mail" href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a> or <a class="mail" href="mailto:carlcbm@cbmengineeringcon.com">carlcbm@cbmengineeringcon.com</a>.</p>
+        <div class="careers-head">
+          <h2>Join the team</h2>
+          <p class="lede">Bring your skills, reliability and drive to a team that gets important work done.</p>
         </div>
-        <a class="btn btn-red rv" style="--d:.15s" href="mailto:admincbm@cbmengineeringcon.com">Email CBM <span class="arrow">→</span></a>
+        <th:block th:with="openJobs=${@webContent.openJobs()}">
+        <div class="jobs" th:unless="${#lists.isEmpty(openJobs)}">
+          <button type="button" class="job" th:each="j, it : ${openJobs}" th:attr="data-job=${it.index}" aria-haspopup="dialog">
+            <div><strong th:text="${j.title}">Job</strong><span th:text="${j.team ?: j.location}"></span></div><span class="count" th:text="${j.openingsText}">1 opening</span>
+          </button>
+        </div>
+        <p class="jobs-none" th:if="${#lists.isEmpty(openJobs)}">No openings right now. We still keep résumés on file for future openings.</p>
+        <div class="careers-cta">
+          <a class="btn btn-red" th:href="@{/apply}">Apply online</a>
+          <span th:text="${#lists.isEmpty(openJobs)} ? 'Fill in the form with your résumé and the kind of work you do.' : 'Tap a job for the details, or fill in the form with your résumé.'">Fill in the form with your résumé.</span>
+        </div>
+        <dialog class="job-dialog" th:each="j, it : ${openJobs}" th:id="${'job-' + it.index}" th:attr="aria-labelledby=${'job-t-' + it.index}">
+          <button type="button" class="job-close" aria-label="Close" data-job-close>×</button>
+          <p class="job-kind">Job opening</p>
+          <h3 th:id="${'job-t-' + it.index}" th:text="${j.title}">Job</h3>
+          <p class="job-meta"><span th:if="${j.team}" th:text="${j.team}"></span><span th:if="${j.location}" th:text="${j.location}"></span><span th:if="${j.employmentType}" th:text="${j.employmentType}"></span><span th:text="${j.openingsText}"></span><span th:if="${j.closesOn}" th:text="${'Apply by ' + #temporals.format(j.closesOn, 'MMMM d, yyyy')}"></span></p>
+          <div class="job-details" th:if="${j.details}" th:text="${j.details}"></div>
+          <a class="btn btn-red" th:href="@{/apply(job=${j.id})}">Apply for this job</a>
+          <p class="job-note">Have your résumé ready. A cover letter and picture are optional.</p>
+        </dialog>
+        </th:block>
+      </div>
+    </section>
+
+    <section class="contact" id="contact">
+      <div class="container">
+        <h2>Talk with the CBM team</h2>
+        <div class="contact-row">
+          <p><b>Email</b><a href="mailto:admincbm@cbmengineeringcon.com">admincbm@cbmengineeringcon.com</a><a href="mailto:carlcbm@cbmengineeringcon.com">carlcbm@cbmengineeringcon.com</a></p>
+          <p><b>Where we are</b><span>Mandaue City, Cebu</span><span>Carcar City, Cebu</span><span>Quezon City</span></p>
+        </div>
       </div>
     </section>
   </main>
 
   <footer class="footer">
     <div class="container">
-      <span>© <span th:text="${#dates.year(#dates.createNow())}">2026</span> CBM Engineering &amp; Construction · Cebu / Manila</span>
+      <span>© <span th:text="${#dates.year(#dates.createNow())}">2026</span> CBM Engineering. Work with passion.</span>
       <a th:href="@{/login}">Workspace login</a>
     </div>
   </footer>
 
   <script>
-    // Entrance animations: elements marked .rv / .rv-lines / .rv-steps get .is-in when scrolled into view.
+    // The building in the hero: each button shows one system and fades the others.
     (function () {
-      var root = document.documentElement;
-      var targets = document.querySelectorAll('.rv, .rv-lines, .rv-steps');
-      var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      if (reduce || !('IntersectionObserver' in window)) {
-        targets.forEach(function (el) { el.classList.add('is-in'); });
-      } else {
-        var io = new IntersectionObserver(function (entries) {
-          entries.forEach(function (e) {
-            if (!e.isIntersecting) return;
-            e.target.classList.add('is-in');
-            io.unobserve(e.target);
-          });
-        }, { threshold: 0.15, rootMargin: '0px 0px -8% 0px' });
-        targets.forEach(function (el) { io.observe(el); });
-      }
-      // Header gets a firmer look once the page scrolls.
-      var header = document.querySelector('.header');
-      var onScroll = function () { header.classList.toggle('is-scrolled', window.scrollY > 24); };
-      window.addEventListener('scroll', onScroll, { passive: true });
-      onScroll();
-      requestAnimationFrame(function () { root.classList.add('is-ready'); });
+      var bld = document.getElementById('bld');
+      var buttons = document.querySelectorAll('.layers button');
+      buttons.forEach(function (b) {
+        b.addEventListener('click', function () {
+          bld.setAttribute('data-show', b.getAttribute('data-show'));
+          buttons.forEach(function (o) { o.setAttribute('aria-pressed', String(o === b)); });
+        });
+      });
     })();
 
     // Job details: each job card opens its dialog; the × button, a click outside or Esc closes it.
