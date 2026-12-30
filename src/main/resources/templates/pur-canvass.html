@@ -65,7 +65,7 @@
             <span class="cv-sign-step">Noted &amp; approved by</span>
             <div class="cv-sign-img"><img th:if="${so.notedSigUrl != null}" th:src="${so.notedSigUrl}" alt="Signature" /></div>
             <b th:text="${so.notedBy != null ? so.notedBy : (pendingStep == 'NOTE' ? 'Waiting: ' + #strings.listJoin(pendingSigners, ' or ') : '—')}"></b>
-            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'General Manager / CEO · budget per brand'}"></small>
+            <small th:text="${so.notedAt != null ? so.notedTitle + ' · ' + #temporals.format(so.notedAt, 'MMM d, h:mm a') : 'General Manager · budget per brand'}"></small>
           </div>
           <div class="cv-sign" th:classappend="${so.processedAt != null} ? ' signed' : (${pendingStep == 'PROCESS'} ? ' waiting')">
             <span class="cv-sign-step">Processed by</span>

@@ -58,7 +58,7 @@ public class DeductionPlan {
     public boolean isMoneyOut() { return "LOAN".equals(kind) || "CASH_ADVANCE".equals(kind); }
     public String getStateLabel() {
         return switch (getState()) {
-            case "WAIT_PM" -> "Waiting for PM"; case "WAIT_OM" -> "Waiting for OM"; case "WAIT_CEO" -> "Waiting for CEO";
+            case "WAIT_PM" -> "Waiting for PM"; case "WAIT_OM" -> "Waiting for OM"; case "WAIT_CEO" -> "Waiting for GM";
             case "APPROVED" -> "Approved, to release"; case "RETURNED" -> "Not approved";
             default -> active ? "Deducting" : balance != null && balance.signum() <= 0 ? "Paid" : "Stopped";
         };

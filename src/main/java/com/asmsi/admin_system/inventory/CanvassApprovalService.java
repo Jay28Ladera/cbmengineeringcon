@@ -36,7 +36,7 @@ public class CanvassApprovalService {
         return switch (step) { case APPROVE -> "Approved by"; case NOTE -> "Noted & approved by"; case PROCESS -> "Processed by"; default -> step; };
     }
     public static String roleHint(String step) {
-        return switch (step) { case APPROVE -> "Operations Manager"; case NOTE -> "General Manager / CEO"; case PROCESS -> "Finance / Purchasing"; default -> ""; };
+        return switch (step) { case APPROVE -> "Operations Manager"; case NOTE -> "General Manager"; case PROCESS -> "Finance / Purchasing"; default -> ""; };
     }
 
     private final CanvassRepository canvasses;

@@ -48,7 +48,7 @@
       <div class="next-step" th:if="${st == 'DRAFT'}">
         <div><div class="label">Next step</div>
           <div class="text">Add or change the items below and save. Then submit it: <span th:unless="${#strings.isEmpty(checkerNames)}" th:text="${checkerNames + ' (Operations Manager) checks it first, then '}"></span><span th:text="${#lists.isEmpty(approvers) ? 'the approver' : approverNames}"></span> approves it. It can be sent to the client once approved.</div>
-          <div class="small text-muted mt-1" th:if="${noApproversChosen}">No approver has been chosen yet, so administrators approve. An administrator can tick <b>Can approve quotations</b> for the CEO in Users › Edit.</div></div>
+          <div class="small text-muted mt-1" th:if="${noApproversChosen}">No approver has been chosen yet, so administrators approve. An administrator can tick <b>Can approve quotations</b> for the General Manager in Users › Edit.</div></div>
         <form th:action="@{/Quotations/{id}/submit(id=${quotation.id})}" method="post"
               data-confirm="Submit this quotation for approval? The prices are locked while it waits." data-confirm-title="Submit for approval" data-confirm-ok="Submit">
           <button class="btn btn-dark" type="submit" th:disabled="${#lists.isEmpty(quotation.lineItems)}"

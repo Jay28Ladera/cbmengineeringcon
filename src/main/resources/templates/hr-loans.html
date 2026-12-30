@@ -12,7 +12,7 @@
         <div>
           <div class="page-eyebrow">Human Resources</div>
           <h1 class="page-title">Loans &amp; deductions</h1>
-          <p class="page-sub">A loan or cash advance is approved by the PM, then the OM, then the CEO, and HR releases it. The CEO can approve at any time, and that is final. From then on it shows on the pay sheet every cut-off and comes off the balance when the payroll is locked.</p>
+          <p class="page-sub">A loan or cash advance is approved by the PM, then the OM, then the General Manager, and HR releases it. The General Manager can approve at any time, and that is final. From then on it shows on the pay sheet every cut-off and comes off the balance when the payroll is locked.</p>
         </div>
         <div class="page-actions">
           <button class="btn btn-primary" type="button" data-hr-new-loan th:if="${hrAccess}"><i class="bi bi-plus-lg"></i>New loan or cash advance</button>
@@ -24,7 +24,7 @@
 
       <section class="panel mb-4" th:unless="${#lists.isEmpty(requests)}">
         <div class="panel-header"><h2 class="panel-title"><i class="bi bi-hourglass-split"></i>For approval and release <span class="count-badge" th:text="${#lists.size(requests)}">0</span></h2>
-          <span class="small text-muted" th:text="${'PM: ' + pmNames + ' · OM: ' + omNames + ' · CEO: ' + ceoNames}"></span></div>
+          <span class="small text-muted" th:text="${'PM: ' + pmNames + ' · OM: ' + omNames + ' · GM: ' + ceoNames}"></span></div>
         <div class="table-wrap">
           <table class="data-table">
             <thead><tr><th>Employee</th><th>Type</th><th class="money">Amount</th><th class="money">Per cut-off</th><th>Approvals</th><th>Status</th><th class="actions"></th></tr></thead>
@@ -37,7 +37,7 @@
                 <td class="small">
                   <div th:if="${d.pmBy}" th:text="${'PM ' + d.pmBy + ', ' + #temporals.format(d.pmAt, 'MMM d')}"></div>
                   <div th:if="${d.omBy}" th:text="${'OM ' + d.omBy + ', ' + #temporals.format(d.omAt, 'MMM d')}"></div>
-                  <div th:if="${d.ceoBy}" th:text="${'CEO ' + d.ceoBy + ', ' + #temporals.format(d.ceoAt, 'MMM d')}"></div>
+                  <div th:if="${d.ceoBy}" th:text="${'GM ' + d.ceoBy + ', ' + #temporals.format(d.ceoAt, 'MMM d')}"></div>
                   <div class="pre-line text-muted" th:if="${d.approvalRemarks}" th:text="${d.approvalRemarks}"></div>
                   <div class="text-danger" th:if="${d.returnNote}" th:text="${d.returnedBy + ': ' + d.returnNote}"></div>
                   <a th:if="${hrAccess}" th:href="@{/Files/LOAN/{id}(id=${d.id})}"><i class="bi bi-paperclip"></i><span th:text="${(fileCounts.get(d.id) ?: 0) + ' file(s)'}"></span></a>
@@ -47,7 +47,7 @@
                   <th:block th:if="${r.canDecide()}">
                     <button type="button" class="btn btn-sm btn-success" data-fill="loanApprove" th:attr="data-action=@{/HR/Loans/{id}/approve(id=${d.id})},data-title=${'Approve: ' + n}"><i class="bi bi-check2"></i>Approve</button>
                     <button type="button" class="btn btn-sm btn-ghost" data-fill="loanReturn" data-title="Not approved" th:attr="data-f-id=${d.id}">Not approved</button>
-                    <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${isCeo and d.stateLabel != 'Waiting for CEO'}">Your approval is final. It does not wait for the others.</div>
+                    <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${isCeo and d.stateLabel != 'Waiting for GM'}">Your approval is final. It does not wait for the others.</div>
                   </th:block>
                   <div class="small text-muted text-wrap" style="max-width:260px;margin-left:auto" th:if="${r.why() != null}" th:text="${r.why()}"></div>
                   <button type="button" class="btn btn-sm btn-primary" th:if="${d.approved and hrAccess}" data-fill="loanRelease" data-title="Release" th:attr="data-f-id=${d.id},data-f-start-date=${d.startDate},data-f-date=${today}">Release</button>

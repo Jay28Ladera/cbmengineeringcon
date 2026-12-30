@@ -59,7 +59,7 @@ public class HrNotices {
     }
     public void received(DeductionPlan d) {
         toEmployee(d.getEmployeeId(), d.contactEmail, null, what(d) + " request received", "<p>We received your request for a " + what(d).toLowerCase() + " of <b>" + peso(d.getTotalAmount())
-                + "</b>. The Project Manager, the Operations Manager and the CEO have to approve it. You will get another email when it is decided.</p>" + NOT_YOU);
+                + "</b>. The Project Manager, the Operations Manager and the General Manager have to approve it. You will get another email when it is decided.</p>" + NOT_YOU);
     }
     public void received(OtRequest r) {
         toEmployee(r.getEmployeeId(), r.contactEmail, null, "Overtime filed: " + day(r), "<p>We received your overtime for <b>" + esc(day(r)) + "</b> (" + esc(r.getHoursText()) + "). It is paid once it is approved. You will get another email when it is decided.</p>" + NOT_YOU);

@@ -24,7 +24,7 @@ import static com.asmsi.admin_system.controller.HrEmployeeController.*;
 
 /**
  * Loans, cash advances and other installments. A loan or cash advance is asked for by HR, approved by the PM, then the OM,
- * then the CEO, and released by HR. The CEO can approve at any step, and that is final. Only then does it come off the pay sheets, every cut-off until it is paid.
+ * then the General Manager, and released by HR. The General Manager can approve at any step, and that is final. Only then does it come off the pay sheets, every cut-off until it is paid.
  */
 @Controller
 @RequestMapping("/HR/Loans")
@@ -52,7 +52,7 @@ public class HrLoanController {
 
     private boolean hr(User u) { return access.forUser(u).can(AccessModule.HR); }
 
-    /** The portal account of the person borrowing: nobody but the CEO approves their own loan. */
+    /** The portal account of the person borrowing: nobody but the General Manager approves their own loan. */
     private Long borrower(DeductionPlan d) {
         return employees.findById(d.getEmployeeId()).map(Employee::getOrgNodeId).flatMap(nodes::findById).map(OrganizationNode::getAccountUserId).orElse(null);
     }
@@ -224,7 +224,7 @@ public class HrLoanController {
         return act(ra, () -> {
             DeductionPlan d = find(id);
             if (!hr(me)) throw new IllegalStateException("HR releases loans and cash advances.");
-            if (!d.isApproved()) throw new IllegalStateException("The PM, OM and CEO have to approve this first.");
+            if (!d.isApproved()) throw new IllegalStateException("The PM, OM and GM have to approve this first.");
             LocalDate on = parseDate(date), start = parseDate(startDate);
             files.check(uploads, files.isRequired(), "Attach the signed acknowledgment or proof of release.");
             d.approvalStatus = "RELEASED"; d.releasedBy = me.getName(); d.releasedOn = on == null ? LocalDate.now() : on; d.releaseRef = cut(reference, 120);

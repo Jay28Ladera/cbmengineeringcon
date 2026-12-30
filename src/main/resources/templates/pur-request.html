@@ -24,7 +24,7 @@
       <div class="alert alert-warning mb-3" th:if="${r.returnNote}"><b th:text="${'Revision: returned by ' + r.decidedBy + ':'}"></b> <span class="pre-line" th:text="${r.returnNote}"></span></div>
 
       <div class="next-step" th:if="${r.pending}">
-        <div><div class="label" th:text="${r.checked and ceoStep ? 'Waiting for the CEO' : 'Waiting for the PM or Operations Manager'}"></div><div class="text" th:text="${(r.checkedBy != null ? 'First approval by ' + r.checkedBy + '. ' : '') + 'Now with ' + waitingFor + '.' + (ceoStep and !r.checked ? ' It goes to the CEO after this.' : ' The QS notes it after this, then Purchasing canvasses.')}"></div></div>
+        <div><div class="label" th:text="${r.checked and ceoStep ? 'Waiting for the General Manager' : 'Waiting for the PM or Operations Manager'}"></div><div class="text" th:text="${(r.checkedBy != null ? 'First approval by ' + r.checkedBy + '. ' : '') + 'Now with ' + waitingFor + '.' + (ceoStep and !r.checked ? ' It goes to the General Manager after this.' : ' The QS notes it after this, then Purchasing canvasses.')}"></div></div>
         <div class="doc-actions" th:if="${canApprove}">
           <button type="button" class="btn btn-outline" data-open-dialog="mrfReturn"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
           <form th:action="@{/MaterialRequests/{id}/approve(id=${r.id})}" method="post"><button class="btn btn-success" type="submit"><i class="bi bi-check2-circle"></i>Approve</button></form>
