@@ -36,7 +36,7 @@
 <article class="doc" th:fragment="contract(c)">
   <header th:replace="~{fragments/hr-doc :: head(${c.subcontract ? 'Subcontract' : 'Employment'}, ${c.number}, ${c.createdAt})}"></header>
   <section class="doc-section contract-text"><h1 th:text="${c.title}"></h1>
-    <th:block th:each="l : ${c.lines}"><h3 th:if="${l.heading()}" th:text="${l.text()}"></h3><p th:unless="${l.heading()}" th:text="${l.text()}"></p></th:block></section>
+    <th:block th:each="l : ${hideRate == true ? c.linesWithoutRates : c.lines}"><h3 th:if="${l.heading()}" th:text="${l.text()}"></h3><p th:unless="${l.heading()}" th:text="${l.text()}"></p></th:block></section>
   <section class="doc-section sig-block"><div class="sig-grid">
     <div class="sig-box"><h2>For CBM</h2><div class="sig-img"><img th:if="${c.cbmSigUrl}" th:src="${c.cbmSigUrl}" alt="Signature" /></div><div class="sig-name" th:text="${c.cbmSigner ?: (company != null ? company.signatory : '')}"></div>
       <div class="sig-role" th:text="${c.cbmSigner != null ? c.cbmSignerTitle : (company != null ? company.signatoryTitle : '')}"></div><div class="sig-date" th:if="${c.cbmSignedAt}" th:text="${#temporals.format(c.cbmSignedAt, 'MMMM d, yyyy')}"></div><div class="sig-date" th:unless="${c.cbmSignedAt}">Date: ____________</div></div>

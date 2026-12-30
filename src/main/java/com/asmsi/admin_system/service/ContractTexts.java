@@ -55,6 +55,24 @@ public class ContractTexts {
         return m.appendTail(sb).toString();
     }
 
+    // ---- rates: only administrators see them, so HR gets the contract without the amounts
+
+    public static final String RATE_HIDDEN = "[rate hidden]";
+    private static final Pattern RATE = Pattern.compile("(?i)(?:(?:₱|\\bphp|\\bp)\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:\\s*pesos)?\\s*(?:per|an?|/)\\s*(?:day|month|hour|week|year|cut-?off)\\b|(?:₱|\\bphp)\\s?\\d[\\d,]*(?:\\.\\d+)?|\\b\\d[\\d,]*(?:\\.\\d+)?\\s*pesos\\b");
+
+    public static String hideRates(String body) { return RATE.matcher(body).replaceAll(Matcher.quoteReplacement(RATE_HIDDEN)); }
+
+    /** Puts the amounts of the saved text back where the edited text still says [rate hidden], in the same order. */
+    public static String restoreRates(String saved, String edited) {
+        List<String> rates = RATE.matcher(saved).results().map(java.util.regex.MatchResult::group).toList();
+        Matcher m = Pattern.compile(Pattern.quote(RATE_HIDDEN)).matcher(edited);
+        StringBuilder sb = new StringBuilder();
+        int i = 0;
+        while (m.find()) { if (i < rates.size()) m.appendReplacement(sb, Matcher.quoteReplacement(rates.get(i))); i++; }
+        if (i != rates.size()) throw new IllegalArgumentException("Keep every " + RATE_HIDDEN + " in the text. Only an administrator can change the rate.");
+        return m.appendTail(sb).toString();
+    }
+
     /** No end date was given: the text says it lasts until the project is done, not "ends on ____". */
     public static String openEnded(String body) {
         return body.replace("is expected to be completed on {{end}}", "continues until the project is completed").replaceAll("\\{\\{\\s*end\\s*}}", "the completion of the project");

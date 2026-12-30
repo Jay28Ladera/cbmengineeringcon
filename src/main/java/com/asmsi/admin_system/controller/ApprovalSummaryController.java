@@ -20,7 +20,9 @@ public class ApprovalSummaryController {
     @GetMapping
     public String page(@RequestParam(required = false) String edit, Model model) {
         model.addAttribute("activePage", "approval-summary");
-        model.addAttribute("documents", steps.summary());
+        var documents = steps.summary();
+        model.addAttribute("documents", documents);
+        model.addAttribute("toFinish", PositionStepService.toFinish(documents));
         model.addAttribute("edit", edit);
         if (edit != null) model.addAttribute("positions", steps.positions(edit));
         return "approval-summary";

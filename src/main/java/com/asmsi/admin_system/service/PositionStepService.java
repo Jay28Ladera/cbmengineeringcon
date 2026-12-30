@@ -12,6 +12,8 @@ import com.asmsi.admin_system.repository.FlowAssignmentRepository;
 import com.asmsi.admin_system.repository.OrganizationNodeRepository;
 import com.asmsi.admin_system.repository.QuoteApproverRepository;
 import com.asmsi.admin_system.repository.UserRepository;
+import com.asmsi.admin_system.repository.UserSignatureRepository;
+import com.asmsi.admin_system.entity.AccessModule;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -73,10 +75,13 @@ public class PositionStepService {
     private final PaymentApproverRepository payments;
     private final CanvassSignerRepository canvass;
     private final FlowAssignmentRepository flows;
+    private final UserSignatureRepository signatures;
+    private final AccessService access;
 
     public PositionStepService(OrganizationNodeRepository nodes, UserRepository users, QuoteApproverRepository quotes,
-                               PaymentApproverRepository payments, CanvassSignerRepository canvass, FlowAssignmentRepository flows) {
-        this.nodes = nodes; this.users = users; this.quotes = quotes; this.payments = payments; this.canvass = canvass; this.flows = flows;
+                               PaymentApproverRepository payments, CanvassSignerRepository canvass, FlowAssignmentRepository flows,
+                               UserSignatureRepository signatures, AccessService access) {
+        this.nodes = nodes; this.users = users; this.quotes = quotes; this.payments = payments; this.canvass = canvass; this.flows = flows; this.signatures = signatures; this.access = access;
     }
 
     public static List<String> labels(Collection<String> steps) {
@@ -142,11 +147,46 @@ public class PositionStepService {
     }
     public static List<Group> byDocument() { return GROUPS; }
 
-    public record Holder(String position, String name, boolean active) {}
-    /** @param ticked people set by hand in Users; @param otherwise what happens while nobody can do it */
-    public record SummaryStep(String key, String order, String label, List<Holder> holders, List<String> ticked, String otherwise) {
-        public boolean nobody() { return ticked.isEmpty() && holders.stream().noneMatch(Holder::active); }
+    /** @param missing what still stops this person from doing the step, or null */
+    public record Holder(String position, String name, boolean active, String missing) {}
+    /** @param otherwise what happens while nobody can do it */
+    public record SummaryStep(String key, String order, String label, List<Holder> holders, String otherwise) {
+        public boolean nobody() { return holders.stream().noneMatch(Holder::active); }
+        public boolean byHand() { return holders.stream().anyMatch(h -> BY_HAND.equals(h.position())); }
     }
+    private static final String BY_HAND = "ticked in Users";
+    /** Steps that print the person's signature: they are refused without one on My profile. */
+    private static final Set<String> SIGNED = Set.of("QUOTE_CHECK", QUOTE, "CANVASS_APPROVE", "CANVASS_NOTE", "CANVASS_PROCESS", PAYMENT, "BILLING_APPROVE");
+    private static final Set<String> ADMINS_ONLY = Set.of("PAYROLL", "RATE_HISTORY");
+    /** Steps done on a page of a module; the others are done under Approvals or have their own way in. */
+    private static final Map<String, List<AccessModule>> ON_PAGES = Map.of("JO_CREATE", List.of(AccessModule.INQUIRY, AccessModule.IMPLEMENTATION),
+            "ACCT_DASHBOARD", List.of(AccessModule.ACCOUNTING), "PERIOD_OVERRIDE", List.of(AccessModule.ACCOUNTING), "POS_SUPERVISE", List.of(AccessModule.POS));
+
+    private static String missing(String step, User u, Set<Long> signed, java.util.function.Function<User, AccessService.Access> accessOf) {
+        if (u == null) return "no active login";
+        if (ADMINS_ONLY.contains(step) && !AccessService.isAdminRole(u.getRole())) return "has to be an administrator";
+        if (SIGNED.contains(step) && !signed.contains(u.getId())) return "no signature on My profile yet";
+        if (ON_PAGES.containsKey(step)) {
+            AccessService.Access a = accessOf.apply(u);
+            List<String> closed = ON_PAGES.get(step).stream().filter(m -> !a.can(m)).map(AccessModule::getLabel).toList();
+            if (!closed.isEmpty()) return "can't open " + String.join(" and ", closed);
+        }
+        return null;
+    }
+
+    /** What is left to do before everyone on the summary can do their steps, one line per person or vacant position. */
+    public static List<String> toFinish(List<Document> documents) {
+        Map<String, Set<String>> by = new LinkedHashMap<>();
+        for (Document d : documents) for (SummaryStep s : d.steps()) for (Holder h : s.holders()) {
+            String what = h.name() == null ? "vacant" : h.missing();
+            if (what != null) by.computeIfAbsent(h.name() == null ? h.position() : h.name() + " (" + h.position() + ")", k -> new LinkedHashSet<>()).add(what);
+        }
+        List<String> out = new ArrayList<>(by.entrySet().stream().map(e -> e.getKey() + ": " + String.join(", ", e.getValue())).toList());
+        for (Document d : documents) for (SummaryStep s : d.steps()) // the final MRF approval is optional
+            if (s.holders().isEmpty() && !"MRF_FINAL".equals(s.key())) out.add(s.label() + ": no position is set (for now: " + s.otherwise() + ")");
+        return out;
+    }
+
     public record Document(String name, String note, List<SummaryStep> steps) {}
     public record Position(Long id, String position, String name, boolean holds) {}
 
@@ -157,8 +197,11 @@ public class PositionStepService {
     /** Every document with who approves it now, first to last. */
     @Transactional(readOnly = true)
     public List<Document> summary() {
-        Map<Long, String> active = new LinkedHashMap<>();
-        for (User u : users.findByIsApprovedTrueOrderByNameAsc()) active.put(u.getId(), u.getName());
+        Map<Long, User> active = new LinkedHashMap<>();
+        for (User u : users.findByIsApprovedTrueOrderByNameAsc()) active.put(u.getId(), u);
+        Set<Long> signed = signatures.findIds();
+        Map<Long, AccessService.Access> opened = new HashMap<>();
+        java.util.function.Function<User, AccessService.Access> accessOf = u -> opened.computeIfAbsent(u.getId(), k -> access.forUser(u));
         Map<String, Set<Long>> hand = new HashMap<>();
         quotes.findAll().forEach(a -> byHand(hand, QUOTE, a.userId, a.fromPosition));
         payments.findAll().forEach(a -> byHand(hand, PAYMENT, a.userId, a.fromPosition));
@@ -166,10 +209,15 @@ public class PositionStepService {
         flows.findAll().forEach(a -> byHand(hand, a.step, a.userId, a.fromPosition));
         List<OrganizationNode> chart = chart();
         return GROUPS.stream().map(g -> new Document(g.name(), g.note(), g.steps().stream().map(s -> {
-            List<Holder> holders = chart.stream().filter(n -> parse(n.getApprovalSteps()).contains(s[1]))
-                    .map(n -> new Holder(placeOf(n), nameOf(n), nameOf(n) != null && active.containsKey(n.getAccountUserId()))).toList();
+            List<Holder> holders = new ArrayList<>();
+            for (OrganizationNode n : chart) {
+                if (!parse(n.getApprovalSteps()).contains(s[1])) continue;
+                User u = nameOf(n) == null || n.getAccountUserId() == null ? null : active.get(n.getAccountUserId());
+                holders.add(new Holder(placeOf(n), nameOf(n), u != null, nameOf(n) == null ? null : missing(s[1], u, signed, accessOf)));
+            }
             Set<Long> ids = hand.getOrDefault(s[1], Set.of());
-            return new SummaryStep(s[1], s[0], LABELS.get(s[1]), holders, active.entrySet().stream().filter(e -> ids.contains(e.getKey())).map(Map.Entry::getValue).toList(), otherwise(s[1]));
+            active.values().stream().filter(u -> ids.contains(u.getId())).forEach(u -> holders.add(new Holder(BY_HAND, u.getName(), true, missing(s[1], u, signed, accessOf))));
+            return new SummaryStep(s[1], s[0], LABELS.get(s[1]), holders, otherwise(s[1]));
         }).toList())).toList();
     }
     private static void byHand(Map<String, Set<Long>> to, String step, Long user, Boolean fromPosition) {

@@ -11,7 +11,7 @@
     <table class="data-table">
       <tbody>
         <tr th:each="f, s : ${list}" th:if="${s.index < 100}">
-          <td><a th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load th:attr="data-lightbox=${f.image ? 'files' : null},data-caption=${f.fileName}">
+          <td><span th:if="${hideRate == true}"><i class="bi bi-lock"></i> <span th:text="${f.fileName}"></span></span><a th:unless="${hideRate == true}" th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load th:attr="data-lightbox=${f.image ? 'files' : null},data-caption=${f.fileName}">
               <img th:if="${f.image}" class="file-thumb" th:src="@{/Files/thumb/{id}(id=${f.id})}" loading="lazy" alt="" /><i th:unless="${f.image}" class="bi" th:classappend="${f.icon}"></i> <span th:text="${f.fileName}"></span></a>
             <div class="cell-sub" th:text="${f.sizeText + ' · ' + f.uploadedBy + ', ' + #temporals.format(f.uploadedAt, 'MMM d, yyyy')}"></div></td>
           <td><span th:text="${f.category ?: ''}"></span><div class="cell-sub" th:if="${f.note}" th:text="${f.note}"></div></td>

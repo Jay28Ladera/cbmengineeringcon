@@ -56,7 +56,10 @@ public class HrContract {
 
     public record Line(boolean heading, String text) {}
     /** The text for printing: a short line such as "3. Pay" is a heading. */
-    public List<Line> getLines() {
+    public List<Line> getLines() { return lines(body); }
+    /** The same text for HR, who may not see the rate. */
+    public List<Line> getLinesWithoutRates() { return lines(com.asmsi.admin_system.service.ContractTexts.hideRates(body)); }
+    private static List<Line> lines(String body) {
         List<Line> out = new ArrayList<>();
         for (String l : body.split("\\R")) if (!l.isBlank()) out.add(new Line(l.trim().matches("\\d{1,2}\\.\\s\\S.{0,70}") && !l.trim().endsWith("."), l.trim()));
         return out;

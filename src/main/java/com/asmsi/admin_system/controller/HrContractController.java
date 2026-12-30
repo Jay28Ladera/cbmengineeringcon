@@ -53,6 +53,9 @@ public class HrContractController {
         this.settings = settings; this.numbers = numbers; this.paper = paper; this.notices = notices; this.files = files; this.email = email; this.auth = auth;
     }
 
+    /** HR prepares employee contracts without seeing the rate; administrators see it. */
+    private boolean hidesRate(HrContract c) { return !c.isSubcontract() && !AccessService.isAdminRole(auth.getCurrentUser().getRole()); }
+
     private HrContract find(Long id) { return contracts.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)); }
 
     @GetMapping
@@ -123,8 +126,8 @@ public class HrContractController {
                 v.put("position", blank(f.get("position")) ? e.getPosition() : f.get("position")); v.put("department", e.getDepartment() == null ? null : e.getDepartment() + " department");
                 BigDecimal pay = money(f.get("pay"));
                 boolean monthly = "MONTHLY".equals(f.get("payPer"));
-                // rates are only shown to administrators
-                if (pay == null && AccessService.isAdminRole(me.getRole())) { monthly = e.isMonthly(); pay = monthly ? e.getMonthlyRate() : e.getDailyRate(); }
+                // rates are only shown to administrators: HR's contract takes the rate on record and shows it as hidden
+                if (pay == null || !AccessService.isAdminRole(me.getRole())) { monthly = e.isMonthly(); pay = monthly ? e.getMonthlyRate() : e.getDailyRate(); }
                 if (pay != null && pay.signum() > 0) v.put("pay", peso(pay) + (monthly ? " per month" : " per day"));
             }
             var co = settings.company();
@@ -137,6 +140,7 @@ public class HrContractController {
             c.title = t.name(); c.body = ContractTexts.fill(body, v).trim(); c.startDate = startDate; c.endDate = endDate;
             c.number = numbers.nextNumber("hr_contract", "CON"); c.preparedBy = me.getName(); c.preparedById = me.getId();
             contracts.save(c);
+            if (!sub && blank(v.get("pay")) && hidesRate(c)) ra.addFlashAttribute("error", c.partyName + " has no rate on record yet. Ask an administrator to complete the pay in this contract.");
             ra.addFlashAttribute("success", c.body.contains(ContractTexts.BLANK) ? "Draft made. Click Edit to complete the blank lines (____)." : "Draft made. Read it before it is signed.");
             return "redirect:/HR/Contracts/" + c.id;
         } catch (IllegalArgumentException e) {
@@ -152,7 +156,8 @@ public class HrContractController {
         model.addAttribute("c", c);
         model.addAttribute("job", c.jobOrderId == null ? null : lookups.jobMap().get(c.jobOrderId));
         model.addAttribute("blanks", c.isDraft() && c.body.contains(ContractTexts.BLANK));
-        model.addAttribute("link", c.isSent() ? email.link("/c/" + c.publicToken) : null);
+        model.addAttribute("link", c.isSent() && !hidesRate(c) ? email.link("/c/" + c.publicToken) : null);
+        model.addAttribute("hideRate", hidesRate(c));
         model.addAttribute("today", LocalDate.now());
         model.addAttribute("activePage", "contracts");
         return "hr-contract";
@@ -164,7 +169,8 @@ public class HrContractController {
         HrContract c = find(id);
         if (!c.isDraft()) return "redirect:/HR/Contracts/" + id;
         model.addAttribute("c", c);
-        if (!model.containsAttribute("typed")) model.addAttribute("typed", c.body);
+        if (!model.containsAttribute("typed")) model.addAttribute("typed", hidesRate(c) ? ContractTexts.hideRates(c.body) : c.body);
+        model.addAttribute("hideRate", hidesRate(c));
         model.addAttribute("activePage", "contracts");
         return "hr-contract-edit";
     }
@@ -177,6 +183,8 @@ public class HrContractController {
         String problem = !c.isDraft() ? "This contract was already sent, so it can't be changed. Cancel it and make a new one." : blank(title) ? "Enter the title." : blank(body) ? "The contract is empty."
                 : body.length() > 60000 ? "The contract is too long." : startDate != null && endDate != null && endDate.isBefore(startDate) ? "The end date is before the start date." : null;
         if (problem != null) { ra.addFlashAttribute("error", problem); ra.addFlashAttribute("typed", body); return "redirect:/HR/Contracts/" + id + (c.isDraft() ? "/edit" : ""); }
+        if (hidesRate(c)) try { body = ContractTexts.restoreRates(c.body, body); }
+        catch (IllegalArgumentException e) { ra.addFlashAttribute("error", e.getMessage()); ra.addFlashAttribute("typed", body); return "redirect:/HR/Contracts/" + id + "/edit"; }
         c.title = cut(title, 200); c.body = body.trim(); c.startDate = startDate; c.endDate = endDate; if (c.isSubcontract()) c.partyEmail = blank(partyEmail) ? null : cut(partyEmail, 160);
         contracts.save(c);
         ra.addFlashAttribute("success", "Contract saved.");

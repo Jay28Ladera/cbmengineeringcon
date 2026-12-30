@@ -260,10 +260,10 @@
       <li class="sidebar-group" th:if="${isAdmin}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmAdmin"
                 title="Administration" aria-controls="cbmAdmin"
-                th:attr="aria-expanded=${#arrays.contains({'users','department-access','settings','trails','data','access-review'}, activePage)}">
+                th:attr="aria-expanded=${#arrays.contains({'users','department-access','approval-summary','settings','trails','data','access-review'}, activePage)}">
           <i class="bi bi-shield-lock"></i><span class="sidebar-text">Administration</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
         </button>
-        <div id="cbmAdmin" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'users','department-access','settings','trails','data','access-review'}, activePage)} ? ' show'">
+        <div id="cbmAdmin" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'users','department-access','approval-summary','settings','trails','data','access-review'}, activePage)} ? ' show'">
           <ul>
             <li><a th:href="@{/users}" class="sidebar-link" th:classappend="${activePage == 'users'} ? ' active'"><span class="sidebar-text">Users</span></a></li>
             <li><a th:href="@{/Admin/DepartmentAccess}" class="sidebar-link" th:classappend="${activePage == 'department-access'} ? ' active'"><span class="sidebar-text">Department Access</span></a></li>

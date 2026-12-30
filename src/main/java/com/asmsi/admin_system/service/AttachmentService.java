@@ -129,6 +129,14 @@ public class AttachmentService {
                 || o == Owner.BILLREQ && (access.forUser(u).can(AccessModule.ACCOUNTING) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_PM) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_OM)));
     }
 
+    /** Signed employee contracts show the rate, which only administrators see. */
+    private boolean showsRate(User u, Attachment a) {
+        return "CONTRACT".equals(a.ownerType) && !AccessService.isAdminRole(u.getRole()) && contracts.findById(a.ownerId).map(c -> !c.isSubcontract()).orElse(true);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.repository.HrContractRepository contracts;
+
     @org.springframework.beans.factory.annotation.Autowired
     private FlowService flows;
 
@@ -205,7 +213,7 @@ public class AttachmentService {
 
     @Transactional(readOnly = true)
     public Optional<Download> open(Long id, User by) {
-        return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType))).flatMap(a -> a.isInCloud()
+        return files.findById(id).filter(a -> canOpen(by, owner(a.ownerType)) && !showsRate(by, a)).flatMap(a -> a.isInCloud()
                 ? Optional.of(new Download(a, null, true, a.cloudUrl))
                 : data.findById(a.id).map(d -> new Download(a, d.data, INLINE.contains(a.contentType), null)));
     }
@@ -221,7 +229,7 @@ public class AttachmentService {
     /** A small preview of a picture; the picture itself when no preview was made. */
     @Transactional(readOnly = true)
     public Optional<Preview> thumb(Long id, User by) {
-        return files.findById(id).filter(a -> INLINE.contains(a.contentType) && isImage(a.contentType) && canOpen(by, owner(a.ownerType))).flatMap(a -> {
+        return files.findById(id).filter(a -> INLINE.contains(a.contentType) && isImage(a.contentType) && canOpen(by, owner(a.ownerType)) && !showsRate(by, a)).flatMap(a -> {
             if (a.isInCloud()) return Optional.of(new Preview(null, null, PhotoStorageService.previewOf(a.cloudUrl)));
             byte[] t = data.thumbOf(a.id);
             if (t != null) return Optional.of(new Preview(t, "image/jpeg", null));

@@ -16,13 +16,14 @@
         </div></div>
       <div th:if="${success}" class="alert alert-success mb-3 no-print" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3 no-print" th:text="${error}"></div>
+      <div class="alert alert-info no-print" th:if="${hideRate}"><i class="bi bi-lock"></i> The rate is hidden. Only administrators see it, and they open or print the contract with the rate and the signed copies.</div>
       <div class="alert alert-warning no-print" th:if="${blanks}">Some details are missing and show as a blank line (____). Click Edit to complete them before it is signed on the portal, or print it and write them by hand.</div>
       <div class="alert alert-warning" th:if="${c.status == 'CANCELLED'}" th:text="${'Cancelled by ' + c.cancelledBy + ': ' + c.cancelReason}"></div>
       <section class="panel mb-3 no-print" th:if="${c.sent}"><div class="panel-body">
         <div class="d-flex flex-wrap gap-2 align-items-center"><span th:text="${c.seenAt != null ? 'Opened ' + #temporals.format(c.seenAt, 'MMM d, h:mm a') + ', not signed yet.' : 'Not opened yet.'}"></span>
-          <a class="btn btn-sm btn-outline" target="_blank" data-full-load th:href="@{/c/{t}(t=${c.publicToken})}"><i class="bi bi-pen"></i>Sign on this screen</a>
+          <a th:unless="${hideRate}" class="btn btn-sm btn-outline" target="_blank" data-full-load th:href="@{/c/{t}(t=${c.publicToken})}"><i class="bi bi-pen"></i>Sign on this screen</a>
           <form class="d-inline" th:action="@{/HR/Contracts/{id}/remind(id=${c.id})}" method="post"><button class="btn btn-sm btn-ghost" type="submit"><i class="bi bi-envelope"></i>Send again</button></form></div>
-        <label class="form-label mt-2" for="clink">Link to read and sign. Give it only to this person.</label><input id="clink" class="form-control form-control-sm" readonly th:value="${link}" onclick="this.select()" /></div></section>
+        <th:block th:unless="${hideRate}"><label class="form-label mt-2" for="clink">Link to read and sign. Give it only to this person.</label><input id="clink" class="form-control form-control-sm" readonly th:value="${link}" onclick="this.select()" /></th:block></div></section>
       <article th:replace="~{fragments/hr-doc :: contract(${c})}"></article>
       <div class="mt-3"><section th:replace="~{fragments/files :: panel('CONTRACT', ${c.id})}"></section></div>
       <section class="panel no-print" th:unless="${c.status == 'CANCELLED'}"><div class="panel-body d-flex flex-wrap gap-3 align-items-end">

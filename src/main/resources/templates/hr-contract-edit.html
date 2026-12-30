@@ -15,7 +15,7 @@
         <div class="col-md-3"><label class="form-label" for="e2">Start</label><input id="e2" type="date" name="startDate" class="form-control" th:value="${c.startDate}" /></div>
         <div class="col-md-3"><label class="form-label" for="e3">End</label><input id="e3" type="date" name="endDate" class="form-control" th:value="${c.endDate}" /></div>
         <div class="col-md-6" th:if="${c.subcontract}"><label class="form-label" for="e4">Email for signing</label><input id="e4" type="email" name="partyEmail" class="form-control" maxlength="160" th:value="${c.partyEmail}" /></div>
-        <div class="col-12"><label class="form-label" for="e5">Contract</label><textarea id="e5" name="body" class="form-control" rows="28" maxlength="60000" required th:text="${typed}"></textarea><div class="form-hint">The dates above are for the list and the reminder. If you change them, change them in the text too. A line such as "3. Pay" prints as a heading.</div></div>
+        <div class="col-12"><label class="form-label" for="e5">Contract</label><textarea id="e5" name="body" class="form-control" rows="28" maxlength="60000" required th:text="${typed}"></textarea><div class="form-hint" th:if="${hideRate}">Leave [rate hidden] where it is. The rate goes back in its place when you save.</div><div class="form-hint">The dates above are for the list and the reminder. If you change them, change them in the text too. A line such as "3. Pay" prints as a heading.</div></div>
       </div><div class="panel-body d-flex justify-content-end gap-2 border-top"><a class="btn btn-ghost" th:href="@{/HR/Contracts/{id}(id=${c.id})}">Cancel</a><button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Save</button></div></form>
     </main>
   </div>
