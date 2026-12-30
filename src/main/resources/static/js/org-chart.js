@@ -19,11 +19,13 @@
   // list instead, set this to the team size where the list should start (e.g. 4).
   var STACK_MIN = Infinity;
   var BUS = 34;                      // distance from a parent's bottom to the shared horizontal line
-  var MIN_K = 0.25, MAX_K = 1.75;
+  var MIN_K = 0.12, MAX_K = 1.75;
   // Ordered so the first departments get the most different colours (no red: that's the CBM
   // accent and the error colour). Departments are assigned in alphabetical order.
   var PALETTE = ['#2563eb', '#ea580c', '#0d9488', '#9333ea', '#db2777', '#65a30d',
                  '#0891b2', '#a16207', '#4f46e5', '#be123c', '#15803d', '#78350f'];
+  var HEAD_H = 40, HEAD_GAP = 28;    // colored heading bar over a group of boxes, and the space under it
+  var HEAD_COLORS = ['#ffe94a', '#ffc04d', '#a5d86e', '#9cc9f5', '#d9b8f0', '#f5b5c5'];
   var TOP_COLOR = '#101d31', NONE_COLOR = '#6b7a8f';
 
   var active = null;   // current chart instance
@@ -54,6 +56,13 @@
       var p = n.parentId != null ? byId.get(n.parentId) : null;
       if (p) p.children.push(n); else { n.parentId = null; roots.push(n); }
     });
+    data.forEach(function (n) {        // boxes under the same heading stay side by side, those without one come last
+      var order = headingsOf(n);
+      if (order.length) n.children = order.concat(['']).reduce(function (all, h) { return all.concat(n.children.filter(function (c) { return (c.heading || '') === h; })); }, []);
+    });
+    function headingsOf(n) {
+      return n.children.map(function (c) { return c.heading || ''; }).filter(function (h, i, a) { return h && a.indexOf(h) === i; });
+    }
 
     var collapsed = loadCollapsed();
     var view = { x: 0, y: 0, k: 1 };
@@ -113,8 +122,8 @@
         });
         return;
       }
-      var x = left;
-      n.children.forEach(function (c) { place(c, x, top + CARD_H + GAP_Y); x += c._w + GAP_X; });
+      var x = left, y = top + CARD_H + (headingsOf(n).length ? BUS + HEAD_H + HEAD_GAP : GAP_Y);
+      n.children.forEach(function (c) { place(c, x, y); x += c._w + GAP_X; });
     }
 
     function layout() {
@@ -236,11 +245,17 @@
       svg.setAttribute('height', maxY - minY + pad * 2);
       svg.style.transform = 'translate(' + ox + 'px,' + oy + 'px)';
 
-      var out = [];
+      var out = [], barOf = new Map();
+      vis.forEach(function (p) { if (!collapsed.has(p.id) && headingsOf(p).length) headingBars(p, ox, oy, out, barOf); });
       vis.forEach(function (n) {
         if (n.parentId == null) return;
         var p = byId.get(n.parentId);
         if (!cards.has(p.id)) return;
+        var bar = barOf.get(n.id), mid = px(n) + CARD_W / 2;
+        if (bar && py(n) > bar.y2 && mid >= bar.x1 && mid <= bar.x2) {   // hangs from its heading
+          out.push('<path class="oc-line' + (dragging && dragging.ids.has(n.id) ? ' is-active' : '') + lineDim(p, n) + '" d="M' + r(mid - ox) + ' ' + r(bar.y2 - oy) + 'V' + r(py(n) - oy) + '"/>');
+          return;
+        }
         var cls = 'oc-line' + (dragging && dragging.ids.has(n.id) ? ' is-active' : '') + lineDim(p, n);
         out.push('<path class="' + cls + '" d="' + connector(p, n, ox, oy) + '"/>');
       });
@@ -252,6 +267,27 @@
         });
       });
       svg.innerHTML = out.join('');
+    }
+
+    // One bar per heading across its boxes, joined into a single strip that hangs from the supervisor.
+    function headingBars(p, ox, oy, out, barOf) {
+      var bars = headingsOf(p).map(function (h) {
+        var kids = p.children.filter(function (c) { return c.heading === h; }), b = { h: h, kids: kids, x1: Infinity, x2: -Infinity };
+        (function walk(list) { list.forEach(function (n) { b.x1 = Math.min(b.x1, px(n)); b.x2 = Math.max(b.x2, px(n) + CARD_W); if (!collapsed.has(n.id)) walk(n.children); }); })(kids);
+        return b;
+      });
+      var y1 = py(p) + CARD_H + BUS, y2 = y1 + HEAD_H, sorted = bars.slice().sort(function (a, b) { return a.x1 - b.x1; });
+      sorted.forEach(function (b, i) { var next = sorted[i + 1]; if (next) b.x2 = next.x1 = (b.x2 + next.x1) / 2; });
+      var c = px(p) + CARD_W / 2, to = clamp(c, sorted[0].x1, sorted[sorted.length - 1].x2);
+      out.push('<path class="oc-line" d="M' + r(c - ox) + ' ' + r(py(p) + CARD_H - oy) + 'V' + r(y1 - BUS / 2 - oy) + 'H' + r(to - ox) + 'V' + r(y1 - oy) + '"/>');
+      bars.forEach(function (b, i) {
+        b.y2 = y2;
+        b.kids.forEach(function (k) { barOf.set(k.id, b); });
+        var w = Math.max(0, b.x2 - b.x1), label = document.createElement('span'); label.textContent = b.h;
+        var size = Math.min(17, Math.max(9, (w - 16) / (b.h.length * 0.68)));
+        out.push('<rect x="' + r(b.x1 - ox) + '" y="' + r(y1 - oy) + '" width="' + r(w) + '" height="' + HEAD_H + '" fill="' + HEAD_COLORS[i % HEAD_COLORS.length] + '"/>' +
+          '<text class="oc-heading" x="' + r((b.x1 + b.x2) / 2 - ox) + '" y="' + r(y1 + HEAD_H / 2 - oy) + '" font-size="' + r(size) + '">' + label.innerHTML.toUpperCase().replace(/&AMP;/g, '&amp;').replace(/&LT;/g, '&lt;').replace(/&GT;/g, '&gt;') + '</text>');
+      });
     }
 
     function lineDim(a, b) {
@@ -339,7 +375,7 @@
       var fitK = Math.min((vw - 80) / (b.x2 - b.x1), (vh - 80) / (b.y2 - b.y1), 1);
       if (fitK >= 0.6) { fit(1); return; }
       view.k = 0.6;
-      var top = roots[0];
+      var top = roots.reduce(function (a, b) { return countAll(b) > countAll(a) ? b : a; });
       view.x = vw / 2 - (px(top) + CARD_W / 2) * view.k;
       view.y = 32 - b.y1 * view.k;
       applyView();
@@ -966,11 +1002,12 @@
       acc.replaceChildren(new Option('— Not linked —', ''));
       accounts.forEach(function (a) { acc.appendChild(new Option(a.label, a.id)); });
 
+      fillList('ocHeadings', data.map(function (x) { return x.heading; }).filter(function (h, i, a) { return h && a.indexOf(h) === i; }));
       fillList('ocDepartments', depts); fillList('ocSites', sites); fillList('ocProfessions', professions);
 
       var set = function (id, v) { $(id).value = v == null ? '' : v; };
       if (editing) {
-        set('ocDepartment', n.department); set('ocSite', n.site); set('ocName', n.name);
+        set('ocDepartment', n.department); set('ocSite', n.site); set('ocHeading', n.heading); set('ocName', n.name);
         set('ocEmployeeId', n.employeeId); set('ocEmail', n.email); set('ocPhone', n.phone); set('ocHired', n.dateHired);
         set('ocAccount', n.accountUserId); set('ocProfession', n.profession); set('ocLicense', n.license);
         set('ocLicenseExpiry', n.licenseExpiry); set('ocSort', n.sortOrder || 0);

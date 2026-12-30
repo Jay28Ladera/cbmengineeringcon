@@ -137,6 +137,7 @@ public class OrganizationChartController {
         m.put("name", n.getPersonName());
         m.put("department", n.getDepartment());
         m.put("site", n.getSiteAssignment());
+        m.put("heading", n.getHeading());
         m.put("photo", photo);
         m.put("ownPhoto", notBlank(n.getPhotoUrl()));
         m.put("email", n.getEmailAddress());
@@ -185,6 +186,7 @@ public class OrganizationChartController {
                        @RequestParam(required = false) String personName,
                        @RequestParam(required = false) String department,
                        @RequestParam(required = false) String siteAssignment,
+                       @RequestParam(required = false) String heading,
                        @RequestParam(required = false) String emailAddress,
                        @RequestParam(required = false) String contactNumber,
                        @RequestParam(required = false) String employeeId,
@@ -255,6 +257,11 @@ public class OrganizationChartController {
         node.setPersonName(clean(personName));
         node.setDepartment(clean(department));
         node.setSiteAssignment(clean(siteAssignment));
+        if (heading != null) node.setHeading(clean(heading));
+        // a new box goes under the heading of the same department beside it
+        if (id == null && node.getHeading() == null && parentId != null && node.getDepartment() != null)
+            nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned() && parentId.equals(n.getParentId()) && n.getHeading() != null && node.getDepartment().equalsIgnoreCase(n.getDepartment()))
+                    .findFirst().ifPresent(n -> node.setHeading(n.getHeading()));
         node.setEmailAddress(clean(emailAddress));
         node.setContactNumber(clean(contactNumber));
         node.setEmployeeId(empId);
@@ -322,7 +329,7 @@ public class OrganizationChartController {
     /** The same position, vacant: same steps, place on the chart and people reporting to it. */
     private void openVacancy(OrganizationNode left, Set<Long> alsoReportsTo) {
         OrganizationNode v = new OrganizationNode();
-        v.setTitle(left.getTitle()); v.setDepartment(left.getDepartment()); v.setSiteAssignment(left.getSiteAssignment());
+        v.setTitle(left.getTitle()); v.setDepartment(left.getDepartment()); v.setSiteAssignment(left.getSiteAssignment()); v.setHeading(left.getHeading());
         v.setParentId(left.getParentId()); v.setSortOrder(left.getSortOrder()); v.setPublished(left.isPublished());
         v.setApprovalSteps(left.getApprovalSteps()); v.setLayoutOffsetX(left.getLayoutOffsetX()); v.setLayoutOffsetY(left.getLayoutOffsetY());
         v = nodes.save(v);
@@ -359,6 +366,47 @@ public class OrganizationChartController {
         return BACK;
     }
 
+    /** Removes every box on the chart, then puts CBM's positions on it, vacant. */
+    @PostMapping("/start-over")
+    public String startOver(@RequestParam(defaultValue = "false") boolean publish, RedirectAttributes flash) {
+        requireAdmin();
+        int gone = orgTemplate.startOver(publish);
+        accessService.changed();
+        flash.addFlashAttribute("success", gone + " old box(es) removed and CBM's " + com.asmsi.admin_system.service.OrgTemplate.size()
+                + " positions added, all vacant. Click a box, then Edit, to enter the name, email and other details.");
+        return BACK;
+    }
+
+    /** The people and positions on the chart as an Excel-readable list, to keep before starting over. */
+    @GetMapping("/list.csv")
+    public org.springframework.http.ResponseEntity<byte[]> list() {
+        requireAdmin();
+        List<OrganizationNode> all = nodes.findAllByOrderBySortOrderAscIdAsc();
+        Map<Long, OrganizationNode> byId = new HashMap<>();
+        all.forEach(n -> byId.put(n.getId(), n));
+        Map<Long, String> logins = new HashMap<>();
+        users.findAll().forEach(u -> logins.put(u.getId(), u.getUsername()));
+        StringBuilder b = new StringBuilder("\uFEFFName,Position,Department,Location,Reports to,Employee ID,Email,Contact number,Date hired,Profession,License no.,License expiry,Login,Approval steps\r\n");
+        for (OrganizationNode n : all) {
+            if (n.isResigned()) continue;
+            OrganizationNode up = n.getParentId() == null ? null : byId.get(n.getParentId());
+            Object[] v = {n.getPersonName() == null ? "Vacant" : n.getPersonName(), n.getTitle(), n.getDepartment(), n.getSiteAssignment(), up == null ? null : up.getPersonName() == null ? up.getTitle() : up.getPersonName() + " (" + up.getTitle() + ")",
+                    n.getEmployeeId(), n.getEmailAddress(), n.getContactNumber(), n.getDateHired(), n.getProfession(), n.getLicenseNumber(), n.getLicenseExpiry(), n.getAccountUserId() == null ? null : logins.get(n.getAccountUserId()),
+                    String.join("; ", com.asmsi.admin_system.service.PositionStepService.labels(com.asmsi.admin_system.service.PositionStepService.parse(n.getApprovalSteps())))};
+            for (int i = 0; i < v.length; i++) b.append(i == 0 ? "" : ",").append(cell(v[i]));
+            b.append("\r\n");
+        }
+        return org.springframework.http.ResponseEntity.ok().header("Content-Type", "text/csv; charset=UTF-8")
+                .header("Content-Disposition", "attachment; filename=\"organizational-chart-" + LocalDate.now() + ".csv\"").body(b.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+    /** Text that Excel would run as a formula is kept as text. */
+    private static String cell(Object v) {
+        if (v == null) return "";
+        String s = v.toString();
+        if (s.matches("(?s)^[=+\\-@\\t\\r].*")) s = "'" + s;
+        return "\"" + s.replace("\"", "\"\"") + "\"";
+    }
+
     @PostMapping("/delete/{id}")
     @Transactional
     public String delete(@PathVariable Long id, RedirectAttributes flash) {
@@ -368,6 +416,7 @@ public class OrganizationChartController {
         if (nodes.existsByParentId(id) || reporting.existsBySupervisorId(id))
             return fail(flash, "Move or delete the positions that report to " + node.getTitle() + " first.");
         reporting.deleteByMemberId(id);
+        accessService.keepAccess(node);
         nodes.delete(node);
         accessService.changed();
         positionSteps.sync();

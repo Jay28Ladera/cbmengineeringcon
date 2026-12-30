@@ -2,6 +2,7 @@ package com.asmsi.admin_system.service;
 
 import com.asmsi.admin_system.entity.OrganizationNode;
 import com.asmsi.admin_system.repository.OrganizationNodeRepository;
+import com.asmsi.admin_system.repository.OrganizationReportingRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,6 +25,16 @@ public class OrgTemplate {
             LIAISON = List.of("liaison"), STAFF = List.of("assd staff"), SALES = List.of("sales");
     private static final List<Box> BOXES = boxes();
 
+    /** The three headings under the operations manager. */
+    private static String heading(Box b) {
+        if (!"OM".equals(b.reportsTo())) return null;
+        return switch (b.department()) {
+            case PROJECT, "Safety" -> PROJECT;
+            case "Quality Assurance", "Warehouse" -> "Site Support";
+            default -> "Administrative and Support Services Department (ASSD)";
+        };
+    }
+
     private static List<Box> boxes() {
         List<Box> b = new ArrayList<>();
         b.add(new Box("GM", "General Manager", "Management", "HQ", null, "GM", List.of("general manager", "ceo", "gm")));
@@ -33,7 +44,7 @@ public class OrgTemplate {
         for (int i = 1; i <= 3; i++) engineer(b, "HQ", i, "APM");
         b.add(new Box("PM_MNL", "Project Manager", PROJECT, "Manila", "OM", "PM", List.of("project manager", "pm")));
         for (int i = 1; i <= 3; i++) engineer(b, "Manila", i, "PM_MNL");
-        b.add(new Box("MSM", "Maintenance and Safety Manager", "Safety", "HQ", "OM", null, List.of("safety manager", "maintenance manager")));
+        b.add(new Box("MSM", "Maintenance / Safety Manager", "Safety", "HQ", "OM", null, List.of("safety manager", "maintenance manager")));
         for (String s : List.of("HQ", "Manila")) b.add(new Box("SVC_" + s, "Service Engineer", PROJECT, s, "MSM", null, SERVICE));
         for (String s : List.of("Manila", "Visayas")) b.add(new Box("SO_" + s, "Safety Officer", "Safety", s, "MSM", null, SAFETY));
         b.add(new Box("QC", "Quality Control (QC)", "Quality Assurance", "HQ", "OM", null, List.of("quality control", "qc")));
@@ -59,8 +70,31 @@ public class OrgTemplate {
 
     private final OrganizationNodeRepository nodes;
     private final PositionStepService steps;
+    private final OrganizationReportingRepository reporting;
+    private final AccessService access;
 
-    public OrgTemplate(OrganizationNodeRepository nodes, PositionStepService steps) { this.nodes = nodes; this.steps = steps; }
+    public OrgTemplate(OrganizationNodeRepository nodes, PositionStepService steps, OrganizationReportingRepository reporting, AccessService access) {
+        this.nodes = nodes; this.steps = steps; this.reporting = reporting; this.access = access;
+    }
+
+    /**
+     * Empties the chart and puts all of CBM's positions on it, vacant. Login accounts, employee records and resigned
+     * staff stay; people keep their menu access until they are in a box again.
+     */
+    @Transactional
+    public int startOver(boolean publish) {
+        List<OrganizationNode> all = nodes.findAll(), gone = all.stream().filter(n -> !n.isResigned()).toList();
+        Set<Long> ids = new HashSet<>();
+        for (OrganizationNode n : gone) { ids.add(n.getId()); access.keepAccess(n); }
+        reporting.deleteAll(reporting.findAll().stream().filter(r -> ids.contains(r.getMemberId()) || ids.contains(r.getSupervisorId())).toList());
+        for (OrganizationNode n : all) if (n.isResigned() && ids.contains(n.getParentId())) { n.setParentId(null); nodes.save(n); }
+        nodes.deleteAll(gone);
+        nodes.flush();
+        apply(BOXES.stream().map(Box::key).toList(), publish);
+        return gone.size();
+    }
+
+    public static int size() { return BOXES.size(); }
 
     // ------------------------------------------------------------------ which boxes are there already
 
@@ -126,7 +160,7 @@ public class OrgTemplate {
             Long parent = up == null ? null : at.get(up);
             if (n == null) {
                 n = new OrganizationNode();
-                n.setTitle(b.title()); n.setDepartment(b.department()); n.setSiteAssignment(b.site()); n.setParentId(parent);
+                n.setTitle(b.title()); n.setDepartment(b.department()); n.setSiteAssignment(b.site()); n.setParentId(parent); n.setHeading(heading(b));
                 n.setApprovalSteps(PositionStepService.join(PositionStepService.usualSteps(b.steps())));
                 n.setSortOrder(order); n.setPublished(publish);
                 added++;
@@ -135,6 +169,7 @@ public class OrgTemplate {
                 if (blank(n.getSiteAssignment())) { n.setSiteAssignment(b.site()); change = true; }
                 if (blank(n.getDepartment())) { n.setDepartment(b.department()); change = true; }
                 if (n.getParentId() == null && parent != null && !parent.equals(n.getId()) && !leadsTo(parent, n.getId())) { n.setParentId(parent); change = true; }
+                if (blank(n.getHeading()) && heading(b) != null && parent != null && parent.equals(n.getParentId())) { n.setHeading(heading(b)); change = true; }
                 String billing = "PM".equals(b.steps()) ? "BILLREQ_PM" : "OM".equals(b.steps()) ? "BILLREQ_OM" : null;
                 List<String> has = PositionStepService.parse(n.getApprovalSteps());
                 if (billing != null && !has.contains(billing)) {

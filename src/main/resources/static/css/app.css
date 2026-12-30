@@ -585,6 +585,11 @@ textarea.form-control { min-height: 96px; }
 .oc-line.is-active { stroke: var(--blue); stroke-width: 2.2; }
 .oc-line.oc-dotted { stroke: #b6a2d9; stroke-dasharray: 5 5; }
 .oc-line.is-dim { opacity: .2; }
+.oc-heading { fill: #16202e; font-weight: 700; letter-spacing: .04em; text-anchor: middle; dominant-baseline: central; }
+.oc-lines rect { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.oc-start-over { margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); }
+.oc-start-over p { margin: 4px 0 10px; font-size: .86rem; color: var(--steel-700); }
+.oc-start-over > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .oc-nodes { position: absolute; left: 0; top: 0; }
 
 .oc-card {

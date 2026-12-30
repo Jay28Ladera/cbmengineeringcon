@@ -30,6 +30,15 @@ public class UserAccess {
     @Column(name = "invite_pending", nullable = false)
     private boolean invitePending = false;
 
+    /**
+     * Department of the box this person had when it was removed from the chart ("" when it had none). Their menu access
+     * stays the same until they are in a box again; without it, someone not on the chart opens everything.
+     */
+    @Column(name = "last_department", length = 120)
+    private String lastDepartment;
+    public String getLastDepartment() { return lastDepartment; }
+    public void setLastDepartment(String v) { lastDepartment = v; }
+
     public UserAccess() {}
     public UserAccess(Long userId) { this.userId = userId; }
 

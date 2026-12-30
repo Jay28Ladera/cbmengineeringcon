@@ -129,6 +129,7 @@
                 <div class="col-md-6"><label class="form-label" for="ocDepartment">Department</label><input class="form-control" name="department" id="ocDepartment" list="ocDepartments" maxlength="120" placeholder="e.g. Engineering &amp; Projects" /></div>
                 <div class="col-md-6"><label class="form-label" for="ocParent">Reports to</label><select class="form-select" name="parentId" id="ocParent"></select></div>
                 <div class="col-md-6"><label class="form-label" for="ocSite">Office / site assignment</label><input class="form-control" name="siteAssignment" id="ocSite" list="ocSites" maxlength="160" placeholder="e.g. HQ, Manila" /><div class="form-hint">A project manager approves the billing requests of this location. For more than one, separate with commas.</div></div>
+                <div class="col-md-6"><label class="form-label" for="ocHeading">Heading on the chart</label><input class="form-control" name="heading" id="ocHeading" list="ocHeadings" maxlength="120" placeholder="e.g. Site Support" /><div class="form-hint">The colored bar over boxes with the same supervisor. Leave blank for none.</div></div>
                 <div class="col-12">
                   <details class="oc-also">
                     <summary>Also reports to (dotted line) <span id="ocAlsoCount" class="text-muted"></span></summary>
@@ -201,6 +202,7 @@
 
             <datalist id="ocDepartments"></datalist>
             <datalist id="ocSites"></datalist>
+            <datalist id="ocHeadings"></datalist>
             <datalist id="ocProfessions"></datalist>
           </div>
           <footer class="dialog-footer">
@@ -217,12 +219,21 @@
       <!-- Resigned staff (admins) -->
       <!-- CBM's whole chart, vacant -->
       <dialog th:if="${adminMode}" class="app-dialog" id="ocTemplateDialog" aria-labelledby="ocTemplateTitle">
+        <form id="ocStartOver" th:action="@{/organization-chart/start-over}" method="post" data-confirm-title="Remove everything on the chart?" data-confirm-tone="danger" data-confirm-ok="Remove and set up"
+              th:attr="data-confirm=${'All ' + positionCount + ' box(es) and the details written on them are removed. This cannot be undone.'}"><input type="hidden" name="publish" value="true" /></form>
         <form th:action="@{/organization-chart/template}" method="post">
           <header class="dialog-header">
             <div><h2 id="ocTemplateTitle">Set up CBM chart</h2><p>Adds every position as a vacant box. After that, open each box to fill in the name, email and other details.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocTemplateDialog"><i class="bi bi-x-lg"></i></button>
           </header>
           <div class="dialog-body">
+            <div class="oc-start-over" th:if="${positionCount > 0}">
+              <strong>Start with a blank chart</strong>
+              <p>Removes all <span th:text="${positionCount}"></span> box(es) on the chart now, then adds every position below as a vacant box. Login accounts, employee records and resigned staff stay. Until a person is placed in a new box, they do not do the approval steps of their old box (administrators do), and My HR does not show their records.</p>
+              <div><a class="btn btn-outline btn-sm" th:href="@{/organization-chart/list.csv}" download><i class="bi bi-download"></i>Download the current chart</a>
+                <button class="btn btn-danger-outline btn-sm" type="submit" form="ocStartOver"><i class="bi bi-trash3"></i>Remove all and set up</button></div>
+            </div>
+            <h3 class="form-section-title" th:if="${positionCount > 0}">Or keep the boxes there and add what is missing</h3>
             <table class="data-table">
               <thead><tr><th>Position</th><th>Location</th><th>On the chart</th></tr></thead>
               <tbody>

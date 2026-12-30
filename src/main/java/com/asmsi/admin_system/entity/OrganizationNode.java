@@ -68,6 +68,12 @@ public class OrganizationNode {
     @Column(name = "parent_id")
     private Long parentId;
 
+    /** Heading over this box and the ones beside it, e.g. "Site Support". */
+    @Column(name = "chart_heading", length = 120)
+    private String heading;
+    public String getHeading() { return heading; }
+    public void setHeading(String v) { heading = v; }
+
     @Column(name = "sort_order")
     private Integer sortOrder = 0;
 

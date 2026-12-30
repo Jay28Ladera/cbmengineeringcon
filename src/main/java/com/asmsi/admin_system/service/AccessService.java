@@ -112,7 +112,20 @@ public class AccessService {
             // On the chart but no department written on their box.
             return new Access(false, Set.of(), "No department", null);
         }
+        String last = ua == null ? null : ua.getLastDepartment();
+        if (last != null) return last.isBlank() ? new Access(false, Set.of(), "No department", null)
+                : new Access(false, deptModules.apply(last), "Last department", last, departmentOff(last));
         return new Access(false, ALL, "Not on org chart", null);
+    }
+
+    /** Call before a box is deleted: the person linked to it keeps the menu access they have. */
+    public void keepAccess(OrganizationNode box) {
+        Long id = box.getAccountUserId();
+        if (id == null || box.isResigned()) return;
+        String d = departmentOf(id);
+        UserAccess ua = userAccess.findById(id).orElse(new UserAccess(id));
+        ua.setLastDepartment(d == null ? "" : d);
+        userAccess.save(ua);
     }
 
     /** Department written on the person's (non-resigned) box on the org chart, if any. */
