@@ -1556,6 +1556,10 @@ body:has(.pos) .report-fab { display: none; }
 .leave-tile.is-out b, .leave-note, .flag-red, input[type="date"].is-invalid { color: #b3121a; }
 .leave-note { font-size: .84rem; margin: 6px 0 0; }
 .data-table .cell-sub.flag-red { color: #b3121a; font-weight: 600; }
+.bill-room { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 20px; padding: 14px 18px; border-bottom: 1px solid var(--steel-200); }
+.bill-room span, .bill-room small { display: block; color: var(--steel-500, #64748b); font-size: .8rem; }
+.bill-room b { font-size: 1.15rem; color: var(--navy-900); }
+.bill-room-flat { padding: 0; border: 0; }
 .loan-plan { padding: 10px 14px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); color: var(--navy-900); font-size: .9rem; }
 .loan-plan:empty { display: none; }
 .loan-plan.is-bad { border-color: #e3b3b5; background: #fdf3f3; color: #b3121a; }

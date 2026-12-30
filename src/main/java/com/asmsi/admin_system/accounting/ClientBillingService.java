@@ -275,12 +275,19 @@ public class ClientBillingService {
     }
 
     /** A progress billing pre-filled with each item's % accomplished on the last issued billing. */
+    @org.springframework.beans.factory.annotation.Autowired @org.springframework.context.annotation.Lazy private BillingRequestService billingRequests;
+
+    public ClientBilling draftProgress(Long jobId, User by) { return draftProgress(jobId, null, by); }
+
+    /** @param amount what to bill this time before retention (null = leave the % for Accounting to enter) */
     @Transactional
-    public ClientBilling draftProgress(Long jobId, User by) {
+    public ClientBilling draftProgress(Long jobId, BigDecimal amount, User by) {
         JobContract c = contract(jobId);
         ClientBilling b = newBilling(c, "PROGRESS", by);
+        b.recoupMode = "FIRST";
         Map<String, ClientBillingLine> prev = lastLines(jobId);
         billings.save(b);
+        List<ClientBillingLine> made = new ArrayList<>();
         int n = 0;
         for (Scope s : scope(c)) {
             ClientBillingLine l = new ClientBillingLine();
@@ -288,11 +295,33 @@ public class ClientBillingService {
             ClientBillingLine p = prev.get(key(s.quoteItemId(), s.description()));
             if (p != null) { l.prevPct = p.toDatePct; l.prevAmount = p.toDateAmount; }
             l.toDatePct = l.prevPct; l.toDateAmount = l.prevAmount;
-            lines.save(l);
+            made.add(l);
         }
+        if (amount != null) spread(made, amount, c);
+        lines.saveAll(made);
         // anything billed before on an item no longer in the scope stays billed
         compute(b, c);
         return billings.save(b);
+    }
+
+    /** Moves every item forward by the same part of what is left on it, so that the billing comes to this amount. */
+    private void spread(List<ClientBillingLine> ls, BigDecimal amount, JobContract c) {
+        Summary s = summary(c.jobOrderId);
+        BigDecimal left = BigDecimal.ZERO;
+        for (ClientBillingLine l : ls) left = left.add(l.contractValue.subtract(l.prevAmount));
+        BigDecimal gross = amount.add(s.getDpUnrecouped().max(BigDecimal.ZERO));
+        if (left.signum() <= 0) return;
+        if (gross.compareTo(left.subtract(BigDecimal.ONE)) >= 0) gross = left; // a few cents short of the whole contract
+        BigDecimal open = gross;
+        for (int i = 0; i < ls.size(); i++) {
+            ClientBillingLine l = ls.get(i);
+            BigDecimal room = l.contractValue.subtract(l.prevAmount);
+            BigDecimal add = i == ls.size() - 1 ? open : r2(gross.multiply(room).divide(left, 8, RoundingMode.HALF_UP));
+            add = add.min(room).min(open).max(BigDecimal.ZERO);
+            open = open.subtract(add);
+            l.toDateAmount = l.prevAmount.add(add);
+            l.toDatePct = l.contractValue.signum() == 0 ? HUNDRED : l.toDateAmount.multiply(HUNDRED).divide(l.contractValue, 3, RoundingMode.HALF_UP).max(l.prevPct);
+        }
     }
 
     private static String key(Long quoteItemId, String description) { return quoteItemId != null ? "q" + quoteItemId : "d" + description; }
@@ -316,6 +345,7 @@ public class ClientBillingService {
             p = p.setScale(3, RoundingMode.HALF_UP);
             if (p.compareTo(l.prevPct) < 0) throw new IllegalArgumentException(l.description + ": can't go below the " + l.prevPct.stripTrailingZeros().toPlainString() + "% already billed.");
             if (p.compareTo(HUNDRED) > 0) throw new IllegalArgumentException(l.description + ": can't be more than 100%.");
+            if (p.compareTo(l.toDatePct) == 0) continue; // unchanged: the amount stays exact to the cent
             l.toDatePct = p;
             l.toDateAmount = p.compareTo(HUNDRED) == 0 ? l.contractValue : pctOf(l.contractValue, p).max(l.prevAmount);
             lines.save(l);
@@ -362,8 +392,8 @@ public class ClientBillingService {
         b.pctToDate = c.contractAmount.signum() == 0 ? BigDecimal.ZERO : b.grossToDate.multiply(HUNDRED).divide(c.contractAmount, 3, RoundingMode.HALF_UP).min(HUNDRED);
         BigDecimal unrecouped = s.getDpUnrecouped().max(BigDecimal.ZERO);
         boolean last = b.grossToDate.compareTo(c.contractAmount) >= 0;
-        b.recoupment = last ? unrecouped : pctOf(b.gross, c.dpPct).min(unrecouped);
         b.retention = pctOf(b.gross, c.retentionPct);
+        b.recoupment = last ? unrecouped : (b.isDpFirst() ? b.gross.subtract(b.retention) : pctOf(b.gross, c.dpPct)).min(unrecouped).max(BigDecimal.ZERO);
         b.amountDue = b.gross.subtract(b.recoupment).subtract(b.retention);
         b.vat = c.isVat() ? vatIn(b.gross.subtract(b.recoupment)) : BigDecimal.ZERO;
     }
@@ -373,6 +403,7 @@ public class ClientBillingService {
         if (!b.isEditable()) throw new IllegalStateException("Only a draft can be deleted.");
         lines.deleteAll(lines.findByBillingIdOrderBySortOrderAscIdAsc(b.id));
         billings.delete(b);
+        billingRequests.reopen(b.id);
     }
 
     // ================================================================== approval
@@ -390,8 +421,15 @@ public class ClientBillingService {
     @Transactional
     public void submit(ClientBilling b, User by) {
         if (!b.isEditable()) throw new IllegalStateException("Only a draft can be submitted.");
-        if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing to bill: enter the % accomplished to date (higher than the last billing).");
-        files.mustHave(com.asmsi.admin_system.service.AttachmentService.Owner.BILLING, b.id, "Attach the supporting document first (accomplishment report, signed contract or client PO). Every billing needs one.");
+        if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing to bill: enter a higher % to date. The downpayment and the retention are taken off first.");
+        BillingRequest request = billingRequests.of(b);
+        if (!billingRequests.hasFile(request)) files.mustHave(com.asmsi.admin_system.service.AttachmentService.Owner.BILLING, b.id, "Attach the supporting document first (accomplishment report, signed contract or client PO). Every billing needs one.");
+        if ("PROGRESS".equals(b.kind)) billingRequests.checkAligned(b, contract(b.jobOrderId));
+        if (billingRequests.recordOnly(b, request)) { // the PM and OM approved it and the client signed: Accounting records it
+            b.submittedAt = LocalDateTime.now(); b.returnNote = null;
+            issue(b, request.omBy, request.omById, request.omAt, by.getName());
+            return;
+        }
         b.status = "FOR_APPROVAL"; b.submittedAt = LocalDateTime.now(); b.returnNote = null;
         billings.save(b);
         String jobLabel = jobLabel(b.jobOrderId);
@@ -409,19 +447,25 @@ public class ClientBillingService {
     public void approve(ClientBilling b, User by) {
         if (!"FOR_APPROVAL".equals(b.status)) throw new IllegalStateException(b.number + " is not waiting for approval.");
         if (!canApprove(by)) throw new IllegalStateException("You are not set up to approve billings. An administrator can tick \"Approves client billings\" for you in Users.");
-        UserSignature sig = signatures.findById(by.getId()).orElseThrow(() -> new IllegalStateException("Save your signature on My profile first."));
-        JobContract c = contract(b.jobOrderId);
-        if ("PROGRESS".equals(b.kind)) { compute(b, c); if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing left to bill on this draft."); }
-        b.status = "ISSUED"; b.approvedBy = by.getName(); b.approvedById = by.getId(); b.approvedAt = LocalDateTime.now();
-        b.approvedTitle = orgNodes.findByAccountUserId(by.getId()).stream().map(n -> n.getTitle()).filter(t -> t != null && !t.isBlank()).findFirst().orElse("Approver");
-        b.approvedSig = sig.image; b.approvedSigType = sig.contentType;
-        if (b.publicToken == null) b.publicToken = token();
-        b.journalId = post(b, c, by.getName()).id;
-        billings.save(b);
+        if (!signatures.existsById(by.getId())) throw new IllegalStateException("Save your signature on My profile first.");
+        issue(b, by.getName(), by.getId(), LocalDateTime.now(), by.getName());
         if (b.preparedById != null && !b.preparedById.equals(by.getId()))
             users.findById(b.preparedById).ifPresent(u -> email.sendHtml(u.getEmail(), null, by.getEmail(), "Billing approved: " + b.number,
                     approvals.mail("<p>" + esc(by.getName()) + " approved " + esc(b.getTitle()) + " (" + esc(b.number) + "), ₱" + peso(b.amountDue) + ". It can be sent to the client.</p>",
                             "/Accounting/Billing/" + b.id, "Open the billing"), "Billing approved\n\n" + email.link("/Accounting/Billing/" + b.id)));
+    }
+
+    /** Posts the billing to the books and opens it for collection. The approver's saved signature goes on it. */
+    private void issue(ClientBilling b, String approver, Long approverId, LocalDateTime at, String recordedBy) {
+        JobContract c = contract(b.jobOrderId);
+        if ("PROGRESS".equals(b.kind)) { compute(b, c); if (b.amountDue.signum() <= 0) throw new IllegalStateException("Nothing left to bill on this draft."); }
+        b.status = "ISSUED"; b.approvedBy = approver; b.approvedById = approverId; b.approvedAt = at;
+        b.approvedTitle = orgNodes.findByAccountUserId(approverId).stream().map(n -> n.getTitle()).filter(t -> t != null && !t.isBlank()).findFirst().orElse("Approver");
+        UserSignature sig = signatures.findById(approverId).orElse(null);
+        if (sig != null) { b.approvedSig = sig.image; b.approvedSigType = sig.contentType; }
+        if (b.publicToken == null) b.publicToken = token();
+        b.journalId = post(b, c, recordedBy).id;
+        billings.save(b);
     }
 
     @Transactional
@@ -478,6 +522,7 @@ public class ClientBillingService {
         ledger.reverseSource("BILLING", b.id, reason.trim(), by.getName());
         b.status = "VOID"; b.voidReason = cut(reason.trim(), 300);
         billings.save(b);
+        billingRequests.reopen(b.id);
     }
 
     // ================================================================== send to the client

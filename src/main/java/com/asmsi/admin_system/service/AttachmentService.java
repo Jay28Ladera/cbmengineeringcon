@@ -35,6 +35,7 @@ public class AttachmentService {
         TAXFORM("BIR 2307 to give", AccessModule.ACCOUNTING, "/Accounting/Bir", "Signed 2307", "Proof of receipt", "Other"),
         LOAN("Loan or cash advance", AccessModule.HR, "/HR/Loans", "Signed request", "Proof of release", "Other"),
         ISSUANCE("Stock issuance", AccessModule.INVENTORY, "/Inventory/StockIssuance/%d", "Signed slip", "Photo", "Other"),
+        BILLREQ("Billing request", AccessModule.IMPLEMENTATION, "/JobOrders", "Billing letter", "Signed by the client"),
         BILLING("Client billing", AccessModule.ACCOUNTING, "/Accounting/Billing/%d", "Report to client", "Accomplishment report", "Signed copy", "Other"),
         VOUCHER("Payment voucher", AccessModule.ACCOUNTING, "/Accounting/Payments/%d", "Invoice", "Official receipt", "Signed 2307", "Other"),
         MRF("Material request", null, "/MaterialRequests/%d", "Signed form", "Drawing / plan", "Photo", "Other"),
@@ -124,7 +125,8 @@ public class AttachmentService {
 
     public boolean canOpen(User u, Owner o) {
         return u != null && (o.getModule() == null || access.forUser(u).can(o.getModule())
-                || o == Owner.LEAVE && flows.canOrAdmin(u, FlowService.Step.LEAVE_APPROVE)); // the approver checks the certificate
+                || o == Owner.LEAVE && flows.canOrAdmin(u, FlowService.Step.LEAVE_APPROVE) // the approver checks the certificate
+                || o == Owner.BILLREQ && (access.forUser(u).can(AccessModule.ACCOUNTING) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_PM) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_OM)));
     }
 
     @org.springframework.beans.factory.annotation.Autowired

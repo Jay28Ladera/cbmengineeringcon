@@ -68,10 +68,10 @@
     </table>
     <div class="sum">
       <th:block th:if="${b.kind == 'PROGRESS'}">
-        <div><span th:text="${'Accomplished to date (' + #numbers.formatDecimal(b.pctToDate, 1, 2) + '%)'}"></span><span th:text="${#numbers.formatDecimal(b.grossToDate, 1, 'COMMA', 2, 'POINT')}"></span></div>
-        <div><span>Less previous billings</span><span th:text="${#numbers.formatDecimal(b.prevGross, 1, 'COMMA', 2, 'POINT')}"></span></div>
-        <div><b>Work accomplished this billing</b><b th:text="${#numbers.formatDecimal(b.gross, 1, 'COMMA', 2, 'POINT')}"></b></div>
-        <div><span th:text="${'Less recoupment of downpayment (' + c.dpPct.stripTrailingZeros().toPlainString() + '%)'}"></span><span th:text="${'(' + #numbers.formatDecimal(b.recoupment, 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
+        <div><span th:text="${(b.dpFirst ? 'Billed to date with the downpayment (' : 'Accomplished to date (') + #numbers.formatDecimal(b.pctToDate, 1, 2) + '%)'}"></span><span th:text="${#numbers.formatDecimal(b.grossToDate, 1, 'COMMA', 2, 'POINT')}"></span></div>
+        <div><span>Less previous progress billings</span><span th:text="${#numbers.formatDecimal(b.prevGross, 1, 'COMMA', 2, 'POINT')}"></span></div>
+        <div><b th:text="${b.dpFirst ? 'This billing before deductions' : 'Work accomplished this billing'}"></b><b th:text="${#numbers.formatDecimal(b.gross, 1, 'COMMA', 2, 'POINT')}"></b></div>
+        <div><span th:text="${b.dpFirst ? 'Less downpayment already billed' : 'Less recoupment of downpayment (' + c.dpPct.stripTrailingZeros().toPlainString() + '%)'}"></span><span th:text="${'(' + #numbers.formatDecimal(b.recoupment, 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
         <div><span th:text="${'Less retention (' + c.retentionPct.stripTrailingZeros().toPlainString() + '%)'}"></span><span th:text="${'(' + #numbers.formatDecimal(b.retention, 1, 'COMMA', 2, 'POINT') + ')'}"></span></div>
       </th:block>
       <div class="due"><span>AMOUNT DUE</span><span th:text="${'₱ ' + #numbers.formatDecimal(b.amountDue, 1, 'COMMA', 2, 'POINT')}"></span></div>

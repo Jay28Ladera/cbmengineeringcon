@@ -8,17 +8,48 @@
        th:text="${money == null or money.contract().signum() == 0 ? 'Not billed yet' : '₱' + #numbers.formatDecimal(money.toCollect, 1, 'COMMA', 2, 'POINT') + ' to collect'}"></div>
 </th:block>
 
-<!-- Billing requests from the project side that Accounting has not acted on. -->
-<section class="panel mb-4" th:fragment="billingRequests(requests, jobMap)" th:unless="${#lists.isEmpty(requests)}">
-  <div class="panel-header"><h2 class="panel-title"><i class="bi bi-send"></i>Billing requests <span class="count-badge" th:text="${#lists.size(requests)}"></span></h2></div>
+<!-- Billing requests from the site, with Accounting for recording. -->
+<section class="panel mb-4" th:fragment="billingRequests(requests, withJob)" th:unless="${#lists.isEmpty(requests)}">
+  <div class="panel-header"><h2 class="panel-title"><i class="bi bi-send"></i>Billings to record <span class="count-badge" th:text="${#lists.size(requests)}"></span></h2></div>
   <div class="table-wrap"><table class="data-table"><tbody>
-    <tr th:each="r : ${requests}">
-      <td><a th:if="${jobMap != null}" th:href="@{/Accounting/Billing/job/{id}(id=${r.jobOrderId})}" th:text="${jobMap.get(r.jobOrderId) != null ? jobMap.get(r.jobOrderId).label() : 'Job order'}"></a>
-        <div class="cell-main" th:text="${r.kindLabel + (r.progressPct != null ? ' · ' + r.progressPct + '% done' : '')}"></div><div class="cell-sub pre-line" th:text="${r.note}"></div></td>
-      <td class="small text-muted" th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></td>
-      <td class="actions"><form th:action="@{/Accounting/BillingRequests/{id}/close(id=${r.id})}" method="post" data-confirm="Close this request without billing it?" data-confirm-ok="Close request">
-        <button class="btn btn-sm btn-ghost" type="submit">Close</button></form></td></tr>
+    <tr th:each="x : ${requests}" th:with="r=${x.r()}">
+      <td class="cell-wrap"><a th:if="${withJob}" th:href="@{/Accounting/Billing/job/{id}(id=${r.jobOrderId})}" th:text="${x.job()}"></a>
+        <div class="cell-main" th:text="${r.title}"></div><div class="cell-sub pre-line" th:if="${r.note}" th:text="${r.note}"></div>
+        <div class="cell-sub" th:unless="${#lists.isEmpty(x.letters())}"><a class="me-2" th:each="f : ${x.letters()}" th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-paperclip"></i> <span th:text="${f.fileName}"></span></a></div></td>
+      <td class="small text-muted cell-wrap"><span th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></span>
+        <div th:if="${r.omBy}" th:text="${'Approved by ' + (r.pmBy == r.omBy ? '' : r.pmBy + ' and ') + r.omBy}"></div><div th:if="${r.signedAt}">Signed by the client</div></td>
+      <td class="actions"><div class="d-flex flex-wrap gap-1 justify-content-end">
+        <form th:action="@{/Accounting/BillingRequests/{id}/bill(id=${r.id})}" method="post"><button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-journal-plus"></i>Record billing</button></form>
+        <form th:action="@{/Accounting/BillingRequests/{id}/close(id=${r.id})}" method="post" data-confirm="Close this request without billing it?" data-confirm-ok="Close request">
+        <button class="btn btn-sm btn-ghost" type="submit">Close</button></form></div></td></tr>
   </tbody></table></div>
 </section>
+
+<!-- Billing requests waiting for the Project Manager or the Operations Manager. -->
+<th:block th:fragment="billApprovals(requests)">
+  <h2 class="appr-section" th:unless="${#lists.isEmpty(requests)}"><i class="bi bi-send"></i>Billing requests from the site <span class="count-badge" th:text="${#lists.size(requests)}"></span></h2>
+  <div class="appr-list mb-4" th:unless="${#lists.isEmpty(requests)}">
+    <article class="appr-card" th:each="x : ${requests}" th:with="r=${x.r()}">
+      <header class="appr-head"><div class="appr-title"><h2 th:text="${r.title}"></h2><div class="cell-sub" th:text="${x.job()}"></div></div>
+        <div class="appr-sub text-end small text-muted"><div th:text="${'Site progress ' + r.progressPct + '%'}"></div><div th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></div>
+          <div th:if="${r.pmBy}" th:text="${'Approved by ' + r.pmBy}"></div></div></header>
+      <div class="px-3 pb-2 small"><div class="pre-line" th:if="${r.note}" th:text="${r.note}"></div>
+        <a class="me-2" th:each="f : ${x.letters()}" th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-paperclip"></i> <span th:text="${f.fileName}"></span></a></div>
+      <footer class="appr-actions">
+        <button type="button" class="btn btn-outline" data-fill="billReturnDialog" data-f-from="approvals" th:attr="data-action=@{/Approvals/billing-request/{id}/return(id=${r.id})}"><i class="bi bi-arrow-counterclockwise"></i>Return (Revision)</button>
+        <form th:action="@{/Approvals/billing-request/{id}/approve(id=${r.id})}" method="post" th:attr="data-confirm=${'Approve ' + r.title + '?'}" data-confirm-ok="Approve" data-confirm-tone="success"><button class="btn btn-success" type="submit"><i class="bi bi-check-lg"></i>Approve</button></form>
+      </footer>
+    </article>
+  </div>
+  <th:block th:replace="~{fragments/jobs :: billReturn}"></th:block>
+</th:block>
+
+<dialog class="app-dialog app-dialog-sm" id="billReturnDialog" aria-labelledby="bqTitle" th:fragment="billReturn">
+  <form th:action="@{/Approvals}" method="post"><input type="hidden" name="from" />
+    <header class="dialog-header"><div><h2 id="bqTitle">Return to the site</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billReturnDialog"><i class="bi bi-x-lg"></i></button></header>
+    <div class="dialog-body"><label class="form-label" for="bqNote">What should change?</label><textarea id="bqNote" name="note" class="form-control" rows="3" maxlength="600" required></textarea></div>
+    <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billReturnDialog">Cancel</button><button type="submit" class="btn btn-primary">Return</button></footer>
+  </form>
+</dialog>
 </body>
 </html>

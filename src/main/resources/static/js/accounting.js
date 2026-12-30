@@ -122,8 +122,9 @@
     var gross = r2(toDate - prev), dp = num(f.getAttribute('data-dp')), ret = num(f.getAttribute('data-ret'));
     var unrec = Math.max(0, num(f.getAttribute('data-unrecouped')));
     var last = toDate >= num(f.getAttribute('data-contract')) - 0.005;
-    var rec = last ? unrec : Math.min(unrec, r2(gross * dp / 100));
-    var rt = r2(gross * ret / 100), due = r2(gross - rec - rt);
+    var rt = r2(gross * ret / 100), first = f.getAttribute('data-first') === 'true';
+    var rec = last ? unrec : Math.max(0, Math.min(unrec, first ? r2(gross - rt) : r2(gross * dp / 100)));
+    var due = r2(gross - rec - rt);
     var vat = f.getAttribute('data-vat') === 'true' ? r2((gross - rec) * 12 / 112) : 0;
     var set = function (k, v) { var el = f.querySelector('[data-sb=' + k + ']'); if (el) el.textContent = peso(v); };
     set('todate', toDate); set('prev', prev); set('gross', gross); set('rec', -rec); set('ret', -rt); set('due', due); set('vat', vat);
@@ -239,6 +240,23 @@
   });
   document.addEventListener('input', function (e) { var f = e.target.closest && e.target.closest('form[data-fa-form]'); if (f) sync(f); });
   function init() { document.querySelectorAll('form[data-fa-form]').forEach(sync); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+  document.addEventListener('app:navigated', init);
+})();
+
+/* Bill progress: what the total becomes while the % is typed, and the reason when the site is not there yet. */
+(function () {
+  function p(n) { return String(Math.round(n * 100) / 100) + '%'; }
+  function check(el) {
+    var site = parseFloat(el.getAttribute('data-bill-site')), used = parseFloat(el.getAttribute('data-bill-used')) || 0, now = parseFloat(el.value) || 0;
+    var total = used + now, left = Math.max(0, site - used), over = total > site + 0.01;
+    var sum = p(used) + ' + ' + p(now) + ' now = ' + p(total);
+    el.setCustomValidity(over ? 'Not yet. The site is at ' + p(site) + ', but ' + sum + '. You can bill up to ' + p(left) + ' now.' : '');
+    var hint = el.closest('form').querySelector('[data-bill-total]');
+    if (hint) { hint.textContent = now > 0 ? sum + (over ? '. More than the site progress (' + p(site) + ').' : ' of ' + p(site) + ' site progress') : ''; hint.classList.toggle('text-danger', over); }
+  }
+  document.addEventListener('input', function (e) { if (e.target.hasAttribute && e.target.hasAttribute('data-bill-site')) check(e.target); });
+  function init() { document.querySelectorAll('[data-bill-site]').forEach(check); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
   document.addEventListener('app:navigated', init);
 })();

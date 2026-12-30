@@ -100,10 +100,12 @@ public class ApprovalsController {
         var loanSteps = List.of(com.asmsi.admin_system.service.FlowService.Step.LOAN_PM, com.asmsi.admin_system.service.FlowService.Step.LOAN_OM, com.asmsi.admin_system.service.FlowService.Step.LOAN_CEO);
         for (int i = 0; i < 3; i++) if (mySteps.contains(loanSteps.get(i))) { loanStep = true; loansWaiting += ((Number) wc[5 + i]).longValue(); }
         if (loanStep) elsewhere.add(new Elsewhere("Loans and cash advances", "bi-wallet2", loansWaiting, "/HR/Loans"));
+        boolean billRequests = mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_PM) || mySteps.contains(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_OM);
+        model.addAttribute("billRequests", requestFlow.waitingFor(mySteps, me));
         model.addAttribute("elsewhere", elsewhere);
         Set<String> steps = canvassApprovals.stepsFor(me);
         boolean pays = voucherService.canApprove(me);
-        if (!quotes && !checks && steps.isEmpty() && !pays && !clientBills && elsewhere.isEmpty()) {
+        if (!quotes && !checks && steps.isEmpty() && !pays && !clientBills && !billRequests && elsewhere.isEmpty()) {
             redirect.addFlashAttribute("error", "Approvals is for the people who approve quotations, sign canvass sheets or approve payments. An administrator can set this for you in Users.");
             return "redirect:/home";
         }
@@ -170,7 +172,6 @@ public class ApprovalsController {
         }
         model.addAttribute("billingPending", bp);
         model.addAttribute("isPaymentApprover", pays);
-        model.addAttribute("isQuoteApprover", quotes);
         model.addAttribute("supplierMap", supplierMap);
 
         // Sign-offs of the quotations waiting and of those this person decided: names and dates only. Loading every
@@ -291,6 +292,23 @@ public class ApprovalsController {
     public String printVoucher(@org.springframework.web.bind.annotation.PathVariable Long id, Model model) {
         voucherSheet.fill(id, model);
         return "acc-voucher-print";
+    }
+
+    // ------------------------------------------------------------------ billing requests from the site
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.BillingRequestService requestFlow;
+
+    @org.springframework.web.bind.annotation.PostMapping("/Approvals/billing-request/{id}/{action:approve|return}")
+    public String decideRequest(@org.springframework.web.bind.annotation.PathVariable Long id, @org.springframework.web.bind.annotation.PathVariable String action,
+                                @org.springframework.web.bind.annotation.RequestParam(required = false) String note,
+                                @org.springframework.web.bind.annotation.RequestParam(required = false) String from, RedirectAttributes redirect) {
+        Long job = null;
+        try {
+            job = requestFlow.find(id).jobOrderId;
+            var me = auth.getCurrentUser();
+            redirect.addFlashAttribute("success", "approve".equals(action) ? requestFlow.approve(id, me) : requestFlow.giveBack(id, note, me));
+        } catch (IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("error", e.getMessage()); }
+        return "job".equals(from) && job != null ? "redirect:/JobOrders/" + job + "#billing-request" : "redirect:/Approvals";
     }
 
     // ------------------------------------------------------------------ client billings

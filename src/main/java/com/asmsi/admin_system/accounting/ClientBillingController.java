@@ -57,6 +57,7 @@ public class ClientBillingController {
     }
 
     @org.springframework.beans.factory.annotation.Autowired private BillingRequestRepository requests;
+    @org.springframework.beans.factory.annotation.Autowired private BillingRequestService requestFlow;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.AttachmentService files;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.NoticeService notices;
 
@@ -66,12 +67,25 @@ public class ClientBillingController {
     public String closeRequest(@PathVariable Long id, RedirectAttributes ra) {
         BillingRequest r = requests.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (r.isOpen()) {
-            r.status = "CLOSED"; r.closedBy = me().getName(); r.closedAt = java.time.LocalDateTime.now();
-            requests.save(r);
+            requestFlow.close(r, me());
             notices.add(r.requestedById, "DECISION", "Billing request closed by " + r.closedBy, r.getKindLabel(), "/JobOrders/" + r.jobOrderId);
             ra.addFlashAttribute("success", "Request closed.");
         }
         return "redirect:/Accounting/Billing/job/" + r.jobOrderId;
+    }
+
+    /** Records the billing the site asked for, filled in with the % that was approved. */
+    @PostMapping("/BillingRequests/{id}/bill")
+    public String billRequest(@PathVariable Long id, RedirectAttributes ra) {
+        BillingRequest r = requests.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        try { return "redirect:/Accounting/Billing/" + fromRequest(r).id + "/edit"; }
+        catch (IllegalArgumentException | IllegalStateException e) { ra.addFlashAttribute("error", e.getMessage()); return "redirect:/Accounting/Billing/job/" + r.jobOrderId; }
+    }
+
+    private ClientBilling fromRequest(BillingRequest r) {
+        ClientBilling b = requestFlow.bill(r, me());
+        notices.add(r.requestedById, "INFO", "Accounting started " + b.getTitle().toLowerCase() + " (" + b.number + ")", "From your billing request", "/JobOrders/" + r.jobOrderId);
+        return b;
     }
 
     @GetMapping("/Billing")
@@ -111,7 +125,7 @@ public class ClientBillingController {
         model.addAttribute("open", openPager.slice(open));
         model.addAttribute("openPager", openPager);
         model.addAttribute("pending", billings.findByStatusInOrderByDueDateAscIdAsc(ClientBillingService.PENDING));
-        model.addAttribute("requests", requests.findByStatusOrderByIdAsc("OPEN"));
+        model.addAttribute("requests", requestFlow.withAccounting(null, me()));
         model.addAttribute("retentionDue", service.retentionDue());
         model.addAttribute("aging", new Aging(a[0], a[1], a[2], a[3], a[4]));
         model.addAttribute("ar", ar); model.addAttribute("overdue", overdue); model.addAttribute("held", held); model.addAttribute("unbilled", unbilled);
@@ -139,7 +153,7 @@ public class ClientBillingController {
         model.addAttribute("pendingBilling", bl.stream().filter(b -> ClientBillingService.PENDING.contains(b.status)).findFirst().orElse(null));
         model.addAttribute("collections", collections.findByJobOrderIdOrderByIdAsc(jobId));
         model.addAttribute("bankMap", bankMap());
-        model.addAttribute("requests", requests.findByJobOrderIdAndStatus(jobId, "OPEN"));
+        model.addAttribute("requests", requestFlow.withAccounting(jobId, me()));
         model.addAttribute("activePage", "client-billing");
         return "acc-billing-job";
     }
@@ -167,16 +181,13 @@ public class ClientBillingController {
     @PostMapping("/Billing/job/{jobId}/new")
     public String newBilling(@PathVariable Long jobId, @RequestParam String kind, @RequestParam(required = false) String amount, RedirectAttributes ra) {
         try {
-            ClientBilling b = switch (kind) {
+            // a request of this kind waiting here is the one being billed (the oldest first)
+            var asked = requests.findByJobOrderIdAndStatusOrderByIdAsc(jobId, "OPEN").stream().filter(r -> r.kind.equals(kind)).findFirst().orElse(null);
+            ClientBilling b = asked != null && blank(amount) ? fromRequest(asked) : switch (kind) {
                 case "DOWNPAYMENT" -> service.draftDownpayment(jobId, num(amount), me());
                 case "RETENTION" -> service.draftRetention(jobId, num(amount), me());
                 default -> service.draftProgress(jobId, me());
             };
-            for (BillingRequest r : requests.findByJobOrderIdAndStatus(jobId, "OPEN")) if (r.kind.equals(b.kind)) {
-                r.status = "BILLED"; r.closedBy = me().getName(); r.closedAt = java.time.LocalDateTime.now(); r.billingId = b.id;
-                requests.save(r);
-                notices.add(r.requestedById, "INFO", "Accounting started " + b.getTitle().toLowerCase() + " (" + b.number + ")", "From your billing request", "/JobOrders/" + jobId);
-            }
             return "redirect:/Accounting/Billing/" + b.id + "/edit";
         } catch (IllegalArgumentException | IllegalStateException e) {
             ra.addFlashAttribute("error", e.getMessage());
@@ -186,6 +197,7 @@ public class ClientBillingController {
 
     // ================================================================== one billing
 
+    private static final String RECORDED = "Recorded. It is now waiting for the client's payment.";
     private ClientBilling find(Long id) { return billings.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND)); }
 
     @GetMapping("/Billing/{id}")
@@ -194,6 +206,10 @@ public class ClientBillingController {
         ClientBilling b = find(id);
         sheet.fill(b, model);
         var me = me();
+        BillingRequest asked = requestFlow.of(b);
+        model.addAttribute("asked", asked);
+        model.addAttribute("letters", asked == null ? List.of() : files.list("BILLREQ", asked.id));
+        model.addAttribute("recordOnly", requestFlow.recordOnly(b, asked));
         model.addAttribute("canApprove", service.canApprove(me));
         model.addAttribute("hasSignature", me != null && signatures.existsById(me.getId()));
         model.addAttribute("approverNames", service.approvers().stream().map(u -> u.getName()).toList());
@@ -219,6 +235,10 @@ public class ClientBillingController {
         if (!b.isEditable()) return "redirect:/Accounting/Billing/" + id;
         sheet.fill(b, model);
         var s = service.summary(b.jobOrderId);
+        BillingRequest asked = requestFlow.of(b);
+        model.addAttribute("asked", asked);
+        model.addAttribute("recordOnly", requestFlow.recordOnly(b, asked));
+        model.addAttribute("sitePct", requestFlow.sitePct(b.jobOrderId));
         model.addAttribute("s", s);
         BigDecimal prevLines = BigDecimal.ZERO;
         for (ClientBillingLine l : (List<ClientBillingLine>) model.getAttribute("lines")) prevLines = prevLines.add(l.prevAmount);
@@ -245,7 +265,7 @@ public class ClientBillingController {
             } else service.updateSimple(b, num(amount), date(billingDate), date(dueDate), memo);
             if ("submit".equals(action)) {
                 service.submit(b, me());
-                ra.addFlashAttribute("success", b.getTitle() + " submitted for approval: ₱" + ClientBillingService.peso(b.amountDue) + " due from the client.");
+                ra.addFlashAttribute("success", b.isIssued() ? RECORDED : b.getTitle() + " submitted for approval: ₱" + ClientBillingService.peso(b.amountDue) + " due from the client.");
                 return "redirect:/Accounting/Billing/" + id;
             }
             ra.addFlashAttribute("success", "Draft saved.");
@@ -265,7 +285,7 @@ public class ClientBillingController {
         Long job = b.jobOrderId;
         try {
             switch (action) {
-                case "submit" -> { service.submit(b, me()); ra.addFlashAttribute("success", "Submitted for approval."); }
+                case "submit" -> { service.submit(b, me()); ra.addFlashAttribute("success", b.isIssued() ? RECORDED : "Submitted for approval."); }
                 case "delete" -> { service.deleteDraft(b); ra.addFlashAttribute("success", "Draft deleted."); return "redirect:/Accounting/Billing/job/" + job; }
                 case "void" -> { service.voidBilling(b, reason, me()); ra.addFlashAttribute("success", b.number + " voided; its posting was reversed."); }
                 case "send" -> {

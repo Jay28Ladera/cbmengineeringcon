@@ -28,6 +28,8 @@ public class ClientBilling {
     /** Value of work (or downpayment / retention) billed this time. */
     @Column(nullable = false, precision = 16, scale = 2) public BigDecimal gross = BigDecimal.ZERO;
     @Column(nullable = false, precision = 16, scale = 2) public BigDecimal recoupment = BigDecimal.ZERO;
+    /** FIRST = the whole downpayment is recouped first, so "30% downpayment + 20% progress" is 50% billed. Null = older billings, recouped little by little. */
+    @Column(name = "recoup_mode", length = 8) public String recoupMode;
     @Column(nullable = false, precision = 16, scale = 2) public BigDecimal retention = BigDecimal.ZERO;
     @Column(name = "amount_due", nullable = false, precision = 16, scale = 2) public BigDecimal amountDue = BigDecimal.ZERO;
     /** Output VAT on this billing (already netted for the downpayment's VAT). */
@@ -58,6 +60,7 @@ public class ClientBilling {
     @Column(name = "void_reason", length = 300) public String voidReason;
 
     public Long getId() { return id; }
+    public boolean isDpFirst() { return "FIRST".equals(recoupMode); }
     public BigDecimal getBalance() { return amountDue.subtract(collected); }
     public boolean isEditable() { return "DRAFT".equals(status); }
     public boolean isIssued() { return "ISSUED".equals(status) || "PARTIAL".equals(status) || "PAID".equals(status); }

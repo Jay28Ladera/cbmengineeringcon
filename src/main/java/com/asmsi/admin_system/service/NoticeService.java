@@ -221,7 +221,7 @@ public class NoticeService {
         }
         if (can.can(AccessModule.ACCOUNTING)) {
             n = safe(() -> count("select count(x) from BillingRequest x where x.status = 'OPEN'"));
-            if (n > 0) out.add(new Alert("bi-send", plural(n, "billing request", "billing requests") + " from the project side", "Waiting for Accounting", "/Accounting/Billing", n, true));
+            if (n > 0) out.add(new Alert("bi-send", plural(n, "billing request", "billing requests") + " to record", "Sent by the site", "/Accounting/Billing", n, true));
             n = safe(() -> count("select count(x) from ClientBilling x where x.status in ('ISSUED','PARTIAL') and x.dueDate < :d", today));
             if (n > 0) out.add(new Alert("bi-receipt", plural(n, "client billing is", "client billings are") + " overdue", "Past the due date and not fully paid", "/Accounting/Billing", n, false));
             n = safe(() -> count("select count(x) from Bill x where x.status in ('OPEN','PARTIAL') and x.dueDate < :d", today));

@@ -18,7 +18,7 @@
 
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
       <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
-      <div class="alert alert-warning mb-3" th:unless="${hasSignature}">
+      <div class="alert alert-warning mb-3" th:if="${!hasSignature and !(#lists.isEmpty(pending) and #lists.isEmpty(canvassPending) and #lists.isEmpty(voucherPending) and #lists.isEmpty(billingPending))}">
         You have no saved signature yet, so you can't approve. <a th:href="@{/profile#signature}" data-full-load>Add your signature on My profile</a> (it takes a few seconds), then come back here.
       </div>
 
@@ -27,13 +27,15 @@
           <i class="bi" th:classappend="${e.icon()}"></i><span th:text="${e.label() + ' waiting: ' + e.count()}"></span></a>
       </div>
 
-      <div class="panel" th:if="${#lists.isEmpty(pending) and #lists.isEmpty(canvassPending) and #lists.isEmpty(voucherPending) and #lists.isEmpty(billingPending)}">
+      <div class="panel" th:if="${#lists.isEmpty(pending) and #lists.isEmpty(canvassPending) and #lists.isEmpty(voucherPending) and #lists.isEmpty(billingPending) and #lists.isEmpty(billRequests)}">
         <div class="empty-state">
           <div class="empty-icon"><i class="bi bi-patch-check"></i></div>
           <h3>Nothing waiting</h3>
           <p>When a quotation, a canvass sheet, a payment voucher or a client billing needs your signature it appears here, and you get an email.</p>
         </div>
       </div>
+
+      <th:block th:replace="~{fragments/jobs :: billApprovals(${billRequests})}"></th:block>
 
       <!-- Client billings -->
       <h2 class="appr-section" th:unless="${#lists.isEmpty(billingPending)}"><i class="bi bi-receipt"></i>Client billings <span class="count-badge" th:text="${#lists.size(billingPending)}"></span></h2>
@@ -52,7 +54,7 @@
             </div>
           </header>
           <div class="px-3 pb-2 small">
-            <span th:if="${b.kind == 'PROGRESS'}" th:text="${'Accomplished to date ' + #numbers.formatDecimal(b.pctToDate, 1, 2) + '% (₱' + #numbers.formatDecimal(b.grossToDate, 1, 'COMMA', 2, 'POINT') + ' of ₱' + #numbers.formatDecimal(p.contract().contractAmount, 1, 'COMMA', 2, 'POINT') + ')'}"></span>
+            <span th:if="${b.kind == 'PROGRESS'}" th:text="${(b.dpFirst ? 'Billed to date with the downpayment ' : 'Accomplished to date ') + #numbers.formatDecimal(b.pctToDate, 1, 2) + '% (₱' + #numbers.formatDecimal(b.grossToDate, 1, 'COMMA', 2, 'POINT') + ' of ₱' + #numbers.formatDecimal(p.contract().contractAmount, 1, 'COMMA', 2, 'POINT') + ')'}"></span>
             <span th:text="${' · already billed ₱' + #numbers.formatDecimal(s.billed(), 1, 'COMMA', 2, 'POINT') + ', collected ₱' + #numbers.formatDecimal(s.collected(), 1, 'COMMA', 2, 'POINT')}"></span>
           </div>
           <footer class="appr-actions">

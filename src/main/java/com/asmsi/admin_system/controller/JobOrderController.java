@@ -61,32 +61,38 @@ public class JobOrderController {
     private boolean canClear() { return flows.canOrAdmin(auth.getCurrentUser(), JO_CREATE); }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.JobIssueRepository issues;
-    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.BillingRequestRepository billingRequests;
-    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.NoticeService notices;
 
-    /** The project manager asks Accounting to bill the client. */
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.accounting.BillingRequestService billingRequests;
+
+    /** The site asks to bill the client: the downpayment goes to Accounting, a progress billing to the PM and OM first. */
     @PostMapping("/{id}/billing-request")
-    @Transactional
-    public String requestBilling(@PathVariable Long id, @RequestParam(defaultValue = "PROGRESS") String kind, @RequestParam(required = false) Integer progressPct,
-                                 @RequestParam(required = false) String note, RedirectAttributes redirect) {
-        var order = jobOrders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
-        String k = List.of("DOWNPAYMENT", "PROGRESS", "RETENTION").contains(kind) ? kind : "PROGRESS";
-        if (billingRequests.findByJobOrderIdAndStatus(id, "OPEN").stream().anyMatch(r -> r.kind.equals(k))) {
-            redirect.addFlashAttribute("error", "Accounting already has an open request for this.");
-        } else if (progressPct != null && (progressPct < 0 || progressPct > 100)) {
-            redirect.addFlashAttribute("error", "Progress must be 0 to 100%.");
-        } else {
-            var me = auth.getCurrentUser();
-            var r = new com.asmsi.admin_system.accounting.BillingRequest();
-            r.jobOrderId = id; r.kind = k; r.progressPct = "PROGRESS".equals(k) ? progressPct : null;
-            r.note = note == null || note.isBlank() ? null : note.trim().substring(0, Math.min(1000, note.trim().length()));
-            r.requestedBy = me.getName(); r.requestedById = me.getId();
-            billingRequests.save(r);
-            notices.toModule(com.asmsi.admin_system.entity.AccessModule.ACCOUNTING, me, "APPROVAL", "Billing requested: " + order.getJobOrderNumber() + " · " + r.getKindLabel(),
-                    me.getName() + (r.progressPct == null ? "" : " · " + r.progressPct + "% done"), "/Accounting/Billing/job/" + id);
-            redirect.addFlashAttribute("success", "Accounting was asked to bill this job order.");
-        }
-        return "redirect:/JobOrders/" + id + "#billing-request";
+    public String requestBilling(@PathVariable Long id, @RequestParam(defaultValue = "PROGRESS") String kind, @RequestParam(required = false) java.math.BigDecimal billPct,
+                                 @RequestParam(required = false) String note,
+                                 @RequestParam(name = "letter", required = false) List<org.springframework.web.multipart.MultipartFile> letter, RedirectAttributes redirect) {
+        return billingAction(id, redirect, () -> {
+            var r = billingRequests.request(id, kind, billPct, note, letter, auth.getCurrentUser());
+            return r.isOpen() ? r.getKindLabel() + " sent to Accounting for recording. The work can go on; it does not wait for the payment."
+                    : r.getTitle() + " sent for approval: Project Manager, then Operations Manager.";
+        });
+    }
+
+    /** The billing letter, signed by the client. */
+    @PostMapping("/{id}/billing-request/{request}/signed")
+    public String billingSigned(@PathVariable Long id, @PathVariable Long request,
+                                @RequestParam(name = "letter", required = false) List<org.springframework.web.multipart.MultipartFile> letter, RedirectAttributes redirect) {
+        return billingAction(id, redirect, () -> { billingRequests.signed(request, letter, auth.getCurrentUser()); return "Signed letter attached. Accounting will record the billing and follow up the payment."; });
+    }
+
+    @PostMapping("/{id}/billing-request/{request}/withdraw")
+    public String withdrawBilling(@PathVariable Long id, @PathVariable Long request, RedirectAttributes redirect) {
+        return billingAction(id, redirect, () -> { billingRequests.withdraw(request, auth.getCurrentUser()); return "Request withdrawn."; });
+    }
+
+    private String billingAction(Long id, RedirectAttributes redirect, java.util.concurrent.Callable<String> action) {
+        try { redirect.addFlashAttribute("success", action.call()); }
+        catch (IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("error", e.getMessage()); }
+        catch (Exception e) { throw new IllegalStateException("The billing request was not saved.", e); }
+        return "redirect:/JobOrders/" + id;
     }
 
     @GetMapping("/{id}")
@@ -130,7 +136,10 @@ public class JobOrderController {
         model.addAttribute("inspectionDue", JobSafetyController.due(order.getStatus(), inspected));
         model.addAttribute("safetyTopics", JobSafetyController.TOPICS);
         model.addAttribute("jobClosed", closed);
-        model.addAttribute("billingRequests", billingRequests.findByJobOrderIdOrderByIdDesc(id));
+        model.addAttribute("billingRequests", billingRequests.ofJob(id, auth.getCurrentUser()));
+        model.addAttribute("room", billingRequests.room(id));
+        model.addAttribute("pmNames", flows.names(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_PM));
+        model.addAttribute("omNames", flows.names(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_OM));
         model.addAttribute("money", billingService.summary(id));
         model.addAttribute("activePage", "job-orders");
         return "job-order-detail";

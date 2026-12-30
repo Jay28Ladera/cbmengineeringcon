@@ -26,6 +26,8 @@ public class FlowService {
         JO_CREATE("Creates job orders and clears them to proceed", "QS or QA. Administrators can always do this.", Fallback.ANYONE),
         MRF_APPROVE("Approves material requests (MRF)", "Project Manager or Operations Manager. Any one of them can approve.", Fallback.ADMINS),
         MRF_FINAL("Gives final approval on material requests (MRF)", "Optional: the CEO. Leave everyone unticked and the first approval is enough.", Fallback.SKIPPED),
+        BILLREQ_PM("Approves billing requests from the site: first", "Project Manager. For progress billings.", Fallback.ADMINS),
+        BILLREQ_OM("Approves billing requests from the site: second", "Operations Manager. After this the client signs the billing letter and it goes to Accounting.", Fallback.ADMINS),
         BILLING_APPROVE("Approves client billings", "Leave everyone unticked to use the people who approve payment vouchers.", Fallback.ADMINS),
         OT_APPROVE("Approves overtime", "Project Manager, Operations Manager and HR. All of them are notified; any one can approve.", Fallback.ADMINS),
         LEAVE_APPROVE("Approves leave", "Operations Manager, HR or Project Manager. Any one of them can approve.", Fallback.ADMINS),

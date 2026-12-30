@@ -109,7 +109,7 @@ public class AttachmentController {
         AttachmentService.Owner o;
         try { o = AttachmentService.owner(type); } catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.NOT_FOUND); }
         // Site report photos are added only with their report (JobOrders/{id}/reports).
-        if (o == AttachmentService.Owner.SITE_REPORT || o == AttachmentService.Owner.ISSUE) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (o == AttachmentService.Owner.SITE_REPORT || o == AttachmentService.Owner.ISSUE || o == AttachmentService.Owner.BILLREQ) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         if (!attachments.canOpen(auth.getCurrentUser(), o)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Your access does not include these files.");
         return o;
     }

@@ -58,29 +58,92 @@
 
       <section class="panel mb-4 no-print" id="billing-request">
         <div class="panel-header">
-          <h2 class="panel-title"><i class="bi bi-receipt"></i>Billing requests <span class="count-badge" th:text="${#lists.size(billingRequests)}">0</span></h2>
-          <div class="table-toolbar"><button type="button" class="btn btn-sm btn-outline" data-open-dialog="billingRequestDialog"><i class="bi bi-send"></i>Request billing</button></div>
+          <h2 class="panel-title"><i class="bi bi-receipt"></i>Client billing <span class="count-badge" th:text="${#lists.size(billingRequests)}">0</span></h2>
+          <div class="table-toolbar" th:if="${st != 'CANCELLED'}">
+            <button type="button" class="btn btn-sm btn-outline" th:if="${room.dpOpen}" data-open-dialog="billDpDialog"><i class="bi bi-cash"></i>Bill downpayment</button>
+            <button type="button" class="btn btn-sm btn-primary" data-open-dialog="billProgressDialog"><i class="bi bi-graph-up-arrow"></i>Bill progress</button>
+            <button type="button" class="btn btn-sm btn-outline" th:if="${money.retentionUnbilled.signum() > 0}" data-open-dialog="billRetentionDialog"><i class="bi bi-safe"></i>Bill retention</button></div>
+        </div>
+        <div class="bill-room">
+          <div><span>Site progress</span><b th:text="${room.site() != null ? room.site() + '%' : 'Not reported'}"></b></div>
+          <div><span>Billed or requested</span><b th:text="${room.usedText}"></b><small th:text="${'Downpayment ' + room.dpText + ', progress ' + room.progressText}"></small></div>
+          <div><span>Can be billed now</span><b th:text="${room.leftText}"></b></div>
         </div>
         <div class="table-wrap" th:unless="${#lists.isEmpty(billingRequests)}"><table class="data-table"><tbody>
-          <tr th:each="r : ${billingRequests}">
-            <td><div class="cell-main" th:text="${r.kindLabel + (r.progressPct != null ? ' · ' + r.progressPct + '% done' : '')}"></div><div class="cell-sub pre-line" th:text="${r.note}"></div></td>
-            <td class="small text-muted" th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy')}"></td>
-            <td><span class="status" th:classappend="${r.open} ? 'status-sent' : (${r.status == 'BILLED'} ? 'status-accepted' : 'status-rejected')" th:text="${r.statusLabel}"></span></td></tr>
+          <tr th:each="x : ${billingRequests}" th:with="r=${x.r()}">
+            <td class="cell-wrap"><div class="cell-main" th:text="${r.title}"></div>
+              <div class="cell-sub" th:text="${r.requestedBy + ', ' + #temporals.format(r.requestedAt, 'MMM d, yyyy') + (r.billPct != null and r.progressPct != null ? ' · site at ' + r.progressPct + '%' : '')}"></div>
+              <div class="cell-sub pre-line" th:if="${r.note}" th:text="${r.note}"></div>
+              <div class="cell-sub text-danger" th:if="${r.returnNote}" th:text="${'Returned by ' + r.closedBy + ': ' + r.returnNote}"></div>
+              <div class="cell-sub" th:unless="${#lists.isEmpty(x.letters())}"><a class="me-2" th:each="f : ${x.letters()}" th:href="@{/Files/open/{id}(id=${f.id})}" target="_blank" rel="noopener" data-full-load><i class="bi bi-paperclip"></i> <span th:text="${f.fileName}"></span></a></div></td>
+            <td class="cell-wrap"><span class="status" th:classappend="${x.tone}" th:text="${x.state}"></span>
+              <div class="cell-sub" th:if="${r.status == 'WAIT_PM'}" th:text="${pmNames}"></div><div class="cell-sub" th:if="${r.status == 'WAIT_OM'}" th:text="${omNames}"></div>
+              <div class="cell-sub" th:if="${r.pmBy}" th:text="${'PM: ' + r.pmBy + ', ' + #temporals.format(r.pmAt, 'MMM d')}"></div>
+              <div class="cell-sub" th:if="${r.omBy}" th:text="${'OM: ' + r.omBy + ', ' + #temporals.format(r.omAt, 'MMM d')}"></div></td>
+            <td class="actions"><div class="d-flex flex-wrap gap-1 justify-content-end">
+              <th:block th:if="${x.canDecide()}">
+                <button type="button" class="btn btn-sm btn-outline" data-fill="billReturnDialog" data-f-from="job" th:attr="data-action=@{/Approvals/billing-request/{id}/return(id=${r.id})}">Return</button>
+                <form th:action="@{/Approvals/billing-request/{id}/approve(id=${r.id})}" method="post" th:attr="data-confirm=${'Approve ' + r.title + '?'}" data-confirm-ok="Approve" data-confirm-tone="success"><input type="hidden" name="from" value="job" /><button class="btn btn-sm btn-success" type="submit">Approve</button></form></th:block>
+              <button type="button" class="btn btn-sm btn-primary" th:if="${r.status == 'WAIT_CL'}" data-fill="billSignedDialog" th:attr="data-action=@{/JobOrders/{j}/billing-request/{id}/signed(j=${jobOrder.id},id=${r.id})}"><i class="bi bi-upload"></i>Attach signed letter</button>
+              <form th:if="${x.canWithdraw()}" th:action="@{/JobOrders/{j}/billing-request/{id}/withdraw(j=${jobOrder.id},id=${r.id})}" method="post" data-confirm="Withdraw this billing request?" data-confirm-ok="Withdraw"><button class="btn btn-sm btn-ghost" type="submit">Withdraw</button></form></div></td></tr>
         </tbody></table></div>
-        <div class="panel-body small text-muted" th:if="${#lists.isEmpty(billingRequests)}">When the work is ready to be billed, ask Accounting here.</div>
+        <div class="panel-body small text-muted">The work and the next billings do not wait for the client's payment. You can bill again as soon as the site progress goes up.</div>
       </section>
-      <dialog class="app-dialog app-dialog-sm" id="billingRequestDialog" aria-labelledby="brTitle">
-        <form th:action="@{/JobOrders/{id}/billing-request(id=${jobOrder.id})}" method="post">
-          <header class="dialog-header"><div><h2 id="brTitle">Request billing</h2><p>Accounting is notified and prepares the billing.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billingRequestDialog"><i class="bi bi-x-lg"></i></button></header>
+      <dialog class="app-dialog app-dialog-sm" id="billProgressDialog" aria-labelledby="bpTitle">
+        <form th:action="@{/JobOrders/{id}/billing-request(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="2200">
+          <input type="hidden" name="kind" value="PROGRESS" />
+          <header class="dialog-header"><div><h2 id="bpTitle">Bill progress</h2><p>Project Manager, then Operations Manager. After that the client signs and it goes to Accounting.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billProgressDialog"><i class="bi bi-x-lg"></i></button></header>
           <div class="dialog-body"><div class="row g-3">
-            <div class="col-7"><label class="form-label" for="brKind">Bill for</label><select id="brKind" name="kind" class="form-select">
-              <option value="PROGRESS">Progress billing</option><option value="DOWNPAYMENT">Downpayment</option><option value="RETENTION">Retention release</option></select></div>
-            <div class="col-5"><label class="form-label" for="brPct">Work done (%)</label><input id="brPct" type="number" min="0" max="100" name="progressPct" class="form-control" th:value="${lastProgress}" /></div>
-            <div class="col-12"><label class="form-label" for="brNote">Note</label><textarea id="brNote" name="note" class="form-control" rows="3" maxlength="1000" placeholder="e.g. 2F ducting finished and accepted by the client."></textarea></div>
+            <div class="col-12" th:if="${room.site() == null}"><div class="alert alert-warning mb-0">The site has not reported its progress yet. Post a site report with the progress (%) of the job first.</div></div>
+            <div class="col-12" th:if="${room.site() != null and !room.any}"><div class="alert alert-warning mb-0" th:text="${'The site is at ' + room.site() + '% and ' + room.usedText + ' is already billed or requested. You can bill again when the site progress goes up.'}"></div></div>
+            <th:block th:if="${room.any}">
+            <div class="col-12"><div class="bill-room bill-room-flat">
+              <div><span>Site progress</span><b th:text="${room.site() + '%'}"></b></div>
+              <div><span>Billed or requested</span><b th:text="${room.usedText}"></b></div>
+              <div><span>Can be billed now</span><b th:text="${room.leftText}"></b></div></div></div>
+            <div class="col-12"><label class="form-label" for="bpPct">Bill this time (% of the contract)</label>
+              <div class="input-group"><input id="bpPct" type="number" min="0.01" max="100" step="0.01" name="billPct" class="form-control" inputmode="decimal" required th:value="${room.leftPlain}"
+                th:attr="data-bill-site=${room.site()},data-bill-used=${room.usedPlain}" /><span class="input-group-text">%</span></div>
+              <div class="form-hint" data-bill-total></div></div>
+            <div class="col-12"><label class="form-label" for="bpNote">Note</label><textarea id="bpNote" name="note" class="form-control" rows="3" maxlength="1000" placeholder="e.g. 2F ducting finished and accepted by the client."></textarea></div>
+            <div class="col-12"><label class="form-label" for="bpFile">Billing letter or accomplishment report (optional)</label><input id="bpFile" type="file" name="letter" class="form-control" multiple /></div>
+            </th:block>
           </div></div>
-          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billingRequestDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send request</button></footer>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billProgressDialog" th:text="${room.any ? 'Cancel' : 'Close'}">Cancel</button><button type="submit" class="btn btn-primary" th:if="${room.any}"><i class="bi bi-send"></i>Send for approval</button></footer>
         </form>
       </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="billDpDialog" aria-labelledby="bdTitle" th:if="${room.dpOpen}">
+        <form th:action="@{/JobOrders/{id}/billing-request(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="2200">
+          <input type="hidden" name="kind" value="DOWNPAYMENT" />
+          <header class="dialog-header"><div><h2 id="bdTitle">Bill downpayment</h2><p>Goes to Accounting for recording. The work can start; it does not wait for the payment.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billDpDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-12"><label class="form-label" for="bdPct">Downpayment (% of the contract)</label>
+              <div class="input-group"><input id="bdPct" type="number" min="0.01" max="100" step="0.01" name="billPct" class="form-control" inputmode="decimal" required th:value="${room.dpLeftPlain}" /><span class="input-group-text">%</span></div></div>
+            <div class="col-12"><label class="form-label" for="bdFile">Billing letter signed by the client</label><input id="bdFile" type="file" name="letter" class="form-control" multiple required /></div>
+            <div class="col-12"><label class="form-label" for="bdNote">Note</label><textarea id="bdNote" name="note" class="form-control" rows="2" maxlength="1000"></textarea></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billDpDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send to Accounting</button></footer>
+        </form>
+      </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="billRetentionDialog" aria-labelledby="btTitle" th:if="${money.retentionUnbilled.signum() > 0}">
+        <form th:action="@{/JobOrders/{id}/billing-request(id=${jobOrder.id})}" method="post" enctype="multipart/form-data" data-compress="2200">
+          <input type="hidden" name="kind" value="RETENTION" />
+          <header class="dialog-header"><div><h2 id="btTitle">Bill retention</h2><p>Accounting bills the retention held.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billRetentionDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><div class="row g-3">
+            <div class="col-12"><label class="form-label" for="btNote">Note</label><textarea id="btNote" name="note" class="form-control" rows="3" maxlength="1000"></textarea></div>
+            <div class="col-12"><label class="form-label" for="btFile">Letter or certificate of acceptance (optional)</label><input id="btFile" type="file" name="letter" class="form-control" multiple /></div>
+          </div></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billRetentionDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send to Accounting</button></footer>
+        </form>
+      </dialog>
+      <dialog class="app-dialog app-dialog-sm" id="billSignedDialog" aria-labelledby="bsTitle">
+        <form th:action="@{/JobOrders}" method="post" enctype="multipart/form-data" data-compress="2200">
+          <header class="dialog-header"><div><h2 id="bsTitle">Attach the signed letter</h2><p>The billing letter with the client's signature. It then goes to Accounting.</p></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="billSignedDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body"><label class="form-label" for="bsFile">Signed letter</label><input id="bsFile" type="file" name="letter" class="form-control" multiple required /></div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="billSignedDialog">Cancel</button><button type="submit" class="btn btn-primary"><i class="bi bi-send"></i>Send to Accounting</button></footer>
+        </form>
+      </dialog>
+      <th:block th:replace="~{fragments/jobs :: billReturn}"></th:block>
 
       <section class="panel mb-4 no-print" id="issues">
         <div class="panel-header">
