@@ -20,7 +20,7 @@
           </button>
           <button type="button" class="btn btn-outline" data-oc-action="print"><i class="bi bi-printer"></i>Print</button>
           <button th:if="${adminMode and !#lists.isEmpty(savedCharts)}" type="button" class="btn btn-ghost" data-open-dialog="ocSavedDialog"><i class="bi bi-clock-history"></i>Saved charts</button>
-          <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocApproversDialog"><i class="bi bi-person-check"></i>Who approves</button>
+          <a th:if="${adminMode}" class="btn btn-outline" th:href="@{/Admin/ApprovalSummary}"><i class="bi bi-person-check"></i>Approval summary</a>
           <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocTemplateDialog"><i class="bi bi-diagram-2"></i>Set up CBM chart</button>
           <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocStandardDialog"><i class="bi bi-diagram-3"></i>CBM positions</button>
           <button th:if="${adminMode}" type="button" class="btn btn-primary" data-oc-action="add"><i class="bi bi-plus-lg"></i>Add position</button>
@@ -144,8 +144,9 @@
             <section class="form-section">
               <h3 class="form-section-title"><span class="no">02</span>Approval steps</h3>
               <div class="form-hint mb-2">Whoever holds this position does these steps once their login account is active. While nobody holds a step, administrators do it, except the quotation check, which is skipped, and job orders, which anyone with access can create.</div>
-              <div class="oc-also-list mt-0" style="max-height:none">
-                <label class="oc-check" th:each="d : ${duties}"><input type="checkbox" name="approvalSteps" th:value="${d.key}" /><span th:text="${d.label}"></span></label>
+              <div class="oc-duties">
+                <fieldset th:each="g : ${dutyGroups}"><legend th:text="${g.name()}"></legend>
+                  <label class="oc-check" th:each="d : ${g.duties()}"><input type="checkbox" name="approvalSteps" th:value="${d.key}" /><span th:text="${d.label}"></span></label></fieldset>
               </div>
             </section>
 
@@ -263,22 +264,6 @@
             <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Use the new chart</button>
           </footer>
         </form>
-      </dialog>
-
-      <dialog th:if="${adminMode}" class="app-dialog app-dialog-md" id="ocApproversDialog" aria-labelledby="ocApproversTitle">
-        <header class="dialog-header">
-          <div><h2 id="ocApproversTitle">Who approves</h2><p>From the positions on the chart and the ticks in Users. Only people with an active login are listed.</p></div>
-          <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocApproversDialog"><i class="bi bi-x-lg"></i></button>
-        </header>
-        <div class="dialog-body p-0">
-          <table class="data-table">
-            <thead><tr><th>Step</th><th>Now done by</th></tr></thead>
-            <tbody><tr th:each="a : ${approvers}">
-              <td class="cell-main" th:text="${a.label()}"></td>
-              <td><span th:unless="${#lists.isEmpty(a.names())}" th:text="${#strings.listJoin(a.names(), ', ')}"></span><span class="text-muted" th:if="${#lists.isEmpty(a.names())}" th:text="${'Nobody yet: ' + a.otherwise()}"></span></td>
-            </tr></tbody>
-          </table>
-        </div>
       </dialog>
 
       <dialog th:if="${adminMode}" class="app-dialog" id="ocMissingDialog" aria-labelledby="ocMissingTitle">

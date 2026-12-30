@@ -79,7 +79,6 @@ public class PositionStepService {
         this.nodes = nodes; this.users = users; this.quotes = quotes; this.payments = payments; this.canvass = canvass; this.flows = flows;
     }
 
-    public static List<Duty> duties() { return LABELS.entrySet().stream().map(e -> new Duty(e.getKey(), e.getValue())).toList(); }
     public static List<String> labels(Collection<String> steps) {
         return LABELS.entrySet().stream().filter(e -> steps.contains(e.getKey())).map(Map.Entry::getValue).toList();
     }
@@ -108,22 +107,102 @@ public class PositionStepService {
         return out;
     }
 
-    /** A step and the people who do it now; without anyone, what happens instead. */
-    public record Approvers(String label, List<String> names, String otherwise) {}
+    // ------------------------------------------------------------------ by document
 
+    /** A document (or area) and its steps, first to last, as {order, step key}. */
+    public record Group(String name, String note, List<String[]> steps) {
+        /** Its steps for a list of ticks. */
+        public List<Duty> duties() { return steps.stream().map(s -> new Duty(s[1], (s[0].isEmpty() ? "" : s[0] + ": ") + LABELS.get(s[1]))).toList(); }
+    }
+    private static Group group(String name, String note, String... orderAndStep) {
+        List<String[]> s = new ArrayList<>();
+        for (int i = 0; i < orderAndStep.length; i += 2) s.add(new String[]{orderAndStep[i], orderAndStep[i + 1]});
+        return new Group(name, note, s);
+    }
+    private static final List<Group> GROUPS = groups();
+    private static List<Group> groups() {
+        List<Group> g = new ArrayList<>(List.of(
+                group("Quotation", "After the last approval it can be sent to the client.", "1st", "QUOTE_CHECK", "2nd", QUOTE),
+                group("Job order", null, "", "JO_CREATE"),
+                group("Material request (MRF)", "The second approval is only asked when someone is set for it.", "1st", "MRF_APPROVE", "2nd", "MRF_FINAL"),
+                group("Canvass and purchase order", null, "1st", "CANVASS_APPROVE", "2nd", "CANVASS_NOTE", "3rd", "CANVASS_PROCESS"),
+                group("Client billing", "Progress billing: after the 2nd approval the client signs the letter and Accounting records it. The last approval is for downpayments, retention and billings Accounting makes or changes.",
+                        "1st", "BILLREQ_PM", "2nd", "BILLREQ_OM", "Last", "BILLING_APPROVE"),
+                group("Payment voucher", null, "", PAYMENT),
+                group("Loan and cash advance", "The final approval can be given at any time and does not wait for the others. HR releases the money.", "1st", "LOAN_PM", "2nd", "LOAN_OM", "Final", "LOAN_CEO"),
+                group("Overtime and leave", "One approval is enough, from anyone set here.", "", "OT_APPROVE", "", "LEAVE_APPROVE"),
+                group("Payroll and accounting", null, "", "PAYROLL", "", "ACCT_DASHBOARD", "", "PERIOD_OVERRIDE", "", "RATE_HISTORY"),
+                group("Store", null, "", "POS_SUPERVISE")));
+        // a step added later still shows
+        Set<String> in = new HashSet<>();
+        g.forEach(x -> x.steps().forEach(s -> in.add(s[1])));
+        List<String[]> rest = LABELS.keySet().stream().filter(k -> !in.contains(k)).map(k -> new String[]{"", k}).toList();
+        if (!rest.isEmpty()) g.add(new Group("Other", null, rest));
+        return List.copyOf(g);
+    }
+    public static List<Group> byDocument() { return GROUPS; }
+
+    public record Holder(String position, String name, boolean active) {}
+    /** @param ticked people set by hand in Users; @param otherwise what happens while nobody can do it */
+    public record SummaryStep(String key, String order, String label, List<Holder> holders, List<String> ticked, String otherwise) {
+        public boolean nobody() { return ticked.isEmpty() && holders.stream().noneMatch(Holder::active); }
+    }
+    public record Document(String name, String note, List<SummaryStep> steps) {}
+    public record Position(Long id, String position, String name, boolean holds) {}
+
+    private List<OrganizationNode> chart() { return nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned()).toList(); }
+    private static String nameOf(OrganizationNode n) { return n.getPersonName() == null || n.getPersonName().isBlank() ? null : n.getPersonName().trim(); }
+    private static String placeOf(OrganizationNode n) { return n.getTitle() + (n.getSiteAssignment() == null || n.getSiteAssignment().isBlank() ? "" : " · " + n.getSiteAssignment()); }
+
+    /** Every document with who approves it now, first to last. */
     @Transactional(readOnly = true)
-    public List<Approvers> approvers() {
-        Map<String, Set<Long>> by = new HashMap<>();
-        quotes.findAll().forEach(a -> by.computeIfAbsent(QUOTE, k -> new HashSet<>()).add(a.userId));
-        payments.findAll().forEach(a -> by.computeIfAbsent(PAYMENT, k -> new HashSet<>()).add(a.userId));
-        canvass.findAll().forEach(a -> by.computeIfAbsent(CANVASS + a.step, k -> new HashSet<>()).add(a.userId));
-        flows.findAll().forEach(a -> by.computeIfAbsent(a.step, k -> new HashSet<>()).add(a.userId));
-        List<User> active = users.findByIsApprovedTrueOrderByNameAsc();
-        return LABELS.entrySet().stream().map(e -> {
-            FlowService.Step s = FlowService.Step.parse(e.getKey());
-            String none = s == null || s.getFallback() == FlowService.Fallback.ADMINS ? "Administrators" : s.getFallback() == FlowService.Fallback.ANYONE ? "Anyone with access" : "Skipped";
-            return new Approvers(e.getValue(), active.stream().filter(u -> by.getOrDefault(e.getKey(), Set.of()).contains(u.getId())).map(User::getName).toList(), none);
-        }).toList();
+    public List<Document> summary() {
+        Map<Long, String> active = new LinkedHashMap<>();
+        for (User u : users.findByIsApprovedTrueOrderByNameAsc()) active.put(u.getId(), u.getName());
+        Map<String, Set<Long>> hand = new HashMap<>();
+        quotes.findAll().forEach(a -> byHand(hand, QUOTE, a.userId, a.fromPosition));
+        payments.findAll().forEach(a -> byHand(hand, PAYMENT, a.userId, a.fromPosition));
+        canvass.findAll().forEach(a -> byHand(hand, CANVASS + a.step, a.userId, a.fromPosition));
+        flows.findAll().forEach(a -> byHand(hand, a.step, a.userId, a.fromPosition));
+        List<OrganizationNode> chart = chart();
+        return GROUPS.stream().map(g -> new Document(g.name(), g.note(), g.steps().stream().map(s -> {
+            List<Holder> holders = chart.stream().filter(n -> parse(n.getApprovalSteps()).contains(s[1]))
+                    .map(n -> new Holder(placeOf(n), nameOf(n), nameOf(n) != null && active.containsKey(n.getAccountUserId()))).toList();
+            Set<Long> ids = hand.getOrDefault(s[1], Set.of());
+            return new SummaryStep(s[1], s[0], LABELS.get(s[1]), holders, active.entrySet().stream().filter(e -> ids.contains(e.getKey())).map(Map.Entry::getValue).toList(), otherwise(s[1]));
+        }).toList())).toList();
+    }
+    private static void byHand(Map<String, Set<Long>> to, String step, Long user, Boolean fromPosition) {
+        if (!Boolean.TRUE.equals(fromPosition)) to.computeIfAbsent(step, k -> new HashSet<>()).add(user);
+    }
+    private static String otherwise(String step) {
+        if ("BILLING_APPROVE".equals(step)) return "the people who approve payment vouchers";
+        FlowService.Step s = FlowService.Step.parse(step);
+        return s == null || s.getFallback() == FlowService.Fallback.ADMINS ? "administrators do it" : s.getFallback() == FlowService.Fallback.ANYONE ? "anyone with access" : "RATE_HISTORY".equals(step) ? "nobody sees it" : "this step is skipped";
+    }
+
+    /** The positions on the chart, marked when they do this step. */
+    @Transactional(readOnly = true)
+    public List<Position> positions(String step) {
+        return chart().stream().map(n -> new Position(n.getId(), placeOf(n), nameOf(n), parse(n.getApprovalSteps()).contains(step))).toList();
+    }
+
+    /** Gives a step to exactly these positions. Returns the step's name. */
+    @Transactional
+    public String setHolders(String step, Collection<Long> boxes) {
+        if (!LABELS.containsKey(step)) throw new IllegalArgumentException("Choose a step from the list.");
+        List<OrganizationNode> chart = chart();
+        if (!chart.stream().map(OrganizationNode::getId).collect(java.util.stream.Collectors.toSet()).containsAll(boxes))
+            throw new IllegalArgumentException("The org chart was changed in the meantime. Check the positions and try again.");
+        for (OrganizationNode n : chart) {
+            List<String> has = new ArrayList<>(parse(n.getApprovalSteps()));
+            boolean want = boxes.contains(n.getId());
+            if (want == has.contains(step)) continue;
+            if (want) has.add(step); else has.remove(step);
+            n.setApprovalSteps(join(has)); nodes.save(n);
+        }
+        sync();
+        return LABELS.get(step);
     }
 
     /** Brings the approvers in line with the chart. Call after a box, a link or an account's status changes. */

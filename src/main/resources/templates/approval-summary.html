@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Approval Summary')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Administration" data-title="Approval Summary">
+      <div class="page-header">
+        <div>
+          <div class="page-eyebrow">Administration</div>
+          <h1 class="page-title">Approval summary</h1>
+          <p class="page-sub">Who approves each document, from first to last. The steps belong to positions on the org chart: whoever holds the position approves once their login is active.</p>
+        </div>
+        <div class="page-actions"><a class="btn btn-outline" th:href="@{/organization-chart}"><i class="bi bi-diagram-3"></i>Organizational chart</a></div>
+      </div>
+
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+
+      <section class="panel mb-3" th:each="d : ${documents}">
+        <div class="panel-header"><div><h2 class="panel-title" th:text="${d.name()}"></h2><div class="small text-muted" th:if="${d.note() != null}" th:text="${d.note()}"></div></div></div>
+        <div class="aps-step" th:each="s : ${d.steps()}" th:id="${'step-' + s.key()}">
+          <div class="aps-order" th:text="${s.order()}"></div>
+          <div class="aps-body">
+            <div class="cell-main" th:text="${s.label()}"></div>
+            <div class="aps-people">
+              <span class="aps-person" th:each="h : ${s.holders()}" th:classappend="${h.active()} ? '' : ' is-off'"><b th:text="${h.name() ?: 'Vacant'}"></b>
+                <span th:text="${h.position()}"></span><em th:unless="${h.active()}" th:text="${h.name() == null ? '' : 'no active login'}"></em></span>
+              <span class="aps-person" th:each="n : ${s.ticked()}"><b th:text="${n}"></b> <span>ticked in Users</span></span>
+            </div>
+            <div class="small aps-none" th:if="${s.nobody()}" th:text="${'Nobody can do this yet. For now: ' + s.otherwise() + '.'}"></div>
+
+            <form th:if="${edit == s.key()}" class="aps-edit" th:action="@{/Admin/ApprovalSummary}" method="post">
+              <input type="hidden" name="step" th:value="${s.key()}" />
+              <div class="small mb-2">Tick every position that does this step. Any one of them can do it<span th:if="${s.key() == 'BILLREQ_PM'}">; a project manager only gets the jobs of their own location</span>.</div>
+              <div class="aps-boxes"><label class="oc-check" th:each="p : ${positions}"><input type="checkbox" name="box" th:value="${p.id()}" th:checked="${p.holds()}" /><span><b th:text="${p.name() ?: 'Vacant'}"></b> <span class="text-muted" th:text="${p.position()}"></span></span></label></div>
+              <div class="small text-muted mt-2" th:unless="${#lists.isEmpty(s.ticked())}">People ticked in Users are changed in <a th:href="@{/users}">Users</a>.</div>
+              <div class="d-flex gap-2 mt-3"><button class="btn btn-primary btn-sm" type="submit"><i class="bi bi-check2"></i>Save</button><a class="btn btn-ghost btn-sm" th:href="@{/Admin/ApprovalSummary}">Cancel</a></div>
+            </form>
+          </div>
+          <a th:unless="${edit == s.key()}" class="btn btn-ghost btn-sm" th:href="@{/Admin/ApprovalSummary(edit=${s.key()})} + '#step-' + ${s.key()}" th:attr="aria-label=${'Edit: ' + s.label()}"><i class="bi bi-pencil"></i>Edit</a>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

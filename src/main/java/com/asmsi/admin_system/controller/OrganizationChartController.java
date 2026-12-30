@@ -112,7 +112,7 @@ public class OrganizationChartController {
                 accountOptions.add(m);
             });
             model.addAttribute("accountsJson", safeJson(accountOptions));
-            model.addAttribute("duties", com.asmsi.admin_system.service.PositionStepService.duties());
+            model.addAttribute("dutyGroups", com.asmsi.admin_system.service.PositionStepService.byDocument());
             var standard = positionSteps.standard();
             model.addAttribute("standard", standard);
             model.addAttribute("usualJson", safeJson(com.asmsi.admin_system.service.PositionStepService.usual(standard)));
@@ -120,7 +120,6 @@ public class OrganizationChartController {
             var placing = orgTemplate.placing();
             model.addAttribute("placing", placing);
             model.addAttribute("peopleJson", safeJson(placing.people().stream().map(com.asmsi.admin_system.service.OrgTemplate.Person::name).toList()));
-            model.addAttribute("approvers", positionSteps.approvers());
             model.addAttribute("savedCharts", orgTemplate.saved());
             model.addAttribute("resigned", all.stream().filter(OrganizationNode::isResigned).toList());
         } else {
@@ -383,7 +382,7 @@ public class OrganizationChartController {
                 var r = orgTemplate.startOver(names, leaveOff == null ? Set.of() : new HashSet<>(leaveOff), publish, me());
                 accessService.changed();
                 flash.addFlashAttribute("success", "The new chart is in place with " + r.placed() + " people in their positions"
-                        + (r.extra() > 0 ? " and " + r.extra() + " more kept as extra boxes" : "") + ". Check the names under Who approves. The old chart is under Saved charts.");
+                        + (r.extra() > 0 ? " and " + r.extra() + " more kept as extra boxes" : "") + ". Check the names in the Approval summary. The old chart is under Saved charts.");
             } catch (IllegalArgumentException e) { return fail(flash, e.getMessage()); }
             return BACK;
         }

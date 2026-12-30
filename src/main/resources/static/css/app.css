@@ -587,6 +587,24 @@ textarea.form-control { min-height: 96px; }
 .oc-line.is-dim { opacity: .2; }
 .oc-heading { fill: #16202e; font-weight: 700; letter-spacing: .04em; text-anchor: middle; dominant-baseline: central; }
 .oc-lines rect { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.oc-duties { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.oc-duties fieldset { margin: 0; padding: 10px 14px 12px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); }
+.oc-duties legend { float: none; width: auto; margin: 0 0 0 -6px; padding: 0 6px; font-size: .82rem; font-weight: 700; color: var(--navy-900); }
+.oc-duties .oc-check + .oc-check { margin-top: 6px; }
+.aps-step { display: flex; align-items: flex-start; gap: 14px; padding: 13px 18px; border-top: 1px solid var(--steel-200); scroll-margin-top: 90px; }
+.aps-order { flex: 0 0 46px; padding: 2px 0; border-radius: 6px; background: var(--navy-900); color: #fff; font-size: .74rem; font-weight: 700; text-align: center; }
+.aps-order:empty { background: none; }
+.aps-body { flex: 1; min-width: 0; }
+.aps-people { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.aps-people:empty { display: none; }
+.aps-person { padding: 3px 10px; border: 1px solid var(--steel-200); border-radius: 6px; background: #fff; font-size: .8rem; }
+.aps-person > span { color: var(--steel-500); }
+.aps-person.is-off { border-style: dashed; background: var(--steel-50); }
+.aps-person em { margin-left: 4px; font-style: normal; color: var(--amber); }
+.aps-none { margin-top: 6px; color: var(--amber); }
+.aps-edit { margin-top: 12px; padding: 14px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); }
+.aps-boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px 14px; }
+@media (max-width: 760px) { .oc-duties { grid-template-columns: 1fr; } .aps-step { flex-wrap: wrap; } }
 .oc-extra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--steel-200); }
 .oc-extra[hidden] { display: none; }
 .oc-nodes { position: absolute; left: 0; top: 0; }
