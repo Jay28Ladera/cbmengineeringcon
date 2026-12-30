@@ -1,11 +1,22 @@
 package com.asmsi.admin_system.service;
 
+import com.asmsi.admin_system.entity.OrgChartBackup;
 import com.asmsi.admin_system.entity.OrganizationNode;
+import com.asmsi.admin_system.entity.OrganizationReporting;
+import com.asmsi.admin_system.repository.OrgChartBackupRepository;
 import com.asmsi.admin_system.repository.OrganizationNodeRepository;
 import com.asmsi.admin_system.repository.OrganizationReportingRepository;
+import com.asmsi.admin_system.repository.UserRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.*;
 
 /**
@@ -72,25 +83,108 @@ public class OrgTemplate {
     private final PositionStepService steps;
     private final OrganizationReportingRepository reporting;
     private final AccessService access;
+    private final OrgChartBackupRepository backups;
+    private final UserRepository users;
+    private final ObjectMapper json;
+    private final JdbcTemplate jdbc;
 
-    public OrgTemplate(OrganizationNodeRepository nodes, PositionStepService steps, OrganizationReportingRepository reporting, AccessService access) {
-        this.nodes = nodes; this.steps = steps; this.reporting = reporting; this.access = access;
+    public OrgTemplate(OrganizationNodeRepository nodes, PositionStepService steps, OrganizationReportingRepository reporting, AccessService access,
+                       OrgChartBackupRepository backups, UserRepository users, ObjectMapper json, JdbcTemplate jdbc) {
+        this.nodes = nodes; this.steps = steps; this.reporting = reporting; this.access = access; this.backups = backups; this.users = users; this.json = json; this.jdbc = jdbc;
     }
 
     /**
-     * Empties the chart and puts all of CBM's positions on it, vacant. Login accounts, employee records and resigned
+     * Saves the chart, empties it and puts all of CBM's positions on it, vacant. Login accounts, employee records and resigned
      * staff stay; people keep their menu access until they are in a box again.
      */
     @Transactional
-    public int startOver(boolean publish) {
+    public int startOver(boolean publish, String by) {
+        int gone = clear(by);
+        apply(BOXES.stream().map(Box::key).toList(), publish);
+        return gone;
+    }
+
+    /** The boxes and "also reports to" lines of a saved chart. */
+    public record Saved(List<OrganizationNode> boxes, List<long[]> also) {}
+
+    /** A chart that can be put back. The key is the backup's number, or "tx-" and the save in the audit trail. */
+    public record SavedChart(String key, LocalDateTime savedAt, String savedBy, int boxes, int people) {}
+
+    @Transactional(readOnly = true)
+    public List<SavedChart> saved() {
+        List<SavedChart> out = new ArrayList<>();
+        for (OrgChartBackup b : backups.findAllByOrderBySavedAtDescIdDesc())
+            out.add(new SavedChart(String.valueOf(b.getId()), b.getSavedAt(), b.getSavedBy(), b.getBoxes(), b.getPeople()));
+        // charts removed before backups were made: the audit trail has every deleted box in full
+        out.addAll(jdbc.query("select tx, max(at) at, max(user_name) who, count(*) boxes, sum(case when changes like ? then 1 else 0 end) people from sys_audit d"
+                        + " where entity = 'OrganizationNode' and action = 'DELETE' and tx is not null"
+                        + " and not exists (select 1 from sys_audit b where b.tx = d.tx and b.entity = 'OrgChartBackup') group by tx having count(*) > 1",
+                (rs, i) -> new SavedChart("tx-" + rs.getString("tx"), rs.getTimestamp("at").toLocalDateTime(), rs.getString("who"), rs.getInt("boxes"), rs.getInt("people")),
+                "%personName" + SEP + "%"));
+        out.sort(Comparator.comparing(SavedChart::savedAt).reversed());
+        return out;
+    }
+
+    /** Between the field, the old and the new value in the audit trail. */
+    private static final char SEP = '\u001f';
+
+    private JsonNode fromAudit(String tx) {
+        ObjectNode data = json.createObjectNode();
+        ArrayNode boxes = data.putArray("boxes"), also = data.putArray("also");
+        jdbc.query("select entity, entity_id, changes from sys_audit where tx = ? and action = 'DELETE' and entity in ('OrganizationNode', 'OrganizationReporting') order by id", rs -> {
+            ObjectNode x = json.createObjectNode();
+            for (String line : Objects.toString(rs.getString("changes"), "").split("\n")) {
+                String[] p = line.split(String.valueOf(SEP), -1);
+                if (p.length == 3) x.put(p[0], p[2]);
+            }
+            if ("OrganizationNode".equals(rs.getString("entity"))) { x.put("id", rs.getString("entity_id")); boxes.add(x); }
+            else also.addArray().add(x.path("supervisorId").asLong()).add(x.path("memberId").asLong());
+        }, tx);
+        return data;
+    }
+
+    /** Puts a saved chart back. The chart there now is saved first, so this can be undone the same way. */
+    @Transactional
+    public int restore(String key, String by) {
+        if (saved().stream().noneMatch(s -> s.key().equals(key))) throw new IllegalArgumentException("That saved chart no longer exists.");
+        JsonNode data;
+        try { data = key.startsWith("tx-") ? fromAudit(key.substring(3)) : json.readTree(backups.findById(Long.valueOf(key)).orElseThrow().getData()); }
+        catch (JsonProcessingException e) { throw new IllegalStateException("The saved chart can't be read.", e); }
+        clear(by);
+        Map<Long, OrganizationNode> now = new LinkedHashMap<>();   // old number of each box -> the new box
+        Map<Long, Long> up = new HashMap<>();
+        for (JsonNode x : data.path("boxes")) {
+            Long old = x.path("id").asLong();
+            ((ObjectNode) x).remove("id"); // saved as a new box
+            OrganizationNode n = json.convertValue(x, OrganizationNode.class);
+            if (n.getParentId() != null) up.put(old, n.getParentId());
+            n.setParentId(null);
+            if (n.getAccountUserId() != null && !users.existsById(n.getAccountUserId())) n.setAccountUserId(null);
+            now.put(old, nodes.save(n));
+        }
+        up.forEach((box, parent) -> { if (now.containsKey(parent)) { OrganizationNode n = now.get(box); n.setParentId(now.get(parent).getId()); nodes.save(n); } });
+        for (JsonNode x : data.path("also")) {
+            OrganizationNode s = now.get(x.path(0).asLong()), m = now.get(x.path(1).asLong());
+            if (s != null && m != null) reporting.save(new OrganizationReporting(s.getId(), m.getId()));
+        }
+        steps.sync();
+        return now.size();
+    }
+
+    /** Saves the chart, then removes every box except resigned staff. */
+    private int clear(String by) {
         List<OrganizationNode> all = nodes.findAll(), gone = all.stream().filter(n -> !n.isResigned()).toList();
         Set<Long> ids = new HashSet<>();
         for (OrganizationNode n : gone) { ids.add(n.getId()); access.keepAccess(n); }
-        reporting.deleteAll(reporting.findAll().stream().filter(r -> ids.contains(r.getMemberId()) || ids.contains(r.getSupervisorId())).toList());
+        List<OrganizationReporting> lines = reporting.findAll().stream().filter(r -> ids.contains(r.getMemberId()) || ids.contains(r.getSupervisorId())).toList();
+        if (!gone.isEmpty()) try {
+            backups.save(new OrgChartBackup(by, gone.size(), (int) gone.stream().filter(n -> !blank(n.getPersonName())).count(),
+                    json.writeValueAsString(new Saved(gone, lines.stream().map(r -> new long[]{r.getSupervisorId(), r.getMemberId()}).toList()))));
+        } catch (JsonProcessingException e) { throw new IllegalStateException("The chart couldn't be saved, so nothing was removed.", e); }
+        reporting.deleteAll(lines);
         for (OrganizationNode n : all) if (n.isResigned() && ids.contains(n.getParentId())) { n.setParentId(null); nodes.save(n); }
         nodes.deleteAll(gone);
         nodes.flush();
-        apply(BOXES.stream().map(Box::key).toList(), publish);
         return gone.size();
     }
 

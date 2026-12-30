@@ -117,6 +117,7 @@ public class OrganizationChartController {
             model.addAttribute("standard", standard);
             model.addAttribute("usualJson", safeJson(com.asmsi.admin_system.service.PositionStepService.usual(standard)));
             model.addAttribute("template", orgTemplate.rows());
+            model.addAttribute("savedCharts", orgTemplate.saved());
             model.addAttribute("resigned", all.stream().filter(OrganizationNode::isResigned).toList());
         } else {
             model.addAttribute("accountsJson", "[]");
@@ -370,12 +371,26 @@ public class OrganizationChartController {
     @PostMapping("/start-over")
     public String startOver(@RequestParam(defaultValue = "false") boolean publish, RedirectAttributes flash) {
         requireAdmin();
-        int gone = orgTemplate.startOver(publish);
+        int gone = orgTemplate.startOver(publish, me());
         accessService.changed();
         flash.addFlashAttribute("success", gone + " old box(es) removed and CBM's " + com.asmsi.admin_system.service.OrgTemplate.size()
-                + " positions added, all vacant. Click a box, then Edit, to enter the name, email and other details.");
+                + " positions added, all vacant. Click a box, then Edit, to enter the name, email and other details. The old chart is under Saved charts.");
         return BACK;
     }
+
+    /** Puts a chart saved by {@link #startOver} back, with its people. */
+    @PostMapping("/saved/{id}/restore")
+    public String restoreSaved(@PathVariable String id, RedirectAttributes flash) {
+        requireAdmin();
+        try {
+            int n = orgTemplate.restore(id, me());
+            accessService.changed();
+            flash.addFlashAttribute("success", "The old chart is back with its " + n + " box(es). The chart it replaced is under Saved charts.");
+        } catch (IllegalArgumentException e) { return fail(flash, e.getMessage()); }
+        return BACK;
+    }
+
+    private String me() { User u = auth(); return u == null ? null : u.getName() == null ? u.getUsername() : u.getName(); }
 
     /** The people and positions on the chart as an Excel-readable list, to keep before starting over. */
     @GetMapping("/list.csv")
