@@ -67,12 +67,27 @@ public class JobOrderController {
     /** The site asks to bill the client: the downpayment goes to Accounting, a progress billing to the PM and OM first. */
     @PostMapping("/{id}/billing-request")
     public String requestBilling(@PathVariable Long id, @RequestParam(defaultValue = "PROGRESS") String kind, @RequestParam(required = false) java.math.BigDecimal billPct,
-                                 @RequestParam(required = false) String note,
+                                 @RequestParam(required = false) String note, @RequestParam(required = false) String site,
                                  @RequestParam(name = "letter", required = false) List<org.springframework.web.multipart.MultipartFile> letter, RedirectAttributes redirect) {
         return billingAction(id, redirect, () -> {
-            var r = billingRequests.request(id, kind, billPct, note, letter, auth.getCurrentUser());
+            var r = billingRequests.request(id, kind, billPct, note, site, letter, auth.getCurrentUser());
             return r.isOpen() ? r.getKindLabel() + " sent to Accounting for recording. The work can go on; it does not wait for the payment."
                     : r.getTitle() + " sent for approval: Project Manager, then Operations Manager.";
+        });
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.JobSites jobSites;
+
+    /** The location of the job: it decides which project manager approves its billing requests. */
+    @PostMapping("/{id}/site")
+    @Transactional
+    public String setSite(@PathVariable Long id, @RequestParam(required = false) String site, RedirectAttributes redirect) {
+        return billingAction(id, redirect, () -> {
+            if (!canClear()) throw new IllegalStateException("The location is set by the people who create job orders.");
+            var order = jobOrders.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
+            order.setSite(jobSites.clean(site));
+            jobOrders.save(order);
+            return order.getSite() == null ? "Location removed." : "Location saved: " + order.getSite() + ". Project manager: " + jobSites.names(order.getSite()) + ".";
         });
     }
 
@@ -90,6 +105,7 @@ public class JobOrderController {
 
     private String billingAction(Long id, RedirectAttributes redirect, java.util.concurrent.Callable<String> action) {
         try { redirect.addFlashAttribute("success", action.call()); }
+        catch (ResponseStatusException e) { throw e; }
         catch (IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("error", e.getMessage()); }
         catch (Exception e) { throw new IllegalStateException("The billing request was not saved.", e); }
         return "redirect:/JobOrders/" + id;
@@ -138,7 +154,11 @@ public class JobOrderController {
         model.addAttribute("jobClosed", closed);
         model.addAttribute("billingRequests", billingRequests.ofJob(id, auth.getCurrentUser()));
         model.addAttribute("room", billingRequests.room(id));
-        model.addAttribute("pmNames", flows.names(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_PM));
+        var sites = jobSites.sites();
+        model.addAttribute("sites", sites);
+        model.addAttribute("siteGone", order.getSite() != null && sites.stream().noneMatch(s -> s.name().equalsIgnoreCase(order.getSite())));
+        model.addAttribute("canSetSite", canClear());
+        model.addAttribute("pmNames", jobSites.names(order.getSite()));
         model.addAttribute("omNames", flows.names(com.asmsi.admin_system.service.FlowService.Step.BILLREQ_OM));
         model.addAttribute("money", billingService.summary(id));
         model.addAttribute("activePage", "job-orders");

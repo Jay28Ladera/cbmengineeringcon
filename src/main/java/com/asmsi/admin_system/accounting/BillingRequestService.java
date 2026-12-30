@@ -45,12 +45,13 @@ public class BillingRequestService {
     private final NoticeService notices;
     private final VoucherService mails;
     private final UserRepository users;
+    private final JobSites sites;
 
     public BillingRequestService(BillingRequestRepository requests, ClientBillingRepository billings, ClientBillingService service, JobContractRepository contracts,
                                  JobOrderRepository jobs, SiteReportRepository reports, AttachmentService files, FlowService flows, EmailService email,
-                                 NoticeService notices, VoucherService mails, UserRepository users) {
+                                 NoticeService notices, VoucherService mails, UserRepository users, JobSites sites) {
         this.requests = requests; this.billings = billings; this.service = service; this.contracts = contracts; this.jobs = jobs; this.reports = reports;
-        this.files = files; this.flows = flows; this.email = email; this.notices = notices; this.mails = mails; this.users = users;
+        this.files = files; this.flows = flows; this.email = email; this.notices = notices; this.mails = mails; this.users = users; this.sites = sites;
     }
 
     static String pct(BigDecimal p) { return p.setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%"; }
@@ -126,7 +127,7 @@ public class BillingRequestService {
     // ================================================================== the request
 
     @Transactional
-    public BillingRequest request(Long jobId, String kind, BigDecimal billPct, String note, List<MultipartFile> letter, User me) throws IOException {
+    public BillingRequest request(Long jobId, String kind, BigDecimal billPct, String note, String site, List<MultipartFile> letter, User me) throws IOException {
         JobOrder j = service.job(jobId);
         if ("CANCELLED".equals(j.getStatus())) throw new IllegalStateException("This job order is cancelled.");
         BillingRequest r = new BillingRequest();
@@ -158,6 +159,9 @@ public class BillingRequestService {
                 align(room.site(), room.getUsed(), p, room.dp().signum() > 0 && room.progress().signum() == 0
                         ? pct(room.dp()) + " downpayment" : room.getUsedText() + " already billed or requested");
                 enough(jobId, room, p);
+                String at = sites.clean(site);
+                if (at != null && j.getSite() == null) { j.setSite(at); jobs.save(j); }
+                if (j.getSite() == null && sites.sites().size() > 1) throw new IllegalArgumentException("Choose the location of the job, so the request goes to its project manager.");
                 files.check(letter, false, null);
                 r.billPct = p; r.progressPct = room.site(); r.status = "WAIT_PM";
             }
@@ -191,7 +195,7 @@ public class BillingRequestService {
     /** The people set in Users for this step, or an administrator. */
     public boolean canDecide(BillingRequest r, User u) {
         return switch (r.status) {
-            case "WAIT_PM" -> flows.canOrAdmin(u, Step.BILLREQ_PM);
+            case "WAIT_PM" -> u != null && (AccessService.isAdminRole(u.getRole()) || sites.handles(u, service.job(r.jobOrderId).getSite()));
             case "WAIT_OM" -> flows.canOrAdmin(u, Step.BILLREQ_OM);
             default -> false;
         };
@@ -231,7 +235,7 @@ public class BillingRequestService {
 
     private void mustDecide(BillingRequest r, User me) {
         if (!r.isWaitingApproval()) throw new IllegalStateException("This request is not waiting for approval: " + r.getStatusLabel() + ".");
-        if (!canDecide(r, me)) throw new IllegalStateException("This step is for " + flows.names("WAIT_PM".equals(r.status) ? Step.BILLREQ_PM : Step.BILLREQ_OM) + ".");
+        if (!canDecide(r, me)) throw new IllegalStateException("This step is for " + ("WAIT_PM".equals(r.status) ? sites.names(service.job(r.jobOrderId).getSite()) : flows.names(Step.BILLREQ_OM)) + ".");
     }
 
     /** The letter came back signed by the client: the request goes to Accounting. */
@@ -344,14 +348,17 @@ public class BillingRequestService {
         List<String> states = new ArrayList<>();
         if (steps.contains(Step.BILLREQ_PM)) states.add("WAIT_PM");
         if (steps.contains(Step.BILLREQ_OM)) states.add("WAIT_OM");
-        return states.isEmpty() ? List.of() : rows(requests.findByStatusInOrderByIdAsc(states), me);
+        if (states.isEmpty()) return List.of();
+        // a project manager sees the jobs at their location only
+        return rows(requests.findByStatusInOrderByIdAsc(states).stream()
+                .filter(r -> !"WAIT_PM".equals(r.status) || sites.handles(me, service.job(r.jobOrderId).getSite())).toList(), me);
     }
 
     // ================================================================== notices
 
     private void ask(BillingRequest r, JobOrder j, Step step, User by) {
         String subject = "Billing request for approval: " + number(j) + " · " + r.getTitle();
-        for (User u : flows.people(step)) {
+        for (User u : step == Step.BILLREQ_PM ? sites.managersOf(j.getSite()) : flows.people(step)) {
             if (u.getId().equals(by.getId())) continue;
             if (u.getEmail() == null || u.getEmail().isBlank()) { notices.add(u.getId(), "APPROVAL", subject, r.requestedBy, "/Approvals"); continue; }
             email.sendHtml(u.getEmail(), null, by.getEmail(), subject, mails.mail("<p>" + esc(r.requestedBy) + " asks to bill the client.</p><p><b>" + esc(service.jobLabel(j.getId())) + "</b><br>"

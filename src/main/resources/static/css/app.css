@@ -1559,6 +1559,9 @@ body:has(.pos) .report-fab { display: none; }
 .bill-room { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 20px; padding: 14px 18px; border-bottom: 1px solid var(--steel-200); }
 .bill-room span, .bill-room small { display: block; color: var(--steel-500, #64748b); font-size: .8rem; }
 .bill-room b { font-size: 1.15rem; color: var(--navy-900); }
+.bill-site { display: flex; align-items: center; gap: 10px; padding: 10px 18px; border-bottom: 1px solid var(--steel-200); }
+.bill-site label { font-size: .85rem; color: var(--steel-500, #64748b); }
+.bill-site select { max-width: 380px; }
 .bill-room-flat { padding: 0; border: 0; }
 .loan-plan { padding: 10px 14px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); color: var(--navy-900); font-size: .9rem; }
 .loan-plan:empty { display: none; }

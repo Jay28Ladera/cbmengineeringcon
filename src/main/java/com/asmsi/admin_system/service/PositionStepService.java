@@ -54,11 +54,11 @@ public class PositionStepService {
             new Standard("GM", "General Manager", "Management", null,
                     List.of(QUOTE, "CANVASS_NOTE", PAYMENT, "BILLING_APPROVE", "LOAN_CEO", "PERIOD_OVERRIDE")),
             new Standard("OM", "Operations Manager", "Operations", "GM", List.of("QUOTE_CHECK", "CANVASS_APPROVE", "MRF_APPROVE", "OT_APPROVE", "LEAVE_APPROVE", "LOAN_OM", "BILLREQ_OM")),
-            new Standard("PM", "Project Manager", "Projects", "OM", List.of("MRF_APPROVE", "OT_APPROVE", "LEAVE_APPROVE", "LOAN_PM", "BILLREQ_PM")),
+            new Standard("PM", "Project Manager", "Project Implementation", "OM", List.of("MRF_APPROVE", "OT_APPROVE", "LEAVE_APPROVE", "LOAN_PM", "BILLREQ_PM")),
             new Standard("QS", "Quantity Surveyor (QS)", "Quantity Surveying", "OM", List.of("JO_CREATE")),
             new Standard("QA", "Quality Assurance (QA)", "Quality Assurance", "OM", List.of("JO_CREATE")),
-            new Standard("PE", "Project Engineer", "Projects", "PM", List.of()),
-            new Standard("SE", "Site Engineer", "Projects", "PE", List.of()),
+            new Standard("PE", "Project Engineer", "Project Implementation", "PM", List.of()),
+            new Standard("SE", "Site Engineer", "Project Implementation", "PE", List.of()),
             new Standard("SO", "Safety Officer", "Safety", "PM", List.of()),
             new Standard("FIN", "Finance Officer", "Finance", "GM", List.of("CANVASS_PROCESS")),
             new Standard("PUR", "Purchasing Officer", "Purchasing", "GM", List.of("CANVASS_PROCESS")),
@@ -141,12 +141,17 @@ public class PositionStepService {
 
     // ------------------------------------------------------------------ the usual positions
 
+    /** The usual steps of a position, by its key (GM, OM, PM...). */
+    static List<String> usualSteps(String key) {
+        return STANDARD.stream().filter(s -> s.key().equals(key)).findFirst().map(s -> clean(s.steps())).orElse(List.of());
+    }
+
     private static boolean matches(Standard s, String title) {
         String t = " " + (title == null ? "" : title.toLowerCase(Locale.ROOT).replaceAll("[^a-z]+", " ").trim()) + " ";
         return switch (s.key()) {
             case "GM" -> t.contains(" general manager ") || t.contains(" ceo ");
             case "OM" -> t.contains(" operations manager ") || t.contains(" operation manager ");
-            case "PM" -> t.contains(" project manager ");
+            case "PM" -> t.contains(" project manager ") && !OrgTemplate.isAssistant(title);
             case "QS" -> t.contains(" quantity surveyor ") || t.contains(" qs ");
             case "QA" -> t.contains(" quality assurance ") || t.contains(" qa ");
             case "PE" -> t.contains(" project engineer ");

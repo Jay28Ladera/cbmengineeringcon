@@ -19,9 +19,10 @@ public class ApprovalsWaiting {
     private final QuotationRepository quotations;
     private final FlowService flows;
     private final FlowAssignmentRepository flowCounts;
+    private final JobSites sites;
 
-    public ApprovalsWaiting(QuotationRepository quotations, FlowService flows, FlowAssignmentRepository flowCounts) {
-        this.quotations = quotations; this.flows = flows; this.flowCounts = flowCounts;
+    public ApprovalsWaiting(QuotationRepository quotations, FlowService flows, FlowAssignmentRepository flowCounts, JobSites sites) {
+        this.quotations = quotations; this.flows = flows; this.flowCounts = flowCounts; this.sites = sites;
     }
 
     public Count of(User user) {
@@ -41,7 +42,11 @@ public class ApprovalsWaiting {
         if (mine.contains(Step.OT_APPROVE)) { signer = true; waiting += ((Number) w[2]).longValue(); }
         if (mine.contains(Step.LEAVE_APPROVE)) { signer = true; waiting += ((Number) w[3]).longValue(); }
         Step[] more = {Step.MRF_FINAL, Step.LOAN_PM, Step.LOAN_OM, Step.LOAN_CEO, Step.BILLREQ_PM, Step.BILLREQ_OM};
-        for (int i = 0; i < more.length; i++) if (mine.contains(more[i])) { signer = true; waiting += ((Number) w[4 + i]).longValue(); }
+        for (int i = 0; i < more.length; i++) if (mine.contains(more[i])) {
+            signer = true;
+            long c1 = ((Number) w[4 + i]).longValue();
+            waiting += more[i] == Step.BILLREQ_PM && c1 > 0 ? sites.waitingFor(user) : c1; // only the jobs at their location
+        }
         for (int step = 0; step < 3; step++) {
             boolean signs = n[9 + step] > 0 || (n[6 + step] == 0 && admin);
             if (signs) { signer = true; waiting += n[3 + step]; }

@@ -116,6 +116,7 @@ public class OrganizationChartController {
             var standard = positionSteps.standard();
             model.addAttribute("standard", standard);
             model.addAttribute("usualJson", safeJson(com.asmsi.admin_system.service.PositionStepService.usual(standard)));
+            model.addAttribute("template", orgTemplate.rows());
             model.addAttribute("resigned", all.stream().filter(OrganizationNode::isResigned).toList());
         } else {
             model.addAttribute("accountsJson", "[]");
@@ -342,6 +343,19 @@ public class OrganizationChartController {
         accessService.changed();
         flash.addFlashAttribute("success", r.boxes() + " vacant position(s) added as drafts" + (r.updated() > 0 ? " and the approval steps set on " + r.updated() + " box(es) already on the chart" : "")
                 + ". Enter each person's name and email, then create their login account.");
+        return BACK;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.OrgTemplate orgTemplate;
+
+    /** Puts the whole CBM chart in place with vacant boxes, around whatever is on the chart already. */
+    @PostMapping("/template")
+    public String template(@RequestParam(required = false) List<String> add, @RequestParam(defaultValue = "false") boolean publish, RedirectAttributes flash) {
+        requireAdmin();
+        var r = orgTemplate.apply(add == null ? List.of() : add, publish);
+        accessService.changed();
+        flash.addFlashAttribute("success", r.added() + " vacant position(s) added" + (r.updated() > 0 ? ", " + r.updated() + " box(es) already there completed" : "")
+                + ". Click a box, then Edit, to enter the name, email and other details.");
         return BACK;
     }
 

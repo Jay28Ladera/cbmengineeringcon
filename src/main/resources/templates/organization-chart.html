@@ -19,6 +19,7 @@
             <i class="bi bi-person-dash"></i>Resigned <span class="count-badge" th:text="${#lists.size(resigned)}">0</span>
           </button>
           <button type="button" class="btn btn-outline" data-oc-action="print"><i class="bi bi-printer"></i>Print</button>
+          <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocTemplateDialog"><i class="bi bi-diagram-2"></i>Set up CBM chart</button>
           <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocStandardDialog"><i class="bi bi-diagram-3"></i>CBM positions</button>
           <button th:if="${adminMode}" type="button" class="btn btn-primary" data-oc-action="add"><i class="bi bi-plus-lg"></i>Add position</button>
         </div>
@@ -127,7 +128,7 @@
                   <div class="form-hint" id="ocTitleHint" role="status" hidden></div></div>
                 <div class="col-md-6"><label class="form-label" for="ocDepartment">Department</label><input class="form-control" name="department" id="ocDepartment" list="ocDepartments" maxlength="120" placeholder="e.g. Engineering &amp; Projects" /></div>
                 <div class="col-md-6"><label class="form-label" for="ocParent">Reports to</label><select class="form-select" name="parentId" id="ocParent"></select></div>
-                <div class="col-md-6"><label class="form-label" for="ocSite">Office / site assignment</label><input class="form-control" name="siteAssignment" id="ocSite" list="ocSites" maxlength="160" placeholder="e.g. Main office, Mandaue" /></div>
+                <div class="col-md-6"><label class="form-label" for="ocSite">Office / site assignment</label><input class="form-control" name="siteAssignment" id="ocSite" list="ocSites" maxlength="160" placeholder="e.g. HQ, Manila" /><div class="form-hint">A project manager approves the billing requests of this location. For more than one, separate with commas.</div></div>
                 <div class="col-12">
                   <details class="oc-also">
                     <summary>Also reports to (dotted line) <span id="ocAlsoCount" class="text-muted"></span></summary>
@@ -214,6 +215,35 @@
       </dialog>
 
       <!-- Resigned staff (admins) -->
+      <!-- CBM's whole chart, vacant -->
+      <dialog th:if="${adminMode}" class="app-dialog" id="ocTemplateDialog" aria-labelledby="ocTemplateTitle">
+        <form th:action="@{/organization-chart/template}" method="post">
+          <header class="dialog-header">
+            <div><h2 id="ocTemplateTitle">Set up CBM chart</h2><p>Adds every position as a vacant box. After that, open each box to fill in the name, email and other details.</p></div>
+            <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocTemplateDialog"><i class="bi bi-x-lg"></i></button>
+          </header>
+          <div class="dialog-body">
+            <table class="data-table">
+              <thead><tr><th>Position</th><th>Location</th><th>On the chart</th></tr></thead>
+              <tbody>
+                <tr th:each="r : ${template}" th:with="b=${r.box()}">
+                  <td><div th:style="${'padding-left:' + r.level() * 18 + 'px'}"><div class="cell-main" th:text="${b.title()}"></div><div class="cell-sub" th:text="${b.department()}"></div></div></td>
+                  <td th:text="${b.site()}"></td>
+                  <td><label class="oc-check" th:if="${r.found() == null}"><input type="checkbox" name="add" th:value="${b.key()}" checked />Add</label>
+                    <span class="small" th:if="${r.found() != null}" th:text="${'Already there: ' + (r.found().personName ?: 'Vacant') + ' · ' + r.found().title}"></span></td>
+                </tr>
+              </tbody>
+            </table>
+            <label class="oc-check mt-3"><input type="checkbox" name="publish" value="true" checked />Show the new boxes to everyone</label>
+            <div class="form-hint mt-2">People already on the chart keep their details. Only a blank location, department or supervisor is filled in, and the project and operations managers get the step to approve billing requests.</div>
+          </div>
+          <footer class="dialog-footer">
+            <button class="btn btn-ghost" type="button" data-close-dialog="ocTemplateDialog">Cancel</button>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Set up chart</button>
+          </footer>
+        </form>
+      </dialog>
+
       <!-- CBM's usual positions with their approval steps -->
       <dialog th:if="${adminMode}" class="app-dialog" id="ocStandardDialog" aria-labelledby="ocStandardTitle">
         <form th:action="@{/organization-chart/standard}" method="post">

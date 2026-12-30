@@ -13,7 +13,7 @@
         <div>
           <div class="page-eyebrow">Job order</div>
           <h1 class="page-title mono" th:text="${jobOrder.jobOrderNumber}">JO-000001</h1>
-          <p class="page-sub"><span th:text="${inq.projectName}"></span> · <span th:text="${inq.projectLocation}"></span></p>
+          <p class="page-sub"><span th:text="${inq.projectName}"></span> · <span th:text="${inq.projectLocation}"></span><span th:if="${jobOrder.site}" th:text="${' · ' + jobOrder.site}"></span></p>
         </div>
         <div class="page-actions">
           <a class="btn btn-ghost" th:href="@{/JobOrders}"><i class="bi bi-arrow-left"></i>All job orders</a>
@@ -69,6 +69,13 @@
           <div><span>Billed or requested</span><b th:text="${room.usedText}"></b><small th:text="${'Downpayment ' + room.dpText + ', progress ' + room.progressText}"></small></div>
           <div><span>Can be billed now</span><b th:text="${room.leftText}"></b></div>
         </div>
+        <form class="bill-site" th:if="${!#lists.isEmpty(sites)}" th:action="@{/JobOrders/{id}/site(id=${jobOrder.id})}" method="post">
+          <label for="jobSite">Location</label>
+          <select id="jobSite" name="site" class="form-select form-select-sm" th:disabled="${!canSetSite}"><option value="">Not set: every project manager gets the requests</option>
+            <option th:if="${siteGone}" th:value="${jobOrder.site}" th:text="${jobOrder.site + ' (no longer on the chart)'}" selected></option>
+            <option th:each="s : ${sites}" th:value="${s.name()}" th:text="${s.label}" th:selected="${jobOrder.site != null and #strings.equalsIgnoreCase(s.name(), jobOrder.site)}"></option></select>
+          <button class="btn btn-sm btn-outline" type="submit" th:if="${canSetSite}">Save</button>
+        </form>
         <div class="table-wrap" th:unless="${#lists.isEmpty(billingRequests)}"><table class="data-table"><tbody>
           <tr th:each="x : ${billingRequests}" th:with="r=${x.r()}">
             <td class="cell-wrap"><div class="cell-main" th:text="${r.title}"></div>
@@ -105,6 +112,8 @@
               <div class="input-group"><input id="bpPct" type="number" min="0.01" max="100" step="0.01" name="billPct" class="form-control" inputmode="decimal" required th:value="${room.leftPlain}"
                 th:attr="data-bill-site=${room.site()},data-bill-used=${room.usedPlain}" /><span class="input-group-text">%</span></div>
               <div class="form-hint" data-bill-total></div></div>
+            <div class="col-12" th:if="${jobOrder.site == null and #lists.size(sites) > 1}"><label class="form-label" for="bpSite">Location of the job</label>
+              <select id="bpSite" name="site" class="form-select" required><option value="">Choose</option><option th:each="s : ${sites}" th:value="${s.name()}" th:text="${s.label}"></option></select></div>
             <div class="col-12"><label class="form-label" for="bpNote">Note</label><textarea id="bpNote" name="note" class="form-control" rows="3" maxlength="1000" placeholder="e.g. 2F ducting finished and accepted by the client."></textarea></div>
             <div class="col-12"><label class="form-label" for="bpFile">Billing letter or accomplishment report (optional)</label><input id="bpFile" type="file" name="letter" class="form-control" multiple /></div>
             </th:block>

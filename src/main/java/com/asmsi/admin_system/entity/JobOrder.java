@@ -21,6 +21,11 @@ public class JobOrder {
     /** When the work was marked completed (retention is released some months after this). */
     @Column(name = "completed_at") private LocalDateTime completedAt;
 
+    /** Location of the job, one of those on the project managers' boxes (see JobSites). It decides which one approves. */
+    @Column(name = "work_site", length = 160) private String site;
+
+    public String getSite() { return site; }
+    public void setSite(String v) { site = v; }
     public LocalDateTime getClearedAt() { return clearedAt; }
     public void setClearedAt(LocalDateTime v) { clearedAt = v; }
     public String getClearedBy() { return clearedBy; }
