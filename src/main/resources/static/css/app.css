@@ -708,6 +708,10 @@ textarea.form-control { min-height: 96px; }
 .page-ticks b { flex-basis: 100%; font-size: .72rem; color: var(--steel-500); }
 .page-ticks label { display: inline-flex; align-items: center; gap: 5px; }
 .page-ticks input[type=checkbox] { width: 14px; height: 14px; accent-color: var(--red); }
+.dept-role { margin-left: 8px; padding: 1px 7px; border-radius: 4px; background: var(--steel-100, #eef1f5); color: var(--steel-600); font-size: .66rem; font-weight: 700; }
+.dept-role.is-head { background: #e7eefb; color: var(--blue); }
+.dept-heads td { background: var(--steel-50); }
+.dept-heads .cell-sub { max-width: 260px; white-space: normal; }
 .dept-table .mod-head { display: flex; flex-direction: column; align-items: center; gap: 2px; white-space: normal; line-height: 1.15; }
 .dept-table .mod-head .bi { font-size: .95rem; color: var(--steel-500); }
 .dept-swatch { display: inline-block; width: 9px; height: 9px; margin-right: 8px; border-radius: 50%; background: var(--steel-400); }

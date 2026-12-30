@@ -138,9 +138,11 @@ public class UserController {
             d.put("linked", n != null);
             d.put("position", n == null ? null : n.getTitle());
             d.put("department", n == null ? null : n.getDepartment());
-            d.put("departmentModules", n == null || n.getDepartment() == null ? List.of()
+            Set<com.asmsi.admin_system.entity.AccessModule> head = accessService.headAccess(u.getId());
+            d.put("head", head != null);
+            d.put("departmentModules", head != null ? head.stream().map(Enum::name).toList() : n == null || n.getDepartment() == null ? List.of()
                     : modulesOf.apply(n.getDepartment()).stream().map(Enum::name).toList());
-            d.put("departmentOff", n == null || n.getDepartment() == null ? Set.of() : accessService.departmentOff(n.getDepartment()));
+            d.put("departmentOff", head != null || n == null || n.getDepartment() == null ? Set.of() : accessService.departmentOff(n.getDepartment()));
             d.put("pagesOff", ua == null ? Set.of() : com.asmsi.admin_system.service.PortalPages.parse(ua.getPagesOff()));
             d.put("followDepartment", follow);
             d.put("modules", ua == null ? List.of() : AccessService.parse(ua.getModules()).stream().map(Enum::name).toList());

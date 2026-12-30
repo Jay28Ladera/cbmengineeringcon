@@ -22,6 +22,12 @@ public class DepartmentAccess {
     @Column(length = 400)
     private String modules = "";
 
+    /** Modules for the heads: whoever has people under them on the chart. Null until saved (AccessService.headModules). */
+    @Column(name = "head_modules", length = 400)
+    private String headModules;
+    public String getHeadModules() { return headModules; }
+    public void setHeadModules(String v) { headModules = v; }
+
     /** True once the Sales tick was offered and saved. Until then a department named after sales or marketing has it (AccessService). */
     @Column(name = "sales_set") private Boolean salesSet;
     public boolean isSalesSet() { return Boolean.TRUE.equals(salesSet); }

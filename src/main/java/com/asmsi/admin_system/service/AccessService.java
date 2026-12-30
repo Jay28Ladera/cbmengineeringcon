@@ -75,6 +75,58 @@ public class AccessService {
 
     public long version() { return version.get(); }
 
+    // ------------------------------------------------------------------ heads
+
+    /** Who has people under them on the chart: modules by login, and the heads of each department by name. */
+    private record Heads(long version, long at, Map<Long, Set<AccessModule>> access, Map<String, List<String>> names) {}
+    private volatile Heads heads;
+
+    /** What someone with boxes under them opens: all of their own department and of every team below. Null for the others. */
+    public Set<AccessModule> headAccess(Long userId) { return userId == null ? null : heads().access().get(userId); }
+
+    /** The heads in a department, by department key. */
+    public Map<String, List<String>> headNames() { return heads().names(); }
+
+    private Heads heads() {
+        Heads h = heads;
+        long v = version.get();
+        if (h != null && h.version() == v && System.nanoTime() - h.at() < 10_000_000_000L) return h;
+        List<OrganizationNode> chart = nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned()).toList();
+        Map<Long, List<OrganizationNode>> under = new HashMap<>();
+        for (OrganizationNode n : chart) if (n.getParentId() != null) under.computeIfAbsent(n.getParentId(), k -> new ArrayList<>()).add(n);
+        Map<String, DepartmentAccess> saved = new HashMap<>();
+        departmentAccess.findAll().forEach(d -> saved.put(d.getDepartmentKey(), d));
+        Map<String, Set<AccessModule>> byDept = new HashMap<>();
+        Map<Long, Set<AccessModule>> access = new HashMap<>();
+        Map<String, List<String>> names = new HashMap<>();
+        for (OrganizationNode n : chart) {
+            if (!under.containsKey(n.getId())) continue;
+            String own = DepartmentAccess.keyOf(n.getDepartment());
+            if (!own.isEmpty()) names.computeIfAbsent(own, k -> new ArrayList<>())
+                    .add((n.getPersonName() == null || n.getPersonName().isBlank() ? "Vacant" : n.getPersonName().trim()) + " (" + n.getTitle() + ")");
+            if (n.getAccountUserId() == null) continue;
+            Set<AccessModule> all = access.computeIfAbsent(n.getAccountUserId(), k -> EnumSet.noneOf(AccessModule.class));
+            Set<Long> seen = new HashSet<>();
+            Deque<OrganizationNode> next = new ArrayDeque<>(List.of(n));
+            while (!next.isEmpty()) {
+                OrganizationNode x = next.pop();
+                if (!seen.add(x.getId())) continue;
+                String d = DepartmentAccess.keyOf(x.getDepartment());
+                if (!d.isEmpty()) all.addAll(byDept.computeIfAbsent(d, k -> headModules(k, saved.get(k))));
+                next.addAll(under.getOrDefault(x.getId(), List.of()));
+            }
+        }
+        return heads = new Heads(v, System.nanoTime(), access, names);
+    }
+
+    /** Modules of a department's heads: as ticked, or everything usual for the department until they are ticked. */
+    public Set<AccessModule> headModules(String department, DepartmentAccess saved) {
+        if (saved != null && saved.getHeadModules() != null) return parse(saved.getHeadModules());
+        Set<AccessModule> m = EnumSet.noneOf(AccessModule.class);
+        m.addAll(departmentModules(department)); m.addAll(suggested(department));
+        return m;
+    }
+
     /** Access for the signed-in user, cached in the session. */
     public Access current(User user, HttpSession session) {
         if (user == null) return new Access(false, Set.of(), "Not signed in", null);
@@ -105,6 +157,8 @@ public class AccessService {
         if (ua != null && !ua.isFollowDepartment()) {
             return new Access(false, parse(ua.getModules()), "Custom", dept, PortalPages.parse(ua.getPagesOff()));
         }
+        Set<AccessModule> head = headAccess(user.getId());
+        if (head != null) return new Access(false, head, "Head", dept); // every page of their modules
         if (dept != null) {
             return new Access(false, deptModules.apply(dept), "Department", dept, departmentOff(dept));
         }
@@ -116,6 +170,13 @@ public class AccessService {
         if (last != null) return last.isBlank() ? new Access(false, Set.of(), "No department", null)
                 : new Access(false, deptModules.apply(last), "Last department", last, departmentOff(last));
         return new Access(false, ALL, "Not on org chart", null);
+    }
+
+    /** People not in a box now whose menu access still comes from this department, their last one. */
+    public long stillUsing(String department) {
+        String key = DepartmentAccess.keyOf(department);
+        return userAccess.findAll().stream().filter(a -> a.isFollowDepartment() && a.getLastDepartment() != null && DepartmentAccess.keyOf(a.getLastDepartment()).equals(key))
+                .filter(a -> !isLinked(a.getUserId())).count();
     }
 
     /** Call before a box is deleted: the person linked to it keeps the menu access they have. */

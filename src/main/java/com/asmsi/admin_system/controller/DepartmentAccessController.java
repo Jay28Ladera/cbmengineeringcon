@@ -34,7 +34,7 @@ public class DepartmentAccessController {
         this.accessService = accessService;
     }
 
-    public record Row(String name, Set<String> modules, boolean saved, long people, long accounts, boolean onChart, Set<String> off) {
+    public record Row(String name, Set<String> modules, boolean saved, long people, long accounts, boolean onChart, Set<String> off, List<String> heads, Set<String> headModules) {
         public int offCount() { int n = 0; for (var i : com.asmsi.admin_system.service.PortalPages.all()) if (modules.contains(i.module().name()) && off.contains(i.path())) n++; return n; }
     }
 
@@ -55,6 +55,7 @@ public class DepartmentAccessController {
         saved.forEach((k, d) -> names.putIfAbsent(k, d.getDepartmentName()));
 
         names.putIfAbsent("safety", "Safety"); // always offered; starts with what Engineering can open
+        Map<String, List<String>> heads = accessService.headNames();
         List<Row> rows = new ArrayList<>();
         names.forEach((key, name) -> {
             DepartmentAccess d = saved.get(key);
@@ -62,7 +63,8 @@ public class DepartmentAccessController {
             Set<String> keys = new HashSet<>();
             mods.forEach(m -> keys.add(m.name()));
             long[] c = counts.getOrDefault(key, new long[2]);
-            rows.add(new Row(name, keys, d != null, c[0], c[1], counts.containsKey(key), accessService.departmentOff(name)));
+            rows.add(new Row(name, keys, d != null, c[0], c[1], counts.containsKey(key), accessService.departmentOff(name), heads.getOrDefault(key, List.of()),
+                    accessService.headModules(name, d).stream().map(AccessModule::name).collect(java.util.stream.Collectors.toSet())));
         });
 
         model.addAttribute("activePage", "department-access");
@@ -71,6 +73,28 @@ public class DepartmentAccessController {
         model.addAttribute("pages", com.asmsi.admin_system.service.PortalPages.byModule());
         model.addAttribute("unsaved", rows.stream().filter(r -> !r.saved()).count());
         return "department-access";
+    }
+
+    /** Takes a department that is no longer on the org chart off the list. */
+    @PostMapping("/Admin/DepartmentAccess/remove")
+    @Transactional
+    public String remove(@org.springframework.web.bind.annotation.RequestParam String name, RedirectAttributes flash) {
+        String key = DepartmentAccess.keyOf(name), back = "redirect:/Admin/DepartmentAccess";
+        DepartmentAccess d = departments.findByDepartmentKey(key).orElse(null);
+        if (d == null) return back;
+        if (nodes.findAll().stream().anyMatch(n -> !n.isResigned() && DepartmentAccess.keyOf(n.getDepartment()).equals(key))) {
+            flash.addFlashAttribute("error", d.getDepartmentName() + " is on the org chart, so it stays here.");
+            return back;
+        }
+        long left = accessService.stillUsing(name);
+        if (left > 0) {
+            flash.addFlashAttribute("error", left + (left == 1 ? " person" : " people") + " from " + d.getDepartmentName() + " without a box on the org chart still open their pages through it. Put them in a box first.");
+            return back;
+        }
+        departments.delete(d);
+        accessService.changed();
+        flash.addFlashAttribute("success", d.getDepartmentName() + " was removed from the list.");
+        return back;
     }
 
     @PostMapping("/Admin/DepartmentAccess")
@@ -90,6 +114,12 @@ public class DepartmentAccessController {
             d.setDepartmentName(name.trim());
             d.setModules(AccessService.join(mods));
             d.setSalesSet(true);
+            if (request.getParameter("headShown_" + i) != null) {
+                Set<AccessModule> head = EnumSet.noneOf(AccessModule.class);
+                String[] on = request.getParameterValues("head_" + i);
+                if (on != null) for (String v : on) { AccessModule m = AccessModule.parse(v); if (m != null) head.add(m); }
+                d.setHeadModules(AccessService.join(head));
+            }
             if (request.getParameter("pagesShown_" + i) != null) {
                 String[] on = request.getParameterValues("pages_" + i);
                 d.setPagesOff(com.asmsi.admin_system.service.PortalPages.offFrom(on == null ? List.of() : List.of(on)));

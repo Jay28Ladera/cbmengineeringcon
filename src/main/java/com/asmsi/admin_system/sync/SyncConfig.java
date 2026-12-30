@@ -67,7 +67,7 @@ public class SyncConfig {
             if (tables.contains("acc_company") || tables.contains("sys_settings")) settings.evict();
             if (tables.contains("hr_leave_kind")) leave.loadKinds();
             if (tables.contains("hr_statutory_rates")) statutory.load();
-            if (tables.contains("department_access") || tables.contains("accounts")) access.changed();
+            if (tables.contains("department_access") || tables.contains("accounts") || tables.contains("organization_node") || tables.contains("user_access")) access.changed();
         }, replace);
     }
 }

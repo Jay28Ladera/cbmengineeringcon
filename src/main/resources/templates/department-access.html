@@ -12,7 +12,7 @@
         <div>
           <div class="page-eyebrow">Administration</div>
           <h1 class="page-title">Department access</h1>
-          <p class="page-sub">Tick what each department can open. Under a department's name, "Pages" switches single pages of a module off. Everyone with a login gets their department's modules,
+          <p class="page-sub">Tick what each department can open. Under a department's name, "Pages" switches single pages of a module off. <b>Members</b> open what you tick for them. <b>Heads</b> are the people with boxes under them on the org chart: they open every page of the modules ticked for heads, and also everything the teams under them open. When the chart changes, this follows. Pay sheets stay with the people set in Users. Everyone with a login gets this access,
             unless you set different access for them on <a th:href="@{/users}">Users</a>. Admins always have full access.</p>
         </div>
         <div class="page-actions">
@@ -21,6 +21,8 @@
       </div>
 
       <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form id="deptRemove" th:action="@{/Admin/DepartmentAccess/remove}" method="post" data-confirm="Remove this department from the list? Nobody on the org chart is in it. Ticks you have not saved on this page are lost." data-confirm-ok="Remove" data-confirm-tone="danger"></form>
       <div th:if="${unsaved > 0}" class="alert alert-warning mb-3">
         <div><strong th:text="${unsaved}">0</strong> department(s) are using suggested settings (marked <em>New</em>). Check the ticks and click Save.</div>
       </div>
@@ -34,13 +36,14 @@
                 <th th:each="m : ${modules}" th:title="${m.description}"><span class="mod-head"><i class="bi" th:classappend="${m.icon}"></i><span th:text="${m.label}"></span></span></th>
               </tr>
             </thead>
-            <tbody>
-              <tr th:each="r, i : ${rows}">
+            <tbody th:each="r, i : ${rows}">
+              <tr>
                 <td>
                   <input type="hidden" th:name="${'dept_' + i.index}" th:value="${r.name}" />
-                  <div class="cell-main"><span th:text="${r.name}"></span><span class="dept-new" th:unless="${r.saved}">New</span></div>
+                  <div class="cell-main"><span th:text="${r.name}"></span><span class="dept-role" th:unless="${#lists.isEmpty(r.heads)}">Members</span><span class="dept-new" th:unless="${r.saved}">New</span></div>
                   <div class="cell-sub" th:if="${r.onChart}" th:text="${r.people + (r.people == 1 ? ' person' : ' people') + ' · ' + r.accounts + (r.accounts == 1 ? ' login' : ' logins')}"></div>
-                  <div class="cell-sub" th:unless="${r.onChart}">Not on the org chart yet</div>
+                  <div class="cell-sub" th:unless="${r.onChart}">Not on the org chart
+                    <button th:if="${r.saved}" class="btn btn-link btn-sm p-0 ms-1" type="submit" form="deptRemove" name="name" th:value="${r.name}" th:attr="aria-label=${'Remove ' + r.name}">Remove</button></div>
                   <details class="dept-pages">
                     <summary th:text="${r.offCount() == 0 ? 'Pages: all' : 'Pages: ' + r.offCount() + ' off'}"></summary>
                     <input type="hidden" th:name="${'pagesShown_' + i.index}" value="1" />
@@ -51,6 +54,17 @@
                 <td th:each="m : ${modules}">
                   <input type="checkbox" th:name="${'mods_' + i.index}" th:value="${m.key}" th:checked="${r.modules.contains(m.key)}"
                          th:attr="aria-label=${r.name + ': ' + m.label}" />
+                </td>
+              </tr>
+              <tr class="dept-heads" th:unless="${#lists.isEmpty(r.heads)}">
+                <td>
+                  <input type="hidden" th:name="${'headShown_' + i.index}" value="1" />
+                  <div class="cell-main"><span th:text="${r.name}"></span><span class="dept-role is-head">Heads</span></div>
+                  <div class="cell-sub" th:text="${#strings.listJoin(r.heads, ', ')}"></div>
+                </td>
+                <td th:each="m : ${modules}">
+                  <input type="checkbox" th:name="${'head_' + i.index}" th:value="${m.key}" th:checked="${r.headModules.contains(m.key)}"
+                         th:attr="aria-label=${r.name + ' heads: ' + m.label}" />
                 </td>
               </tr>
             </tbody>
