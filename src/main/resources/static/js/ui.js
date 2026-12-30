@@ -195,4 +195,19 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', onPage);
   else onPage();
   document.addEventListener('app:navigated', onPage);
+
+  // Department Access: under a department only the pages of its ticked modules are listed.
+  document.addEventListener('change', function (event) {
+    var row = event.target.closest && event.target.closest('tbody[data-dept]');
+    if (!row) return;
+    var any = false, off = 0;
+    row.querySelectorAll('.page-ticks[data-module]').forEach(function (g) {
+      var m = row.querySelector('input[name^="mods_"][value="' + g.getAttribute('data-module') + '"]');
+      g.hidden = !m || !m.checked;
+      if (!g.hidden) { any = true; off += g.querySelectorAll('input:not(:checked)').length; }
+    });
+    var none = row.querySelector('[data-no-pages]'), title = row.querySelector('.dept-pages summary');
+    if (none) none.hidden = any;
+    if (title) title.textContent = !any ? 'Pages: none' : off ? 'Pages: ' + off + ' off' : 'Pages: all of the ticked modules';
+  });
 })();

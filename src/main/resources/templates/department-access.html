@@ -12,7 +12,7 @@
         <div>
           <div class="page-eyebrow">Administration</div>
           <h1 class="page-title">Department access</h1>
-          <p class="page-sub">Tick what each department can open. Under a department's name, "Pages" switches single pages of a module off. <b>Members</b> open what you tick for them. <b>Heads</b> are the people with boxes under them on the org chart: they open every page of the modules ticked for heads, and also everything the teams under them open. When the chart changes, this follows. Pay sheets stay with the people set in Users. Everyone with a login gets this access,
+          <p class="page-sub">Tick what each department can open. Under a department's name, "Pages" lists the pages of its ticked modules; untick a page to switch it off. <b>Members</b> open what you tick for them. <b>Heads</b> are the people with boxes under them on the org chart: they open every page of the modules ticked for heads, and also everything the teams under them open. When the chart changes, this follows. Pay sheets stay with the people set in Users. Everyone with a login gets this access,
             unless you set different access for them on <a th:href="@{/users}">Users</a>. Admins always have full access.</p>
         </div>
         <div class="page-actions">
@@ -36,7 +36,7 @@
                 <th th:each="m : ${modules}" th:title="${m.description}"><span class="mod-head"><i class="bi" th:classappend="${m.icon}"></i><span th:text="${m.label}"></span></span></th>
               </tr>
             </thead>
-            <tbody th:each="r, i : ${rows}">
+            <tbody th:each="r, i : ${rows}" data-dept>
               <tr>
                 <td>
                   <input type="hidden" th:name="${'dept_' + i.index}" th:value="${r.name}" />
@@ -45,9 +45,10 @@
                   <div class="cell-sub" th:unless="${r.onChart}">Not on the org chart
                     <button th:if="${r.saved}" class="btn btn-link btn-sm p-0 ms-1" type="submit" form="deptRemove" name="name" th:value="${r.name}" th:attr="aria-label=${'Remove ' + r.name}">Remove</button></div>
                   <details class="dept-pages">
-                    <summary th:text="${r.offCount() == 0 ? 'Pages: all' : 'Pages: ' + r.offCount() + ' off'}"></summary>
+                    <summary th:text="${r.modules.isEmpty() ? 'Pages: none' : (r.offCount() == 0 ? 'Pages: all of the ticked modules' : 'Pages: ' + r.offCount() + ' off')}"></summary>
                     <input type="hidden" th:name="${'pagesShown_' + i.index}" value="1" />
-                    <div class="page-ticks" th:each="g : ${pages}"><b th:text="${g.key.label}"></b>
+                    <p class="cell-sub mb-0" data-no-pages th:hidden="${!r.modules.isEmpty()}">Tick a module on the right first.</p>
+                    <div class="page-ticks" th:each="g : ${pages}" th:data-module="${g.key.key}" th:hidden="${!r.modules.contains(g.key.key)}"><b th:text="${g.key.label}"></b>
                       <label th:each="p : ${g.value}"><input type="checkbox" th:name="${'pages_' + i.index}" th:value="${p.path()}" th:checked="${!r.off.contains(p.path())}" /> <span th:text="${p.label()}"></span></label></div>
                   </details>
                 </td>
