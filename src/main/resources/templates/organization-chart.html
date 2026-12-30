@@ -20,6 +20,7 @@
           </button>
           <button type="button" class="btn btn-outline" data-oc-action="print"><i class="bi bi-printer"></i>Print</button>
           <button th:if="${adminMode and !#lists.isEmpty(savedCharts)}" type="button" class="btn btn-ghost" data-open-dialog="ocSavedDialog"><i class="bi bi-clock-history"></i>Saved charts</button>
+          <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocApproversDialog"><i class="bi bi-person-check"></i>Who approves</button>
           <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocTemplateDialog"><i class="bi bi-diagram-2"></i>Set up CBM chart</button>
           <button th:if="${adminMode}" type="button" class="btn btn-outline" data-open-dialog="ocStandardDialog"><i class="bi bi-diagram-3"></i>CBM positions</button>
           <button th:if="${adminMode}" type="button" class="btn btn-primary" data-oc-action="add"><i class="bi bi-plus-lg"></i>Add position</button>
@@ -220,21 +221,73 @@
       <!-- Resigned staff (admins) -->
       <!-- CBM's whole chart, vacant -->
       <dialog th:if="${adminMode}" class="app-dialog" id="ocTemplateDialog" aria-labelledby="ocTemplateTitle">
-        <form id="ocStartOver" th:action="@{/organization-chart/start-over}" method="post" data-confirm-title="Remove everything on the chart?" data-confirm-tone="danger" data-confirm-ok="Remove and set up"
-              th:attr="data-confirm=${'All ' + positionCount + ' box(es) are removed. The chart is saved first, so you can put it back from Saved charts.'}"><input type="hidden" name="publish" value="true" /></form>
-        <form th:action="@{/organization-chart/template}" method="post">
+        <form th:action="@{/organization-chart/start-over}" method="post" id="ocPlaceForm" data-confirm-title="Use the new chart?" data-confirm-ok="Use the new chart"
+              data-confirm="The chart there now is replaced. It is saved first, so you can put it back from Saved charts.">
+          <input type="hidden" name="people" value="true" /><input type="hidden" name="publish" value="true" />
           <header class="dialog-header">
-            <div><h2 id="ocTemplateTitle">Set up CBM chart</h2><p>Adds every position as a vacant box. After that, open each box to fill in the name, email and other details.</p></div>
+            <div><h2 id="ocTemplateTitle">Set up CBM chart</h2><p>Check who holds each position. Everyone keeps their email, contact number, photo and login. Blank means vacant.</p></div>
             <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocTemplateDialog"><i class="bi bi-x-lg"></i></button>
           </header>
           <div class="dialog-body">
-            <div class="oc-start-over" th:if="${positionCount > 0}">
-              <strong>Start with a blank chart</strong>
-              <p>Removes all <span th:text="${positionCount}"></span> box(es) on the chart now, then adds every position below as a vacant box. The old chart is saved, and you can put it back any time from Saved charts. Login accounts, employee records and resigned staff stay. Until a person is placed in a new box, they do not do the approval steps of their old box (administrators do), and My HR does not show their records.</p>
-              <div><a class="btn btn-outline btn-sm" th:href="@{/organization-chart/list.csv}" download><i class="bi bi-download"></i>Download the current chart</a>
-                <button class="btn btn-danger-outline btn-sm" type="submit" form="ocStartOver"><i class="bi bi-trash3"></i>Remove all and set up</button></div>
+            <details class="oc-also mb-3">
+              <summary>Paste the names from your chart</summary>
+              <p class="small mt-2 mb-2">One position per line, in the order of the list below. Put a dash (-) for vacant. A first name or nickname finds the full name when only one person matches.</p>
+              <textarea class="form-control" id="ocPaste" rows="5" aria-label="Names, one per line"></textarea>
+              <button type="button" class="btn btn-outline btn-sm mt-2" id="ocPasteFill">Fill in the names</button>
+            </details>
+            <div id="ocPlaceNote" class="small mb-2" role="status"></div>
+            <table class="data-table">
+              <thead><tr><th>Position</th><th>Location</th><th>Person</th></tr></thead>
+              <tbody>
+                <tr th:each="r : ${template}" th:with="b=${r.box()}">
+                  <td><div th:style="${'padding-left:' + r.level() * 18 + 'px'}"><div class="cell-main" th:text="${b.title()}"></div><div class="cell-sub" th:text="${b.department()}"></div></div></td>
+                  <td th:text="${b.site()}"></td>
+                  <td><input class="form-control oc-place" list="ocPeople" maxlength="160" autocomplete="off" placeholder="Vacant" th:name="${'name_' + b.key()}" th:value="${placing.suggested()[b.key()]}" th:aria-label="${b.title() + ', ' + b.site()}" /><div class="form-hint" hidden>New name: not on the old chart, in Employees or in Users.</div></td>
+                </tr>
+              </tbody>
+            </table>
+            <datalist id="ocPeople"><option th:each="p : ${placing.people()}" th:value="${p.name()}" th:label="${p.info()}"></option></datalist>
+            <script type="application/json" id="ocPeopleData" th:utext="${peopleJson}">[]</script>
+            <div id="ocExtra" th:if="${!#lists.isEmpty(placing.people().?[kept()])}">
+              <h3 class="form-section-title mt-3">On the old chart, without a position above</h3>
+              <p class="small">They stay as extra boxes with their old position and approval steps. Tick Leave off if someone should not be on the chart.</p>
+              <div class="oc-extra" th:each="p : ${placing.people()}" th:if="${p.kept()}" th:attr="data-person=${p.name()}">
+                <div><div class="cell-main" th:text="${p.name()}"></div><div class="cell-sub" th:text="${p.info() + (#lists.isEmpty(p.stepLabels()) ? '' : ' · ' + #strings.listJoin(p.stepLabels(), '; '))}"></div></div>
+                <label class="oc-check"><input type="checkbox" name="leaveOff" th:value="${p.name()}" />Leave off</label>
+              </div>
             </div>
-            <h3 class="form-section-title" th:if="${positionCount > 0}">Or keep the boxes there and add what is missing</h3>
+          </div>
+          <footer class="dialog-footer">
+            <button class="btn btn-ghost me-auto" type="button" id="ocToMissing">Only add missing positions</button>
+            <a class="btn btn-ghost" th:href="@{/organization-chart/list.csv}" download><i class="bi bi-download"></i>Download old chart</a>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Use the new chart</button>
+          </footer>
+        </form>
+      </dialog>
+
+      <dialog th:if="${adminMode}" class="app-dialog app-dialog-md" id="ocApproversDialog" aria-labelledby="ocApproversTitle">
+        <header class="dialog-header">
+          <div><h2 id="ocApproversTitle">Who approves</h2><p>From the positions on the chart and the ticks in Users. Only people with an active login are listed.</p></div>
+          <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocApproversDialog"><i class="bi bi-x-lg"></i></button>
+        </header>
+        <div class="dialog-body p-0">
+          <table class="data-table">
+            <thead><tr><th>Step</th><th>Now done by</th></tr></thead>
+            <tbody><tr th:each="a : ${approvers}">
+              <td class="cell-main" th:text="${a.label()}"></td>
+              <td><span th:unless="${#lists.isEmpty(a.names())}" th:text="${#strings.listJoin(a.names(), ', ')}"></span><span class="text-muted" th:if="${#lists.isEmpty(a.names())}" th:text="${'Nobody yet: ' + a.otherwise()}"></span></td>
+            </tr></tbody>
+          </table>
+        </div>
+      </dialog>
+
+      <dialog th:if="${adminMode}" class="app-dialog" id="ocMissingDialog" aria-labelledby="ocMissingTitle">
+        <form th:action="@{/organization-chart/template}" method="post">
+          <header class="dialog-header">
+            <div><h2 id="ocMissingTitle">Add missing positions</h2><p>Keeps the boxes there now and adds the ticked positions as vacant boxes.</p></div>
+            <button class="dialog-close" type="button" aria-label="Close" data-close-dialog="ocMissingDialog"><i class="bi bi-x-lg"></i></button>
+          </header>
+          <div class="dialog-body">
             <table class="data-table">
               <thead><tr><th>Position</th><th>Location</th><th>On the chart</th></tr></thead>
               <tbody>
@@ -250,8 +303,8 @@
             <div class="form-hint mt-2">People already on the chart keep their details. Only a blank location, department or supervisor is filled in, and the project and operations managers get the step to approve billing requests.</div>
           </div>
           <footer class="dialog-footer">
-            <button class="btn btn-ghost" type="button" data-close-dialog="ocTemplateDialog">Cancel</button>
-            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Set up chart</button>
+            <button class="btn btn-ghost" type="button" data-close-dialog="ocMissingDialog">Cancel</button>
+            <button class="btn btn-primary" type="submit"><i class="bi bi-check2"></i>Add positions</button>
           </footer>
         </form>
       </dialog>

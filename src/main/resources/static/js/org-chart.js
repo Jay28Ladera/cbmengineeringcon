@@ -1148,6 +1148,47 @@
 
     on(window, 'resize', function () { scheduleLines(); });
 
+    // ------------------------------------------------------------------ people into CBM's chart
+    (function () {
+      var f = $('ocPlaceForm');
+      if (!f) return;
+      var people = parseJson('ocPeopleData', []), boxes = Array.from(f.querySelectorAll('.oc-place')), note = $('ocPlaceNote');
+      var norm = function (s) { return (s || '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(); };
+      var known = new Set(people.map(norm));
+      function refresh() {
+        var used = {}, twice = [], vacant = 0;
+        boxes.forEach(function (b) {
+          var k = norm(b.value);
+          b.nextElementSibling.hidden = !k || known.has(k);
+          if (!k) { vacant++; return; }
+          if (used[k]) twice.push(b.value.trim());
+          used[k] = true;
+        });
+        f.querySelectorAll('.oc-extra').forEach(function (x) { x.hidden = !!used[norm(x.dataset.person)]; });
+        if ($('ocExtra')) $('ocExtra').hidden = !f.querySelector('.oc-extra:not([hidden])');
+        note.textContent = twice.length ? twice.join(', ') + (twice.length > 1 ? ' are' : ' is') + ' in two positions. Choose one.' : (boxes.length - vacant) + ' filled in, ' + vacant + ' vacant.';
+        note.style.color = twice.length ? 'var(--red)' : '';
+      }
+      // A nickname stands for a full name when exactly one person has it; a whole word counts before the start of one.
+      function fullName(nick) {
+        var k = norm(nick), hit;
+        if (!k || known.has(k)) return nick;
+        hit = people.filter(function (p) { return (' ' + norm(p) + ' ').indexOf(' ' + k + ' ') !== -1; });
+        if (!hit.length && k.length > 2) hit = people.filter(function (p) { return norm(p).split(' ').some(function (w) { return w.indexOf(k) === 0; }) || norm(p).replace(/ /g, '').indexOf(k.replace(/ /g, '')) === 0; });
+        return hit.length === 1 ? hit[0] : nick;
+      }
+      on(f, 'input', refresh);
+      on($('ocPasteFill'), 'click', function () {
+        var lines = $('ocPaste').value.replace(/\s+$/, '').split(/\r?\n/);
+        if (!lines.join('').trim()) return;
+        if (lines.length > boxes.length) { refresh(); note.textContent = 'There are ' + lines.length + ' lines but only ' + boxes.length + ' positions. Put one position per line.'; note.style.color = 'var(--red)'; return; }
+        lines.forEach(function (l, i) { l = l.trim(); boxes[i].value = !l || l === '-' ? '' : fullName(l); });
+        refresh();
+      });
+      on($('ocToMissing'), 'click', function () { $('ocTemplateDialog').close(); $('ocMissingDialog').showModal(); });
+      refresh();
+    })();
+
     // ------------------------------------------------------------------ start
     if (empty) { $('ocLegend').hidden = true; applyView(); }
     else { render(); initialView(); }

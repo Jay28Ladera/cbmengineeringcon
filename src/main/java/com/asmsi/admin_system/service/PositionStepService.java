@@ -108,6 +108,24 @@ public class PositionStepService {
         return out;
     }
 
+    /** A step and the people who do it now; without anyone, what happens instead. */
+    public record Approvers(String label, List<String> names, String otherwise) {}
+
+    @Transactional(readOnly = true)
+    public List<Approvers> approvers() {
+        Map<String, Set<Long>> by = new HashMap<>();
+        quotes.findAll().forEach(a -> by.computeIfAbsent(QUOTE, k -> new HashSet<>()).add(a.userId));
+        payments.findAll().forEach(a -> by.computeIfAbsent(PAYMENT, k -> new HashSet<>()).add(a.userId));
+        canvass.findAll().forEach(a -> by.computeIfAbsent(CANVASS + a.step, k -> new HashSet<>()).add(a.userId));
+        flows.findAll().forEach(a -> by.computeIfAbsent(a.step, k -> new HashSet<>()).add(a.userId));
+        List<User> active = users.findByIsApprovedTrueOrderByNameAsc();
+        return LABELS.entrySet().stream().map(e -> {
+            FlowService.Step s = FlowService.Step.parse(e.getKey());
+            String none = s == null || s.getFallback() == FlowService.Fallback.ADMINS ? "Administrators" : s.getFallback() == FlowService.Fallback.ANYONE ? "Anyone with access" : "Skipped";
+            return new Approvers(e.getValue(), active.stream().filter(u -> by.getOrDefault(e.getKey(), Set.of()).contains(u.getId())).map(User::getName).toList(), none);
+        }).toList();
+    }
+
     /** Brings the approvers in line with the chart. Call after a box, a link or an account's status changes. */
     @Transactional
     public void sync() {

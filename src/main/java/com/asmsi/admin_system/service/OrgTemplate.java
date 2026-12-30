@@ -3,6 +3,9 @@ package com.asmsi.admin_system.service;
 import com.asmsi.admin_system.entity.OrgChartBackup;
 import com.asmsi.admin_system.entity.OrganizationNode;
 import com.asmsi.admin_system.entity.OrganizationReporting;
+import com.asmsi.admin_system.entity.Employee;
+import com.asmsi.admin_system.entity.User;
+import com.asmsi.admin_system.repository.EmployeeRepository;
 import com.asmsi.admin_system.repository.OrgChartBackupRepository;
 import com.asmsi.admin_system.repository.OrganizationNodeRepository;
 import com.asmsi.admin_system.repository.OrganizationReportingRepository;
@@ -64,7 +67,7 @@ public class OrgTemplate {
             b.add(new Box("AW_" + s, "Admin / Warehouse", "Warehouse", s, "OM", null, WAREHOUSE));
             b.add(new Box("WL_" + s, "Warehouse / Liaison", "Warehouse", s, "AW_" + s, null, LIAISON));
         }
-        b.add(new Box("ASSD", "ASSD Head", ADMIN, "HQ", "OM", null, List.of("assd head", "assd manager", "admin manager")));
+        b.add(new Box("ASSD", "ASSD Head", ADMIN, "HQ", "OM", "FIN", /* no finance box on this chart */ List.of("assd head", "assd manager", "admin manager")));
         b.add(new Box("HR", "HR Staff", "Human Resources", "HQ", "ASSD", "HR", List.of("hr", "human resource", "human resources")));
         for (int i = 1; i <= 3; i++) b.add(new Box("ASSD_" + i, "ASSD Staff", ADMIN, "HQ", "ASSD", null, STAFF));
         b.add(new Box("SALES_1", "Sales", "Sales", "Mandaue", "OM", null, SALES));
@@ -87,10 +90,11 @@ public class OrgTemplate {
     private final UserRepository users;
     private final ObjectMapper json;
     private final JdbcTemplate jdbc;
+    private final EmployeeRepository employees;
 
     public OrgTemplate(OrganizationNodeRepository nodes, PositionStepService steps, OrganizationReportingRepository reporting, AccessService access,
-                       OrgChartBackupRepository backups, UserRepository users, ObjectMapper json, JdbcTemplate jdbc) {
-        this.nodes = nodes; this.steps = steps; this.reporting = reporting; this.access = access; this.backups = backups; this.users = users; this.json = json; this.jdbc = jdbc;
+                       OrgChartBackupRepository backups, UserRepository users, ObjectMapper json, JdbcTemplate jdbc, EmployeeRepository employees) {
+        this.nodes = nodes; this.steps = steps; this.reporting = reporting; this.access = access; this.backups = backups; this.users = users; this.json = json; this.jdbc = jdbc; this.employees = employees;
     }
 
     /**
@@ -102,6 +106,135 @@ public class OrgTemplate {
         int gone = clear(by);
         apply(BOXES.stream().map(Box::key).toList(), publish);
         return gone;
+    }
+
+    // ------------------------------------------------------------------ the people, moved to the new chart
+
+    /** @param kept on the old chart: when not placed in a position, they stay as an extra box */
+    public record Person(String name, String info, List<String> stepLabels, boolean kept, OrganizationNode details) {}
+    /** Everyone who can be placed, and who is suggested for each position (by position and location). */
+    public record Placing(List<Person> people, Map<String, String> suggested) {}
+
+    @Transactional(readOnly = true)
+    public Placing placing() {
+        List<OrganizationNode> chart = nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned()).toList();
+        boolean named = chart.stream().anyMatch(n -> !blank(n.getPersonName()));
+        // already emptied: the people come from the last chart that had some
+        List<OrganizationNode> old = named ? chart : saved().stream().filter(s -> s.people() > 0).findFirst().map(this::boxesOf).orElse(List.of());
+        List<Person> people = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        Set<Long> logins = new HashSet<>();
+        for (OrganizationNode n : old) {
+            if (blank(n.getPersonName()) || !names.add(normal(n.getPersonName()))) continue;
+            if (n.getAccountUserId() != null) logins.add(n.getAccountUserId());
+            people.add(new Person(n.getPersonName().trim(), n.getTitle() + (blank(n.getSiteAssignment()) ? "" : " · " + n.getSiteAssignment()),
+                    PositionStepService.labels(PositionStepService.parse(n.getApprovalSteps())), true, n));
+        }
+        for (Employee e : employees.findByActiveTrue()) {
+            if (blank(e.getFullName()) || !names.add(normal(e.getFullName()))) continue;
+            OrganizationNode n = new OrganizationNode();
+            n.setPersonName(e.getFullName().trim()); n.setEmployeeId(e.getEmployeeNo()); n.setDateHired(e.getDateHired());
+            people.add(new Person(n.getPersonName(), "Employee record" + (blank(e.getPosition()) ? "" : " · " + e.getPosition()), List.of(), false, n));
+        }
+        for (User u : users.findByIsApprovedTrueOrderByNameAsc()) {
+            if (blank(u.getName()) || logins.contains(u.getId()) || !names.add(normal(u.getName()))) continue;
+            OrganizationNode n = new OrganizationNode();
+            n.setPersonName(u.getName().trim()); n.setEmailAddress(u.getEmail()); n.setAccountUserId(u.getId());
+            people.add(new Person(n.getPersonName(), "Login account", List.of(), false, n));
+        }
+        Map<String, String> suggested = new HashMap<>();
+        Set<String> used = new HashSet<>();
+        for (Row r : rows(old.stream().filter(n -> !blank(n.getPersonName())).toList()))
+            if (r.found() != null && used.add(normal(r.found().getPersonName()))) suggested.put(r.box().key(), r.found().getPersonName().trim());
+        return new Placing(people, suggested);
+    }
+
+    public record Placed(int placed, int extra) {}
+
+    /**
+     * Replaces the chart with CBM's own and puts the people in it with their details and login. A name nobody has yet is
+     * written as typed. People of the old chart without a position stay as extra boxes, unless they are left off.
+     */
+    @Transactional
+    public Placed startOver(Map<String, String> names, Set<String> leaveOff, boolean publish, String by) {
+        List<Person> people = placing().people();
+        Map<String, Person> byName = new HashMap<>();
+        people.forEach(p -> byName.put(normal(p.name()), p));
+        Map<String, String> at = new LinkedHashMap<>();   // person -> position
+        Map<String, String> typed = new HashMap<>();
+        for (Box b : BOXES) {
+            String name = names.get(b.key());
+            if (blank(name)) continue;
+            name = name.trim();
+            if (name.length() > 160) throw new IllegalArgumentException("A name can have up to 160 letters.");
+            if (normal(name).isEmpty()) throw new IllegalArgumentException("\"" + name + "\" is not a name.");
+            if (at.putIfAbsent(normal(name), b.key()) != null) throw new IllegalArgumentException(name + " is in two positions. Choose one, nothing was changed.");
+            typed.put(normal(name), name);
+        }
+        clear(by);
+        Map<String, Long> boxes = apply(BOXES.stream().map(Box::key).toList(), publish).at();
+        Set<Long> loginsUsed = new HashSet<>();
+        for (String p : at.keySet()) if (byName.containsKey(p) && byName.get(p).details().getAccountUserId() != null) loginsUsed.add(byName.get(p).details().getAccountUserId());
+        Map<Long, Long> moved = new HashMap<>();   // old box -> new box, for the supervisors of extra boxes
+        at.forEach((p, key) -> {
+            OrganizationNode n = nodes.findById(boxes.get(key)).orElseThrow();
+            Person who = byName.get(p);
+            if (who == null) n.setPersonName(typed.get(p));
+            else { details(who.details(), n); if (who.details().getId() != null) moved.put(who.details().getId(), n.getId()); }
+            findLogin(n, loginsUsed);
+            nodes.save(n);
+        });
+        List<Person> extra = people.stream().filter(p -> p.kept() && !at.containsKey(normal(p.name())) && !leaveOff.contains(p.name())).toList();
+        Map<OrganizationNode, Long> up = new LinkedHashMap<>();
+        for (Person p : extra) {
+            OrganizationNode o = p.details(), n = new OrganizationNode();
+            n.setTitle(o.getTitle()); n.setDepartment(o.getDepartment()); n.setSiteAssignment(o.getSiteAssignment()); n.setApprovalSteps(o.getApprovalSteps());
+            n.setPublished(o.isPublished()); n.setSortOrder(BOXES.size() + 1);
+            details(o, n);
+            n = nodes.save(n);
+            if (o.getId() != null) moved.put(o.getId(), n.getId());
+            up.put(n, o.getParentId());
+        }
+        // under the old supervisor when that person is still on the chart, otherwise under the operations manager
+        up.forEach((n, old) -> {
+            Long parent = old == null ? null : moved.get(old);
+            n.setParentId(parent == null || leadsTo(parent, n.getId()) ? boxes.get("OM") : parent);
+            nodes.save(n);
+        });
+        steps.sync();
+        return new Placed(at.size(), extra.size());
+    }
+
+    /** What belongs to the person, not to the position. */
+    private void details(OrganizationNode from, OrganizationNode to) {
+        to.setPersonName(from.getPersonName()); to.setPhotoUrl(from.getPhotoUrl()); to.setEmailAddress(from.getEmailAddress());
+        to.setContactNumber(from.getContactNumber()); to.setEmployeeId(from.getEmployeeId()); to.setDateHired(from.getDateHired());
+        to.setProfession(from.getProfession()); to.setLicenseNumber(from.getLicenseNumber()); to.setLicenseExpiry(from.getLicenseExpiry());
+        to.setAccountUserId(from.getAccountUserId() != null && users.existsById(from.getAccountUserId()) ? from.getAccountUserId() : null);
+    }
+
+    /** Links the one login account with exactly this name or email, when no one else on the chart uses it. */
+    private void findLogin(OrganizationNode n, Set<Long> used) {
+        if (n.getAccountUserId() != null) return;
+        List<User> same = users.findByIsApprovedTrueOrderByNameAsc().stream().filter(u -> !used.contains(u.getId()))
+                .filter(u -> normal(u.getName()).equals(normal(n.getPersonName())) || !blank(n.getEmailAddress()) && n.getEmailAddress().trim().equalsIgnoreCase(u.getEmail())).toList();
+        if (same.size() != 1) return;
+        n.setAccountUserId(same.get(0).getId()); used.add(same.get(0).getId());
+        if (blank(n.getEmailAddress())) n.setEmailAddress(same.get(0).getEmail());
+    }
+
+    private static String normal(String s) { return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(); }
+
+    private JsonNode read(String key) {
+        try { return key.startsWith("tx-") ? fromAudit(key.substring(3)) : json.readTree(backups.findById(Long.valueOf(key)).orElseThrow().getData()); }
+        catch (JsonProcessingException e) { throw new IllegalStateException("The saved chart can't be read.", e); }
+    }
+
+    /** The boxes of a saved chart, with their old numbers. */
+    private List<OrganizationNode> boxesOf(SavedChart s) {
+        List<OrganizationNode> out = new ArrayList<>();
+        for (JsonNode x : read(s.key()).path("boxes")) out.add(json.convertValue(x, OrganizationNode.class));
+        return out;
     }
 
     /** The boxes and "also reports to" lines of a saved chart. */
@@ -147,9 +280,7 @@ public class OrgTemplate {
     @Transactional
     public int restore(String key, String by) {
         if (saved().stream().noneMatch(s -> s.key().equals(key))) throw new IllegalArgumentException("That saved chart no longer exists.");
-        JsonNode data;
-        try { data = key.startsWith("tx-") ? fromAudit(key.substring(3)) : json.readTree(backups.findById(Long.valueOf(key)).orElseThrow().getData()); }
-        catch (JsonProcessingException e) { throw new IllegalStateException("The saved chart can't be read.", e); }
+        JsonNode data = read(key);
         clear(by);
         Map<Long, OrganizationNode> now = new LinkedHashMap<>();   // old number of each box -> the new box
         Map<Long, Long> up = new HashMap<>();
@@ -209,8 +340,10 @@ public class OrgTemplate {
 
     /** The template with the box that already fills each position; every box on the chart is used once. */
     @Transactional(readOnly = true)
-    public List<Row> rows() {
-        List<OrganizationNode> free = new ArrayList<>(nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned()).toList());
+    public List<Row> rows() { return rows(nodes.findAllByOrderBySortOrderAscIdAsc().stream().filter(n -> !n.isResigned()).toList()); }
+
+    private static List<Row> rows(List<OrganizationNode> chart) {
+        List<OrganizationNode> free = new ArrayList<>(chart);
         Map<String, OrganizationNode> found = new HashMap<>();
         // the same location first, then boxes without a location
         for (boolean exact : new boolean[]{true, false})
@@ -231,7 +364,7 @@ public class OrgTemplate {
         return out;
     }
 
-    public record Added(int added, int updated) {}
+    public record Added(int added, int updated, Map<String, Long> at) {}
 
     /**
      * Adds the chosen boxes, vacant. A box already there keeps everything written on it; only a blank location,
@@ -275,7 +408,7 @@ public class OrgTemplate {
             at.put(b.key(), nodes.save(n).getId());
         }
         steps.sync();
-        return new Added(added, updated);
+        return new Added(added, updated, at);
     }
 
     /** True when following the supervisors up from one box reaches the other (that would make a loop). */

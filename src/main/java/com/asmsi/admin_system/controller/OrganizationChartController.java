@@ -117,6 +117,10 @@ public class OrganizationChartController {
             model.addAttribute("standard", standard);
             model.addAttribute("usualJson", safeJson(com.asmsi.admin_system.service.PositionStepService.usual(standard)));
             model.addAttribute("template", orgTemplate.rows());
+            var placing = orgTemplate.placing();
+            model.addAttribute("placing", placing);
+            model.addAttribute("peopleJson", safeJson(placing.people().stream().map(com.asmsi.admin_system.service.OrgTemplate.Person::name).toList()));
+            model.addAttribute("approvers", positionSteps.approvers());
             model.addAttribute("savedCharts", orgTemplate.saved());
             model.addAttribute("resigned", all.stream().filter(OrganizationNode::isResigned).toList());
         } else {
@@ -369,8 +373,20 @@ public class OrganizationChartController {
 
     /** Removes every box on the chart, then puts CBM's positions on it, vacant. */
     @PostMapping("/start-over")
-    public String startOver(@RequestParam(defaultValue = "false") boolean publish, RedirectAttributes flash) {
+    public String startOver(@RequestParam(defaultValue = "false") boolean publish, @RequestParam(defaultValue = "false") boolean people,
+                            @RequestParam(required = false) List<String> leaveOff, @RequestParam Map<String, String> form, RedirectAttributes flash) {
         requireAdmin();
+        if (people) {
+            Map<String, String> names = new HashMap<>();
+            form.forEach((k, v) -> { if (k.startsWith("name_")) names.put(k.substring(5), v); });
+            try {
+                var r = orgTemplate.startOver(names, leaveOff == null ? Set.of() : new HashSet<>(leaveOff), publish, me());
+                accessService.changed();
+                flash.addFlashAttribute("success", "The new chart is in place with " + r.placed() + " people in their positions"
+                        + (r.extra() > 0 ? " and " + r.extra() + " more kept as extra boxes" : "") + ". Check the names under Who approves. The old chart is under Saved charts.");
+            } catch (IllegalArgumentException e) { return fail(flash, e.getMessage()); }
+            return BACK;
+        }
         int gone = orgTemplate.startOver(publish, me());
         accessService.changed();
         flash.addFlashAttribute("success", gone + " old box(es) removed and CBM's " + com.asmsi.admin_system.service.OrgTemplate.size()
