@@ -20,6 +20,8 @@ public class StockReceipt {
     public String deliveredLabel() { return "SITE".equals(deliveredTo) ? "Project site" : "WAREHOUSE".equals(deliveredTo) ? "Warehouse" : "—"; }
     /** Location the delivery was put in (acc_office). */
     @Column(name = "office_id") public Long officeId;
+    /** The job order it was delivered to, when it went straight to the site. */
+    @Column(name = "job_order_id") public Long jobOrderId;
     @Column(length = 600) public String notes;
     @Column(nullable = false) public boolean voided;
     @Column(name = "void_reason", length = 300) public String voidReason;

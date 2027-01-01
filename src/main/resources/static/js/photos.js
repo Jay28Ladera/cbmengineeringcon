@@ -52,44 +52,126 @@
     }).catch(function () { return file; });   // e.g. HEIC on a browser that can't read it: send the original
   }
 
-  function setStatus(form, text) {
+  var MAX_FILE = 10 * 1024 * 1024;      // and 10 MB per file
+
+  function setStatus(form, text, bad) {
     var el = form.querySelector('[data-compress-status]');
-    if (el) { el.textContent = text || ''; el.hidden = !text; }
+    if (!el) {
+      var input = form.querySelector('input[type=file]');
+      if (!input) return;
+      el = document.createElement('div'); el.className = 'form-hint'; el.setAttribute('data-compress-status', '');
+      input.insertAdjacentElement('afterend', el);
+    }
+    el.setAttribute('role', 'status');
+    el.textContent = text || ''; el.hidden = !text;
+    el.classList.toggle('text-danger', !!bad); el.classList.toggle('fw-semibold', !!text);
   }
+  function free(button) { if (button) { button.disabled = false; button.classList.remove('is-busy'); } }
+
+  // ---------- attaching files without leaving the page (the Files panel: <form data-upload>) ----------
+  // What is typed in other forms of the page stays, and a save clicked meanwhile waits for the upload.
+  var uploading = null, waiting = null;
+
+  function stopWaiting() { if (waiting) { free(waiting.button); waiting = null; } }
+  function failed(form, button, text) { uploading = null; free(button); stopWaiting(); setStatus(form, text, true); }
+  function hasTyped() {
+    return !!document.querySelector('main.content-area form[data-typed]:not([data-upload])');
+  }
+
+  function send(form, button) {
+    var x = new XMLHttpRequest(), data = new FormData(form);
+    uploading = form;
+    x.open('POST', form.action); x.timeout = 300000;
+    x.upload.onprogress = function (e) {
+      if (e.lengthComputable) setStatus(form, e.loaded < e.total ? 'Uploading… ' + Math.floor(100 * e.loaded / e.total) + '%. Keep this page open.' : 'Uploaded. Saving…');
+    };
+    x.onload = function () {
+      if (x.status >= 400) { failed(form, button, x.status === 413 ? 'The file is too large. The limit is 10 MB per file.' : 'The file was not attached (error ' + x.status + '). Try again.'); return; }
+      var doc = new DOMParser().parseFromString(x.responseText, 'text/html');
+      var box = form.closest('#files'), fresh = doc.getElementById('files'), error = doc.querySelector('main .alert-danger'), ok = doc.querySelector('main .alert-success');
+      if (!box || !fresh) { window.location.assign(x.responseURL || window.location.href); return; }
+      if (error && !ok) { failed(form, button, error.textContent.trim()); return; }
+      uploading = null;
+      var main = document.querySelector('main.content-area'), next = doc.querySelector('main.content-area');
+      if (!waiting && !hasTyped() && main && next) {
+        main.replaceWith(next);
+        if (x.responseURL && x.responseURL.split('#')[0] !== window.location.href.split('#')[0]) window.history.replaceState({ app: true }, '', x.responseURL);
+        document.dispatchEvent(new CustomEvent('app:navigated', { detail: { url: window.location.href } }));
+        var at = document.getElementById('files'); if (at) at.scrollIntoView({ block: 'center' });
+        return;
+      }
+      box.replaceWith(fresh);
+      var again = fresh.querySelector('form[data-upload]');
+      if (again) setStatus(again, 'File attached.');
+      document.dispatchEvent(new CustomEvent('app:data-changed'));
+      if (waiting) { var w = waiting; stopWaiting(); w.form.requestSubmit(w.button && w.button.form === w.form ? w.button : undefined); }
+    };
+    x.onerror = function () { failed(form, button, 'The upload did not finish. Check the internet and try again. What you typed is still here.'); };
+    x.ontimeout = x.onerror;
+    x.send(data);
+  }
+
+  ['input', 'change'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (e.target.form && e.target.type !== 'file') e.target.form.setAttribute('data-typed', ''); });
+  });
+
+  document.addEventListener('click', function (e) { // lines added or removed count as typed
+    var b = e.target.closest && e.target.closest('form[data-with-files] button[type=button]');
+    if (b) b.form.setAttribute('data-typed', '');
+  }, true);
+
+  // Saving while a file is uploading, or with a chosen file that is not attached yet: the file first, then the save.
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (!form || form.tagName !== 'FORM' || form.hasAttribute('data-upload') || event.defaultPrevented || !form.closest('main.content-area')) return;
+    var panel = document.querySelector('#files form[data-upload]'), input = panel && panel.querySelector('input[type=file]');
+    var chosen = form.hasAttribute('data-with-files') && input && input.files && input.files.length;
+    if (!uploading && !chosen) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (waiting) return;
+    var button = event.submitter || form.querySelector('button[type=submit]');
+    waiting = { form: form, button: button };
+    if (button) button.classList.add('is-busy');
+    if (!uploading) panel.requestSubmit();
+  }, true);
+
+  window.addEventListener('beforeunload', function (e) { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
 
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (!form || form.tagName !== 'FORM' || !form.hasAttribute('data-compress') || event.defaultPrevented) return;
+    var quiet = form.hasAttribute('data-upload');
+    if (quiet && uploading) { event.preventDefault(); return; }
     if (form.dataset.compressed === '1') { delete form.dataset.compressed; return; }
     var inputs = Array.prototype.filter.call(form.querySelectorAll('input[type=file]'), function (i) { return i.files && i.files.length; });
     if (!inputs.length || !window.DataTransfer) return;
     event.preventDefault();
+    if (quiet) uploading = form;
 
     var maxSide = parseInt(form.getAttribute('data-compress'), 10) || 1600;
     var button = event.submitter || form.querySelector('button[type=submit]');
     if (button) { button.disabled = true; button.classList.add('is-busy'); }
-    var total = 0, done = 0;
+    var total = 0, done = 0, large = [];
     inputs.forEach(function (i) { total += i.files.length; });
-    setStatus(form, 'Preparing photos… 0 of ' + total);
+    setStatus(form, 'Preparing… 0 of ' + total);
 
     Promise.all(inputs.map(function (input) {
       var list = Array.prototype.slice.call(input.files);
       return Promise.all(list.map(function (f) {
-        return shrink(f, maxSide).then(function (out) { done++; setStatus(form, 'Preparing photos… ' + done + ' of ' + total); return out; });
+        return shrink(f, maxSide).then(function (out) { done++; setStatus(form, 'Preparing… ' + done + ' of ' + total); return out; });
       })).then(function (files) {
         var dt = new DataTransfer();
-        files.forEach(function (f) { dt.items.add(f); });
+        files.forEach(function (f) { dt.items.add(f); if (f.size > MAX_FILE) large.push(f); });
         input.files = dt.files;
         return files.reduce(function (s, f) { return s + f.size; }, 0);
       });
     })).then(function (sizes) {
       var bytes = sizes.reduce(function (a, b) { return a + b; }, 0);
-      if (bytes > MAX_REQUEST) {
-        if (button) { button.disabled = false; button.classList.remove('is-busy'); }
-        setStatus(form, 'These files are ' + (bytes / 1048576).toFixed(1) + ' MB together. The limit is 24 MB per upload: send fewer at a time.');
-        return;
-      }
+      var problem = large.length ? '"' + large[0].name + '" is ' + (large[0].size / 1048576).toFixed(1) + ' MB. The limit is 10 MB per file: make it smaller or split it.'
+        : bytes > MAX_REQUEST ? 'These files are ' + (bytes / 1048576).toFixed(1) + ' MB together. The limit is 24 MB per upload: send fewer at a time.' : '';
+      if (problem) { if (quiet) failed(form, button, problem); else { free(button); setStatus(form, problem, true); } return; }
       setStatus(form, 'Uploading…');
+      if (quiet) { send(form, button); return; }
       form.dataset.compressed = '1';
       if (button) button.disabled = false;   // a disabled submitter would drop its name/value
       if (form.requestSubmit) form.requestSubmit(button && button.form === form ? button : undefined);

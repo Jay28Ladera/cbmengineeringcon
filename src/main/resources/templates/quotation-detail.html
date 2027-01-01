@@ -230,7 +230,7 @@
         </section>
 
         <!-- Editable while DRAFT -->
-        <form th:if="${st == 'DRAFT'}" th:action="@{/Quotations/{id}/items(id=${quotation.id})}" method="post" id="quoteItemsForm">
+        <form th:if="${st == 'DRAFT'}" th:action="@{/Quotations/{id}/items(id=${quotation.id})}" method="post" id="quoteItemsForm" data-with-files>
           <section class="doc-section">
             <div class="d-flex justify-content-between align-items-center mb-3">
               <h2 class="mb-0">Priced items</h2>
@@ -294,7 +294,7 @@
           </section>
           <section class="doc-section no-print">
             <div class="doc-actions">
-              <span class="text-muted small me-auto">Totals are recalculated and checked when you save.</span>
+              <span class="text-muted small me-auto">Totals are recalculated and checked when you save. A file you chose below is attached too.</span>
               <button class="btn btn-primary" type="submit"><i class="bi bi-save"></i>Save quotation</button>
             </div>
           </section>

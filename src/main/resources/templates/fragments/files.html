@@ -22,7 +22,7 @@
     </table>
     <p class="panel-body small text-muted mb-0" th:if="${#lists.size(list) > 100}" th:text="${'Showing the latest 100 of ' + #lists.size(list) + ' files.'}"></p>
   </div>
-  <form class="panel-body" th:action="@{/Files/{t}/{id}(t=${type},id=${id})}" method="post" enctype="multipart/form-data" data-compress="2200">
+  <form class="panel-body" th:action="@{/Files/{t}/{id}(t=${type},id=${id})}" method="post" enctype="multipart/form-data" data-compress="2200" data-upload>
     <div class="row g-2 align-items-end">
       <div class="col-md-4"><label class="form-label" for="fileInput" th:text="${money} ? 'Attach receipts' : 'Attach files'">Attach files</label><input id="fileInput" class="form-control form-control-sm" type="file" name="files" multiple required /></div>
       <div class="col-md-3"><label class="form-label" for="fileCategory">Kind</label>

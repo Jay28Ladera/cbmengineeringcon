@@ -238,11 +238,24 @@ public class InventoryController {
         model.addAttribute("po", p);
         places(model);
         model.addAttribute("mainPlace", inventory.mainPlace());
-        model.addAttribute("poLines", p == null ? List.of() : orderLines.findByPoIdOrderBySortOrderAscIdAsc(p.id));
+        List<PurchaseOrderLine> poLines = p == null ? List.of() : orderLines.findByPoIdOrderBySortOrderAscIdAsc(p.id);
+        List<Material> list = materials.findByActiveTrueOrderByNameAsc();
+        Map<Long, Long> picked = new HashMap<>(); // typed items that are already in the list under the same name
+        for (PurchaseOrderLine l : poLines) picked.put(l.id, l.materialId != null ? l.materialId : inventory.sameMaterial(list, l.description, l.unit).map(m -> m.id).orElse(null));
+        model.addAttribute("poLines", poLines);
+        model.addAttribute("picked", picked);
+        model.addAttribute("nextCode", inventory.nextMaterialCode());
+        List<Lookups.JobRef> jobs = new ArrayList<>(lookups.openJobOrders());
+        if (p != null && p.jobOrderId != null) { // the job order of the PO first
+            jobs.removeIf(j -> j.id().equals(p.jobOrderId));
+            Lookups.JobRef own = lookups.jobMap().get(p.jobOrderId);
+            if (own != null) jobs.add(0, own);
+        }
+        model.addAttribute("jobs", jobs);
         model.addAttribute("supplier", p == null ? null : lookups.supplierMap().get(p.supplierId));
         model.addAttribute("job", p == null || p.jobOrderId == null ? null : lookups.jobMap().get(p.jobOrderId));
         model.addAttribute("suppliers", lookups.supplierMap().values().stream().filter(s -> s.active).sorted(Comparator.comparing(s -> s.name)).toList());
-        model.addAttribute("materials", materials.findByActiveTrueOrderByNameAsc());
+        model.addAttribute("materials", list);
         model.addAttribute("today", LocalDate.now().toString());
         model.addAttribute("activePage", "stock-receiving");
         return "inv-receipt-form";
@@ -264,24 +277,31 @@ public class InventoryController {
         r.poId = Forms.id(poId); r.supplierId = Forms.id(supplierId);
         r.receivedOn = Optional.ofNullable(date(receivedOn)).orElse(LocalDate.now());
         r.drNumber = cut(drNumber, 60); r.invoiceNumber = cut(invoiceNumber, 60); r.receivedBy = cut(receivedBy, 120); r.notes = cut(notes, 600);
-        r.deliveredTo = "SITE".equals(deliveredTo) ? "SITE" : "WAREHOUSE"; r.officeId = Forms.id(officeId);
-        boolean issueToJob = "SITE".equals(r.deliveredTo);
+        // "JOB-12" in the location list: straight to the site of that job order
+        Long jobId = officeId != null && officeId.startsWith("JOB-") ? Forms.id(officeId.substring(4)) : null;
+        PurchaseOrder of = r.poId == null ? null : orders.findById(r.poId).orElse(null);
+        if (jobId == null && "SITE".equals(deliveredTo) && of != null) jobId = of.jobOrderId;
+        r.jobOrderId = jobId; r.deliveredTo = jobId != null ? "SITE" : "WAREHOUSE"; r.officeId = officeId != null && officeId.startsWith("JOB-") ? inventory.mainPlace() : Forms.id(officeId);
+        boolean issueToJob = jobId != null;
+        if (issueToJob && !lookups.jobMap().containsKey(jobId)) {
+            ra.addFlashAttribute("error", "Choose where the delivery goes.");
+            return "redirect:/Inventory/StockReceiving/new" + (r.poId == null ? "" : "?po=" + r.poId);
+        }
         if (blank(r.receivedBy)) {
             ra.addFlashAttribute("error", "Enter the warehouseman who received and recorded the delivery.");
             return "redirect:/Inventory/StockReceiving/new" + (r.poId == null ? "" : "?po=" + r.poId);
         }
         List<InventoryService.ReceiptLineInput> in = new ArrayList<>();
         for (int i = 0; i < size(mat, qty); i++)
-            in.add(new InventoryService.ReceiptLineInput(Forms.id(at(poLine, i)), Forms.id(at(mat, i)), num(at(qty, i)), num(at(cost, i)), at(brand, i)));
+            in.add(new InventoryService.ReceiptLineInput(Forms.id(at(poLine, i)), Forms.id(at(mat, i)), num(at(qty, i)), num(at(cost, i)), at(brand, i), "NEW".equals(at(mat, i))));
         try {
             files.check(uploads, files.isRequired(), "Attach the delivery receipt (DR).");
             inventory.receive(r, in, user());
             files.addOwn(com.asmsi.admin_system.service.AttachmentService.Owner.RECEIPT, r.id, uploads, "Delivery receipt", me);
             String msg = "Received " + r.number + ". Stock is updated.";
-            PurchaseOrder po = r.poId == null ? null : orders.findById(r.poId).orElse(null);
-            if (issueToJob && po != null && po.jobOrderId != null) {
+            if (issueToJob) {
                 StockIssue is = new StockIssue();
-                is.issuedOn = r.receivedOn; is.jobOrderId = po.jobOrderId; is.issuedTo = r.receivedBy; is.purpose = "Delivered for PO " + po.number;
+                is.issuedOn = r.receivedOn; is.jobOrderId = jobId; is.issuedTo = r.receivedBy; is.purpose = "Delivered to the site" + (of == null ? "" : " for PO " + of.number);
                 List<InventoryService.IssueLineInput> out = new ArrayList<>();
                 is.officeId = r.officeId;
                 for (StockBatch b : batches.findByRefNo(r.number)) out.add(new InventoryService.IssueLineInput(b.materialId, b.qtyLeft, b.id));
@@ -307,7 +327,8 @@ public class InventoryController {
         model.addAttribute("lines", ls);
         model.addAttribute("total", t);
         model.addAttribute("materialMap", lookups.materialMap());
-        model.addAttribute("place", r.officeId == null ? null : inventory.placeName(r.officeId));
+        Lookups.JobRef site = r.jobOrderId == null ? null : lookups.jobMap().get(r.jobOrderId);
+        model.addAttribute("place", site != null ? site.getLabel() : r.officeId == null ? null : inventory.placeName(r.officeId));
         model.addAttribute("supplier", r.supplierId == null ? null : lookups.supplierMap().get(r.supplierId));
         model.addAttribute("po", r.poId == null ? null : orders.findById(r.poId).orElse(null));
         model.addAttribute("activePage", "stock-receiving");

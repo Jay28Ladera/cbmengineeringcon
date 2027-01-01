@@ -23,7 +23,8 @@
             <div class="col-md-2"><label class="form-label" for="r1">Received on</label><input id="r1" type="date" name="receivedOn" class="form-control" th:value="${today}" /></div>
             <div class="col-md-2"><label class="form-label" for="r2">DR no.</label><input id="r2" name="drNumber" class="form-control" maxlength="60" placeholder="Delivery receipt" /></div>
             <div class="col-md-2"><label class="form-label" for="r3">Invoice no.</label><input id="r3" name="invoiceNumber" class="form-control" maxlength="60" /></div>
-            <div class="col-md-3"><label class="form-label" for="r7">Put in location</label><select id="r7" name="officeId" class="form-select"><option th:each="p : ${places}" th:value="${p.id}" th:selected="${p.id == mainPlace}" th:text="${p.name}"></option></select></div>
+            <div class="col-md-3"><label class="form-label" for="r7">Deliver to</label><select id="r7" name="officeId" class="form-select"><optgroup label="Keep in stock"><option th:each="p : ${places}" th:value="${p.id}" th:selected="${p.id == mainPlace}" th:text="${p.name}"></option></optgroup>
+              <optgroup label="Direct to site (job order)" th:unless="${#lists.isEmpty(jobs)}"><option th:each="j : ${jobs}" th:value="${'JOB-' + j.id()}" th:text="${j.label() + (job != null and job.id() == j.id() ? ' (this PO)' : '')}"></option></optgroup></select></div>
             <div class="col-md-3"><label class="form-label" for="r4">Warehouseman (received by) <span class="req">*</span></label><input id="r4" name="receivedBy" class="form-control" maxlength="120" required th:value="${username}" /></div>
           </div>
         </div>
@@ -33,9 +34,10 @@
             <tbody data-brand-lines>
               <tr th:each="l : ${poLines}" th:if="${l.remaining.signum() > 0}">
                 <td><input type="hidden" name="line_poline" th:value="${l.id}" />
-                  <select name="line_material" class="form-select form-select-sm material-pick"><option value="">Choose material…</option>
-                    <option th:each="m : ${materials}" th:value="${m.id}" th:selected="${m.id == l.materialId}" th:attr="data-unit=${m.unit},data-name=${m.name},data-cost=${m.lastCost}" th:text="${m.code + ' · ' + m.name}"></option></select>
-                  <div class="form-hint" th:if="${l.materialId == null}">Free-text PO item: choose the material it goes into.</div></td>
+                  <select name="line_material" class="form-select form-select-sm material-pick" th:with="mine=${picked.get(l.id)}"><option th:if="${l.materialId != null}" value="">Choose material…</option>
+                    <option th:if="${l.materialId == null}" value="NEW" th:selected="${mine == null}">New item (add to list)</option>
+                    <option th:each="m : ${materials}" th:value="${m.id}" th:selected="${m.id == mine}" th:attr="data-unit=${m.unit},data-name=${m.name},data-cost=${m.lastCost}" th:text="${m.code + ' · ' + m.name}"></option></select>
+                  <div class="form-hint" th:if="${l.materialId == null}" th:text="${picked.get(l.id) != null ? 'Found in the list by its name.' : 'Will be added with the next number, from ' + nextCode + '. Already in the list? Choose it.'}"></div></td>
                 <td th:text="${l.description}"></td>
                 <td class="num text-nowrap" th:text="${l.remaining.stripTrailingZeros().toPlainString() + ' ' + l.unit}"></td>
                 <td><input name="line_brand" class="form-control form-control-sm" maxlength="80" aria-label="Brand" /></td>
@@ -70,9 +72,7 @@
         </div>
         <div class="panel-body">
           <div class="row g-3 align-items-end">
-            <div class="col-md-5"><label class="form-label" for="r6">Released to</label>
-              <select id="r6" name="deliveredTo" class="form-select"><option value="WAREHOUSE">Warehouse: keep in stock</option><option value="SITE" th:if="${job}" th:text="${'Project site: ' + job.label}"></option></select>
-              <div class="form-hint" th:if="${job}">For the site, the warehouseman records it here and it's issued straight to the job order.</div></div>
+            <div class="col-md-5"><div class="form-hint"><b>Deliver to:</b> an office keeps it in stock there. A job order charges it straight to that job, and nothing stays in stock.</div></div>
             <div class="col-md-7"><label class="form-label" for="r8">Delivery receipt (DR) <span class="req" th:if="${appSettings.requireFiles}">*</span></label><input id="r8" class="form-control" type="file" name="files" multiple th:required="${appSettings.requireFiles}" /><div class="form-hint">A clear photo or scan. Each delivery becomes a new batch at its own price.</div></div>
             <div class="col-md-12"><label class="form-label" for="r5">Notes</label><input id="r5" name="notes" class="form-control" maxlength="600" placeholder="e.g. 2 pcs dented, supplier to replace" /></div>
 

@@ -24,7 +24,9 @@ public class InventoryService {
         public StockException(String message) { super(message); }
     }
 
-    public record ReceiptLineInput(Long poLineId, Long materialId, BigDecimal qty, BigDecimal unitCost, String brand) {
+    /** @param isNew the PO item is not in the material list yet: it is added with the next MAT number */
+    public record ReceiptLineInput(Long poLineId, Long materialId, BigDecimal qty, BigDecimal unitCost, String brand, boolean isNew) {
+        public ReceiptLineInput(Long poLineId, Long materialId, BigDecimal qty, BigDecimal unitCost, String brand) { this(poLineId, materialId, qty, unitCost, brand, false); }
         public ReceiptLineInput(Long poLineId, Long materialId, BigDecimal qty, BigDecimal unitCost) { this(poLineId, materialId, qty, unitCost, null); }
     }
     public record IssueLineInput(Long materialId, BigDecimal qty, Long batchId) {
@@ -301,12 +303,16 @@ public class InventoryService {
 
     @Transactional
     public StockReceipt receive(StockReceipt r, List<ReceiptLineInput> lines, String by) {
-        List<ReceiptLineInput> use = lines.stream().filter(l -> l.materialId() != null && l.qty() != null && l.qty().signum() > 0).toList();
+        List<ReceiptLineInput> use = lines.stream().filter(l -> l.qty() != null && l.qty().signum() > 0).toList();
         if (use.isEmpty()) throw new StockException("Enter at least one item with a quantity received.");
         PurchaseOrder po = r.poId == null ? null : orders.findById(r.poId).orElse(null);
         if (po != null && !po.isReceivable()) throw new StockException("PO " + po.number + " is " + po.status.toLowerCase() + " and can't be received against.");
         Map<Long, PurchaseOrderLine> poLines = new HashMap<>();
         if (po != null) for (PurchaseOrderLine l : orderLines.findByPoIdOrderBySortOrderAscIdAsc(po.id)) poLines.put(l.id, l);
+        for (ReceiptLineInput l : use) if (l.materialId() == null) {
+            PurchaseOrderLine pl = l.poLineId() == null ? null : poLines.get(l.poLineId());
+            if (!l.isNew() || pl == null) throw new StockException(pl == null ? "Choose the material of every item with a quantity." : "Choose the material for \"" + pl.description + "\", or \"New item\" to add it to the list.");
+        }
         r.number = nextNumber("inv_stock_receipt", "RR");
         r.createdBy = by;
         if (po != null) r.supplierId = po.supplierId;
@@ -315,22 +321,43 @@ public class InventoryService {
         boolean pricesInclVat = po != null && po.pricesIncludeVat(po.supplierId == null ? null : supplierRepo.findById(po.supplierId).orElse(null));
         for (ReceiptLineInput in : use) {
             PurchaseOrderLine pl = in.poLineId() == null ? null : poLines.get(in.poLineId());
+            Long materialId = in.materialId();
+            if (materialId == null) {
+                materialId = materialFor(pl, r.officeId).id;
+                pl.materialId = materialId; // the next delivery of this PO goes to the same material
+            }
             BigDecimal cost = in.unitCost() != null ? in.unitCost() : (pl != null ? pl.unitPrice : BigDecimal.ZERO);
             if (vatRegistered && po != null && pricesInclVat) cost = cost.divide(VAT_DIVISOR, 4, RoundingMode.HALF_UP);
             total = total.add(cost.multiply(in.qty()));
             StockReceiptLine l = new StockReceiptLine();
-            l.receiptId = r.id; l.poLineId = pl == null ? null : pl.id; l.materialId = in.materialId(); l.qty = in.qty(); l.unitCost = cost;
+            l.receiptId = r.id; l.poLineId = pl == null ? null : pl.id; l.materialId = materialId; l.qty = in.qty(); l.unitCost = cost;
             // Deliveries go into stock; a job order is charged when materials are issued to it.
-            StockMovement mv = move(in.materialId(), in.qty(), cost, "RECEIPT", r.receivedOn, r.number, null, po == null ? null : "PO " + po.number, by,
+            StockMovement mv = move(materialId, in.qty(), cost, "RECEIPT", r.receivedOn, r.number, null, po == null ? null : "PO " + po.number, by,
                     new Place(r.officeId, null, in.brand(), r.supplierId, null));
             l.brand = in.brand() == null || in.brand().isBlank() ? null : Forms.cut(in.brand(), 80); l.movementId = mv.id; l.batches = mv.batches;
             receiptLines.save(l);
             if (pl != null) { pl.receivedQty = pl.receivedQty.add(in.qty()); orderLines.save(pl); }
-            recordPrice(in.materialId(), null, r.supplierId, cost, null, r.receivedOn, "RECEIPT", r.number, by);
+            recordPrice(materialId, null, r.supplierId, cost, null, r.receivedOn, "RECEIPT", r.number, by);
         }
         if (po != null) refreshPoStatus(po);
         publish(new StockEvent("RECEIPT", r.id, r.number, r.receivedOn, null, r.supplierId, total.setScale(2, RoundingMode.HALF_UP), 1, null, by));
         return r;
+    }
+
+    /** The active material with the same name and unit as a typed PO item, if there is one. */
+    public Optional<Material> sameMaterial(List<Material> list, String name, String unit) {
+        String n = plainName(name), u = plainName(unit);
+        return list.stream().filter(m -> plainName(m.name).equals(n) && plainName(m.unit).equals(u)).findFirst();
+    }
+    private static String plainName(String s) { return s == null ? "" : s.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT); }
+
+    /** Adds a special-order item to the material list with the next MAT number, unless it is already there. */
+    private Material materialFor(PurchaseOrderLine pl, Long officeId) {
+        return sameMaterial(materials.findByActiveTrueOrderByNameAsc(), pl.description, pl.unit).orElseGet(() -> {
+            Material m = new Material();
+            m.code = nextMaterialCode(); m.name = pl.description.trim().replaceAll("\\s+", " "); m.unit = pl.unit; m.officeId = officeId == null ? mainPlace() : officeId;
+            return materials.saveAndFlush(m);
+        });
     }
 
     /** Takes a delivery back out of stock (wrong entry). Fails if the stock has already been used. */
