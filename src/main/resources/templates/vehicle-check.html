@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vehicle checklist')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area content-narrow" th:fragment="page" data-section="Vehicles" data-title="Vehicle checklist">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/Vehicles}">Vehicle checklist</a> › <span class="mono" th:text="${c.number}"></span></div><h1 class="page-title">Service vehicle checklist</h1>
+        <p class="page-sub" th:text="${(tool != null ? tool.tag + ' · ' + tool.name : 'Removed vehicle') + ' · ' + (c.out ? 'OUT' : 'IN') + ' · ' + #temporals.format(c.checkedOn, 'MMMM d, yyyy')}"></p></div>
+        <div class="page-actions no-print"><a class="btn btn-ghost" th:href="@{/Vehicles}"><i class="bi bi-arrow-left"></i>Vehicles</a><button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+          <form th:if="${canRemove}" class="d-inline" th:action="@{/Vehicles/check/{id}/remove(id=${c.id})}" method="post" data-confirm="Remove this checklist? This cannot be undone." data-confirm-ok="Remove" data-confirm-tone="danger"><button class="btn btn-ghost" type="submit"><i class="bi bi-trash"></i>Remove</button></form></div></div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <section class="panel mb-4">
+        <div class="panel-header"><h2 class="panel-title" th:text="${'Seq. no. ' + c.number}"></h2><span class="status" th:classappend="${c.badCount > 0} ? 'status-rejected' : 'status-accepted'" th:text="${c.badCount > 0 ? c.badCount + ' not OK' : 'All OK'}"></span></div>
+        <div class="table-wrap"><table class="data-table"><tbody>
+          <tr th:each="a : ${c.answers}"><td><span th:text="${a.item()}"></span><div class="cell-sub flag-red" th:unless="${#strings.isEmpty(a.note())}" th:text="${a.note()}"></div></td>
+            <td class="text-nowrap" style="width:130px"><span class="status" th:classappend="${a.result() == 'OK'} ? 'status-accepted' : (${a.result() == 'BAD'} ? 'status-rejected' : '')" th:text="${a.label()}"></span></td></tr>
+        </tbody></table></div>
+        <div class="panel-body border-top"><p class="pre-line" th:if="${c.notes}" th:text="${c.notes}"></p>
+          <dl class="meta-grid"><div><dt>Odometer</dt><dd th:text="${c.odometer != null ? #numbers.formatInteger(c.odometer, 1, 'COMMA') + ' km' : '—'}"></dd></div><div><dt>Office</dt><dd th:text="${place ?: '—'}"></dd></div></dl>
+          <div class="veh-signs"><div><img th:src="@{/Vehicles/check/{id}/signature(id=${c.id})}" alt="Driver's signature" /><b th:text="${c.driver}"></b><span>Driver's name and signature</span></div>
+            <div><b th:text="${c.checkedBy}"></b><span th:text="${'Checked by, ' + #temporals.format(c.recordedAt, 'MMM d, yyyy h:mm a')}"></span></div></div>
+          <div class="cell-sub">CBM-CD-024</div></div>
+      </section>
+      <section th:replace="~{fragments/files :: panel('VEHCHECK', ${c.id})}"></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

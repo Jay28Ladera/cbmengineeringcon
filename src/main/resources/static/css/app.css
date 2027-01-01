@@ -1682,3 +1682,10 @@ body:has(.pos) .report-fab { display: none; }
 .qa-scroll thead th { position: sticky; top: 0; z-index: 2; }
 .qa-save { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; border-top: 1px solid var(--steel-200); }
 @media print { .qa-project, .qa-remarks { min-width: 0; } .qa-full, .qa-paused > td, .qa-paid > td, .qa-flag { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .qa-table .cell-sub { font-size: 6.5pt; } }
+
+/* Vehicle checklist (vehicle-check.html) */
+.veh-signs { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px; align-items: end; margin: 18px 0 14px; }
+.veh-signs > div { text-align: center; }
+.veh-signs img { display: block; height: 62px; max-width: 100%; margin: 0 auto -6px; object-fit: contain; }
+.veh-signs b { display: block; padding-bottom: 2px; border-bottom: 1px solid var(--steel-600); }
+.veh-signs span { font-size: .76rem; color: var(--steel-600); }

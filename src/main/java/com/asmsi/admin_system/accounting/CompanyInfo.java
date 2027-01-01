@@ -26,13 +26,19 @@ public class CompanyInfo {
     public String getDocumentName() { return docName == null || docName.isBlank() ? "CBM Engineering" : docName; }
     public String getPayee() { return payableTo == null || payableTo.isBlank() ? name : payableTo; }
     /** The email on printed papers. */
-    public String getPrintEmail() { return email == null || email.isBlank() ? "cbelectromechanical@gmail.com / cbmengineering.office@gmail.com" : email.trim(); }
+    public String getPrintEmail() { String e = currentEmail(); return e == null ? "carlcbm@cbmengineeringcon.com / admincbm@cbmengineeringcon.com" : e; }
+    /** The saved email; the Gmail addresses used before count as not set. */
+    private String currentEmail() {
+        if (email == null || email.isBlank()) return null;
+        String e = email.toLowerCase(java.util.Locale.ROOT);
+        return e.contains("cbelectromechanical@") || e.contains("cbmengineering.office@") ? "carlcbm@cbmengineeringcon.com / admincbm@cbmengineeringcon.com" : email.trim();
+    }
     /** One line for emails to clients: address · phone · email · TIN. */
     public String getContactLine() {
         java.util.List<String> p = new java.util.ArrayList<>();
         if (address != null && !address.isBlank()) p.add(address.trim() + (zipCode == null || zipCode.isBlank() ? "" : " " + zipCode.trim()));
         if (phone != null && !phone.isBlank()) p.add("Tel. " + phone.trim());
-        if (email != null && !email.isBlank()) p.add(email.trim());
+        if (currentEmail() != null) p.add(currentEmail());
         if (website != null && !website.isBlank()) p.add(website.trim());
         if (tin != null && !tin.isBlank()) p.add("TIN " + tin.trim());
         return String.join(" · ", p);

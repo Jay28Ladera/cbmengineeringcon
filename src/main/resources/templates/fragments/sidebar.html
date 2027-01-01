@@ -150,6 +150,19 @@
         </div>
       </li>
 
+      <li class="sidebar-group" th:if="${access.contains('INVENTORY') and (navOff == null or !navOff.contains('/Vehicles') or !navOff.contains('/Vehicles/Repairs'))}">
+        <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmVehicles"
+                title="Vehicles" aria-controls="cbmVehicles" th:attr="aria-expanded=${#arrays.contains({'vehicles','vehicle-repairs'}, activePage)}">
+          <i class="bi bi-truck"></i><span class="sidebar-text">Vehicles</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>
+        </button>
+        <div id="cbmVehicles" class="collapse sidebar-submenu" th:classappend="${#arrays.contains({'vehicles','vehicle-repairs'}, activePage)} ? ' show'">
+          <ul>
+            <li th:if="${(navOff == null or !navOff.contains('/Vehicles'))}"><a th:href="@{/Vehicles}" class="sidebar-link" th:classappend="${activePage == 'vehicles'} ? ' active'"><span class="sidebar-text">Vehicle Checklist</span></a></li>
+            <li th:if="${(navOff == null or !navOff.contains('/Vehicles/Repairs'))}"><a th:href="@{/Vehicles/Repairs}" class="sidebar-link" th:classappend="${activePage == 'vehicle-repairs'} ? ' active'"><span class="sidebar-text">Repairs &amp; Expenses</span></a></li>
+          </ul>
+        </div>
+      </li>
+
       <li class="sidebar-group" th:if="${access.contains('POS')}" th:with="posLead=${isAdmin or (myFlow != null and myFlow.contains('POS_SUPERVISE'))},posOpen=${activePage != null and #strings.startsWith(activePage, 'pos-')}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmPos" title="Store POS" aria-controls="cbmPos" th:attr="aria-expanded=${posOpen}">
           <i class="bi bi-shop"></i><span class="sidebar-text">Store POS</span><i class="bi bi-chevron-down toggle-arrow sidebar-text"></i>

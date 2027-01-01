@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Repairs and expenses')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Vehicles" data-title="Repairs and expenses">
+      <div class="page-header"><div><div class="page-eyebrow">Vehicles</div><h1 class="page-title">Repairs &amp; expenses</h1><p class="page-sub">What was spent on every vehicle. Click one for its whole history.</p></div>
+        <form class="d-flex gap-2 no-print" method="get" th:action="@{/Vehicles/Repairs}"><select name="year" class="form-select" aria-label="Year"><option th:each="y : ${years}" th:value="${y}" th:text="${y}" th:selected="${y == year}"></option></select><button class="btn btn-outline" type="submit">Show</button><button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></form></div>
+      <div class="kpi-grid mb-3">
+        <div class="kpi accent"><div class="kpi-label" th:text="${'Spent in ' + year}"></div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(inYear, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">parts, labor and other</div></div>
+        <div class="kpi"><div class="kpi-label">Spent in all</div><div class="kpi-value" th:text="${'₱' + #numbers.formatDecimal(all, 1, 'COMMA', 2, 'POINT')}"></div><div class="kpi-note">since the first record</div></div>
+        <div class="kpi" th:classappend="${openCount > 0} ? ' kpi-warn'"><div class="kpi-label">Being repaired</div><div class="kpi-value" th:text="${openCount}">0</div><div class="kpi-note">no finish date yet</div></div>
+      </div>
+      <section class="panel"><div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+        <thead><tr><th>Vehicle</th><th class="num">Repairs</th><th>Last repair</th><th class="money" th:text="${'In ' + year}"></th><th class="money">In all</th></tr></thead>
+        <tbody><tr th:each="r : ${rows}" class="row-link" th:attr="data-href=@{/Vehicles/Repairs/{id}(id=${r.tool().id})}"><td><a class="mono fw-semibold" th:href="@{/Vehicles/Repairs/{id}(id=${r.tool().id})}" th:text="${r.tool().tag}"></a><div th:text="${r.tool().name}"></div><span class="status status-tool-maintenance" th:if="${r.open()}">In maintenance</span></td>
+          <td class="num" th:text="${r.count()}"></td><td class="text-nowrap" th:text="${r.last() != null ? #temporals.format(r.last(), 'MMM d, yyyy') : 'None yet'}"></td><td class="money fw-semibold" th:text="${#numbers.formatDecimal(r.year(), 1, 'COMMA', 2, 'POINT')}"></td><td class="money" th:text="${#numbers.formatDecimal(r.all(), 1, 'COMMA', 2, 'POINT')}"></td></tr></tbody>
+      </table></div><div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-wrench"></i></div><h3>No vehicles yet</h3><p>Add them in Vehicle Checklist, or set the category of a tool to Vehicles.</p></div></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

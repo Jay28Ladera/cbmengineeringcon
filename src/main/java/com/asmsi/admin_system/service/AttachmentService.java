@@ -35,6 +35,8 @@ public class AttachmentService {
         TAXFORM("BIR 2307 to give", AccessModule.ACCOUNTING, "/Accounting/Bir", "Signed 2307", "Proof of receipt", "Other"),
         LOAN("Loan or cash advance", AccessModule.HR, "/HR/Loans", "Signed request", "Proof of release", "Other"),
         ISSUANCE("Stock issuance", AccessModule.INVENTORY, "/Inventory/StockIssuance/%d", "Signed slip", "Photo", "Other"),
+        VEHCHECK("Vehicle checklist", AccessModule.INVENTORY, "/Vehicles/check/%d", "Photo", "Other"),
+        REPAIR("Vehicle repair", AccessModule.INVENTORY, "/Vehicles/Repairs", "Official receipt", "Photo", "Other"),
         BILLREQ("Billing request", AccessModule.IMPLEMENTATION, "/JobOrders", "Billing letter", "Signed by the client"),
         BILLING("Client billing", AccessModule.ACCOUNTING, "/Accounting/Billing/%d", "Report to client", "Accomplishment report", "Signed copy", "Other"),
         VOUCHER("Payment voucher", AccessModule.ACCOUNTING, "/Accounting/Payments/%d", "Invoice", "Official receipt", "Signed 2307", "Other"),

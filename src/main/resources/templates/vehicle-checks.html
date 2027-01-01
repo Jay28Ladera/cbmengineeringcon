@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('All vehicle checklists')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Vehicles" data-title="All vehicle checklists">
+      <div class="page-header"><div><div class="page-eyebrow"><a th:href="@{/Vehicles}">Vehicle checklist</a></div><h1 class="page-title">All checklists</h1></div>
+        <form class="d-flex flex-wrap gap-2 no-print" method="get" th:action="@{/Vehicles/checks}"><select name="vehicle" class="form-select" style="width:auto" aria-label="Vehicle"><option value="">All vehicles</option><option th:each="v : ${vehicles}" th:value="${v.id}" th:text="${v.tag + ' · ' + v.name}" th:selected="${vehicle == v.id}"></option></select>
+          <input type="date" name="from" class="form-control" style="width:auto" th:value="${from}" aria-label="From" /><input type="date" name="to" class="form-control" style="width:auto" th:value="${to}" aria-label="To" /><button class="btn btn-outline" type="submit">Show</button><button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button></form></div>
+      <section class="panel"><div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+        <thead><tr><th>No.</th><th>Date</th><th>Vehicle</th><th></th><th>Driver</th><th>Checked by</th><th class="num">Odometer</th><th>Not OK</th></tr></thead>
+        <tbody><tr th:each="c : ${rows}" th:with="t=${toolMap[c.toolId]}">
+          <td><a class="mono" th:href="@{/Vehicles/check/{id}(id=${c.id})}" th:text="${c.number}"></a></td><td class="text-nowrap" th:text="${#temporals.format(c.checkedOn, 'MMM d, yyyy')}"></td>
+          <td><span th:text="${t != null ? t.tag + ' · ' + t.name : 'Removed vehicle'}"></span><div class="cell-sub" th:if="${c.officeId != null and placeMap[c.officeId] != null}" th:text="${placeMap[c.officeId].name}"></div></td><td th:text="${c.out ? 'Out' : 'In'}"></td><td th:text="${c.driver}"></td><td th:text="${c.checkedBy}"></td>
+          <td class="num" th:text="${c.odometer != null ? #numbers.formatInteger(c.odometer, 1, 'COMMA') : '—'}"></td>
+          <td class="cell-wrap"><span th:if="${c.badCount == 0}" class="text-muted">All OK</span><div class="small flag-red" th:each="b : ${c.bad}" th:text="${b.item() + (#strings.isEmpty(b.note()) ? '' : ': ' + b.note())}"></div></td></tr></tbody>
+      </table></div><p class="panel-body small text-muted mb-0" th:if="${full}">Showing the latest 300. Choose shorter dates to see the rest.</p>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><h3>No checklists in these dates</h3></div></section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

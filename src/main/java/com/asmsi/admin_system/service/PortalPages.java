@@ -37,6 +37,8 @@ public final class PortalPages {
         add("/Inventory/WarehouseReport", "Warehouse Report");
         add("/Inventory/StockAdjustment", "Stock Adjustment");
         add("/Inventory/ToolsAndEquipments", "Tools & Equipment");
+        add("/Vehicles", "Vehicle Checklist");
+        add("/Vehicles/Repairs", "Vehicle Repairs & Expenses");
         add("/POS/Shifts", "Shifts");
         add("/POS/Sales", "Sales");
         add("/POS/Customers", "Customers");

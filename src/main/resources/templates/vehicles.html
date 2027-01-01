@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Vehicle checklist')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="Vehicles" data-title="Vehicle checklist">
+      <div class="page-header">
+        <div><div class="page-eyebrow">Vehicles</div><h1 class="page-title">Vehicle checklist</h1><p class="page-sub">Checked by the guard or the warehouse every time a service vehicle leaves and comes back.</p></div>
+        <div class="page-actions"><a class="btn btn-ghost" th:href="@{/Vehicles/checks}"><i class="bi bi-clock-history"></i>All checklists</a>
+          <button class="btn btn-outline" type="button" data-fill="vehDialog"><i class="bi bi-plus-lg"></i>Add vehicle</button>
+          <a class="btn btn-primary" th:href="@{/Vehicles/check}"><i class="bi bi-clipboard-check"></i>New checklist</a></div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="kpi-grid mb-3">
+        <div class="kpi"><div class="kpi-label">Checked today<i class="bi bi-clipboard-check"></i></div><div class="kpi-value" th:text="${todayCount}">0</div><div class="kpi-note" th:text="${'of ' + #lists.size(rows) + (#lists.size(rows) == 1 ? ' vehicle' : ' vehicles')}"></div></div>
+        <div class="kpi"><div class="kpi-label">Out now<i class="bi bi-truck"></i></div><div class="kpi-value" th:text="${outCount}">0</div><div class="kpi-note">not yet checked in</div></div>
+        <div class="kpi" th:classappend="${badCount > 0} ? ' kpi-warn'"><div class="kpi-label">With something not OK<i class="bi bi-exclamation-triangle"></i></div><div class="kpi-value" th:text="${badCount}">0</div><div class="kpi-note">on the last checklist</div></div>
+        <div class="kpi" th:classappend="${repairCount > 0} ? ' kpi-warn'"><div class="kpi-label">In maintenance<i class="bi bi-wrench"></i></div><div class="kpi-value" th:text="${repairCount}">0</div><div class="kpi-note">being repaired</div></div>
+      </div>
+      <section class="panel">
+        <div class="panel-header"><h2 class="panel-title"><i class="bi bi-truck"></i>Service vehicles <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table">
+          <thead><tr><th>Vehicle</th><th>Office</th><th>Last checklist</th><th>Driver</th><th>Not OK</th><th></th></tr></thead>
+          <tbody><tr th:each="r : ${rows}" th:with="t=${r.tool()},c=${r.last()}">
+            <td><span class="mono fw-semibold" th:text="${t.tag}"></span><div th:text="${t.name}"></div><span class="status status-tool-maintenance" th:if="${r.repairing()}">In maintenance</span></td>
+            <td th:text="${t.officeId != null and placeMap[t.officeId] != null ? placeMap[t.officeId].name : '—'}"></td>
+            <td class="text-nowrap"><a th:if="${c}" th:href="@{/Vehicles/check/{id}(id=${c.id})}" th:text="${(c.out ? 'Out ' : 'In ') + (r.today() ? 'today' : #temporals.format(c.checkedOn, 'MMM d, yyyy'))}"></a><span th:unless="${c}">None yet</span><div class="cell-sub" th:if="${c}" th:text="${'by ' + c.checkedBy + ', ' + #temporals.format(c.recordedAt, 'h:mm a')}"></div></td>
+            <td th:text="${c != null ? c.driver : ''}"></td>
+            <td><th:block th:if="${c != null and c.badCount > 0}"><div class="small flag-red" th:each="b : ${c.bad}" th:text="${b.item() + (#strings.isEmpty(b.note()) ? '' : ': ' + b.note())}"></div></th:block><span th:if="${c != null and c.badCount == 0}" class="text-muted">All OK</span></td>
+            <td class="text-nowrap text-end"><a class="btn btn-sm btn-outline" th:if="${navOff == null or !navOff.contains('/Vehicles/Repairs')}" th:href="@{/Vehicles/Repairs/{id}(id=${t.id},check=${c != null and c.badCount > 0 ? c.id : null})}"><i class="bi bi-wrench"></i>Repairs</a>
+              <a class="btn btn-sm btn-primary" th:href="@{/Vehicles/check(vehicle=${t.id})}" th:text="${c != null and c.out ? 'Check in' : 'Check out'}"></a></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-truck"></i></div><h3>No vehicles yet</h3><p>Click Add vehicle. A vehicle already in Tools &amp; Equipment shows here when its category is Vehicles.</p></div>
+      </section>
+      <dialog class="app-dialog app-dialog-sm" id="vehDialog" aria-labelledby="vhTitle">
+        <form th:action="@{/Vehicles/add}" method="post">
+          <header class="dialog-header"><div><h2 id="vhTitle">Add vehicle</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="vehDialog"><i class="bi bi-x-lg"></i></button></header>
+          <div class="dialog-body">
+            <div class="mb-3"><label class="form-label" for="vh1">Plate no. <span class="req">*</span></label><input id="vh1" name="tag" class="form-control mono" maxlength="40" required /></div>
+            <div class="mb-3"><label class="form-label" for="vh2">Name <span class="req">*</span></label><input id="vh2" name="name" class="form-control" maxlength="160" placeholder="e.g. JMC service" required /></div>
+            <div class="mb-3"><label class="form-label" for="vh3">Brand / model</label><input id="vh3" name="brandModel" class="form-control" maxlength="120" /></div>
+            <div><label class="form-label" for="vh4">Office</label><select id="vh4" name="officeId" class="form-select"><option value="">Choose…</option><option th:each="p : ${places}" th:value="${p.id}" th:text="${p.name}"></option></select></div>
+          </div>
+          <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="vehDialog">Cancel</button><button type="submit" class="btn btn-primary">Add</button></footer>
+        </form>
+      </dialog>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
