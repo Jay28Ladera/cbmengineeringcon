@@ -558,25 +558,45 @@ public class InventoryController {
 
     // ================================================================ Tools & equipment
 
-    public record ToolRow(Tool tool, ToolIssue out, Lookups.JobRef job) {}
+    public record ToolOut(ToolIssue issue, Lookups.JobRef job) {}
+    public record ToolRow(Tool tool, List<ToolOut> outs, int available) {
+        public String status() { return "AVAILABLE".equals(tool.status) && available < 1 ? "MAINTENANCE" : tool.status; }
+        public boolean canIssue() { return "AVAILABLE".equals(tool.status) && available > 0; }
+    }
+
+    private int piecesOut(Long toolId) { return toolIssues.findByToolIdOrderByIdDesc(toolId).stream().filter(ToolIssue::isOut).mapToInt(ToolIssue::pieces).sum(); }
+    /** A set is "issued" only when nothing of it is left to issue. */
+    private static void refreshSet(Tool t, int out) {
+        boolean none = out > 0 && t.pieces() - out - t.inRepair() <= 0;
+        if (none && "AVAILABLE".equals(t.status)) t.status = "ISSUED";
+        else if (!none && "ISSUED".equals(t.status)) t.status = "AVAILABLE";
+    }
+    /** A whole number of pieces, or null when it is not one. */
+    private static Integer pieces(String s) {
+        BigDecimal n = num(s);
+        try { return n == null || n.signum() < 0 || n.compareTo(BigDecimal.valueOf(1_000_000)) > 0 ? null : n.intValueExact(); } catch (ArithmeticException e) { return null; }
+    }
 
     @GetMapping("/ToolsAndEquipments")
     @Transactional(readOnly = true)
     public String tools(@RequestParam(required = false) Long history, Model model) {
-        Map<Long, ToolIssue> out = new HashMap<>();
-        for (ToolIssue t : toolIssues.findByReturnedOnIsNull()) out.put(t.toolId, t);
         Map<Long, Lookups.JobRef> jobs = lookups.jobMap();
+        Map<Long, List<ToolOut>> out = new HashMap<>();
+        for (ToolIssue t : toolIssues.findByReturnedOnIsNull().stream().sorted(Comparator.comparing(x -> x.id)).toList()) out.computeIfAbsent(t.toolId, k -> new ArrayList<>()).add(new ToolOut(t, jobs.get(t.jobOrderId)));
         List<ToolRow> rows = new ArrayList<>();
-        int issued = 0, overdue = 0, due = 0;
+        int issued = 0, overdue = 0, due = 0, pieces = 0;
         for (Tool t : tools.findAllByOrderByTagAsc()) {
-            ToolIssue o = out.get(t.id);
-            rows.add(new ToolRow(t, o, o == null ? null : jobs.get(o.jobOrderId)));
-            if (o != null) { issued++; if (o.isOverdue()) overdue++; }
+            List<ToolOut> o = out.getOrDefault(t.id, List.of());
+            int n = o.stream().mapToInt(x -> x.issue().pieces()).sum();
+            rows.add(new ToolRow(t, o, Math.max(0, t.pieces() - n - t.inRepair())));
+            issued += n; if (!"RETIRED".equals(t.status)) pieces += t.pieces();
+            for (ToolOut x : o) if (x.issue().isOverdue()) overdue++;
             if (t.isMaintenanceDue()) due++;
         }
         model.addAttribute("rows", rows);
         model.addAttribute("places", offices.findByActiveTrueOrderBySortOrderAscIdAsc());
         model.addAttribute("placeMap", offices.byId());
+        model.addAttribute("pieceCount", pieces);
         model.addAttribute("issuedCount", issued);
         model.addAttribute("overdueCount", overdue);
         model.addAttribute("maintenanceCount", due);
@@ -599,16 +619,29 @@ public class InventoryController {
                            @RequestParam(required = false) String serialNumber, @RequestParam(required = false) String purchaseDate,
                            @RequestParam(required = false) String cost, @RequestParam(required = false) String condition,
                            @RequestParam(required = false) String location, @RequestParam(required = false) String nextMaintenance,
-                           @RequestParam(required = false) String status, @RequestParam(required = false) String notes, @RequestParam(required = false) String officeId, RedirectAttributes ra) {
+                           @RequestParam(required = false) String status, @RequestParam(required = false) String notes, @RequestParam(required = false) String officeId,
+                           @RequestParam(required = false) String quantity, @RequestParam(required = false) String repairQty, RedirectAttributes ra) {
         if (blank(tag) || blank(name)) { ra.addFlashAttribute("error", "Enter the asset tag and the name."); return "redirect:/Inventory/ToolsAndEquipments"; }
-        Tool t = id == null ? new Tool() : tools.findById(id).orElse(null);
+        Tool t = id == null ? new Tool() : tools.lockById(id).orElse(null);
         if (t == null) return "redirect:/Inventory/ToolsAndEquipments";
         String tg = cut(tag, 40).toUpperCase();
         if (!tg.equals(t.tag) && tools.existsByTag(tg)) { ra.addFlashAttribute("error", "Asset tag " + tg + " is already used."); return "redirect:/Inventory/ToolsAndEquipments"; }
+        if (status == null) status = ""; // not sent while everything is out
+        if (condition == null) condition = "";
+        int out = id == null ? 0 : piecesOut(id);
+        Integer qty = blank(quantity) ? Integer.valueOf(t.pieces()) : pieces(quantity), rep = blank(repairQty) ? Integer.valueOf(0) : pieces(repairQty);
+        String bad = qty == null || qty < 1 ? "Enter the quantity as a whole number, 1 or more."
+                : rep == null ? "Enter the pieces in repair as a whole number."
+                : qty > 1 && out + rep > qty ? "The quantity can't be less than what is out (" + out + ") and in repair (" + rep + ")."
+                : qty < out ? "The quantity can't be less than what is out (" + out + ")."
+                : t.isSet() && out > 0 && List.of("MAINTENANCE", "RETIRED").contains(status) && !status.equals(t.status) ? out + " of " + tg + " are still out. Return them first, or enter the pieces in repair." : null;
+        if (bad != null) { ra.addFlashAttribute("error", bad); return "redirect:/Inventory/ToolsAndEquipments"; }
+        t.quantity = qty; t.repairQty = qty > 1 && rep > 0 ? rep : null;
         t.tag = tg; t.name = cut(name, 160); t.category = cut(category, 80); t.brandModel = cut(brandModel, 120); t.serialNumber = cut(serialNumber, 80);
         t.purchaseDate = date(purchaseDate); t.cost = num(cost); t.officeId = Forms.id(officeId); t.location = cut(location, 120); t.nextMaintenance = date(nextMaintenance); t.notes = cut(notes, 600);
         if (List.of("GOOD", "FAIR", "NEEDS_REPAIR").contains(condition)) t.condition = condition;
         if (!"ISSUED".equals(t.status) && List.of("AVAILABLE", "MAINTENANCE", "RETIRED").contains(status)) t.status = status;
+        refreshSet(t, out);
         tools.save(t);
         ra.addFlashAttribute("success", (id == null ? "Added " : "Saved ") + t.tag + " " + t.name + ".");
         return "redirect:/Inventory/ToolsAndEquipments";
@@ -618,36 +651,60 @@ public class InventoryController {
     @Transactional
     public String issueTool(@PathVariable Long id, @RequestParam(required = false) String employeeId, @RequestParam(required = false) String issuedTo,
                             @RequestParam(required = false) String jobOrderId, @RequestParam(required = false) String issuedOn,
-                            @RequestParam(required = false) String expectedReturn, @RequestParam(required = false) String notes, RedirectAttributes ra) {
-        Tool t = tools.findById(id).orElse(null);
+                            @RequestParam(required = false) String expectedReturn, @RequestParam(required = false) String notes,
+                            @RequestParam(required = false) String qty, RedirectAttributes ra) {
+        Tool t = tools.lockById(id).orElse(null);
         if (t == null) return "redirect:/Inventory/ToolsAndEquipments";
         if (!"AVAILABLE".equals(t.status)) { ra.addFlashAttribute("error", t.tag + " is " + t.status.toLowerCase().replace('_', ' ') + " and can't be issued."); return "redirect:/Inventory/ToolsAndEquipments"; }
+        int out = piecesOut(id), left = t.pieces() - out - t.inRepair();
+        Integer q = blank(qty) ? Integer.valueOf(1) : pieces(qty);
+        if (q == null || q < 1) { ra.addFlashAttribute("error", "Enter how many pieces, as a whole number."); return "redirect:/Inventory/ToolsAndEquipments"; }
+        if (q > left) { ra.addFlashAttribute("error", "Only " + Math.max(0, left) + " of " + t.tag + " " + t.name + " can be issued."); return "redirect:/Inventory/ToolsAndEquipments"; }
         Long eid = Forms.id(employeeId);
         String who = eid != null ? employees.findById(eid).map(Employee::getFullName).orElse(null) : cut(issuedTo, 160);
         if (blank(who)) { ra.addFlashAttribute("error", "Choose who receives it."); return "redirect:/Inventory/ToolsAndEquipments"; }
         ToolIssue ti = new ToolIssue();
         ti.toolId = id; ti.employeeId = eid; ti.issuedTo = who; ti.jobOrderId = Forms.id(jobOrderId);
         ti.issuedOn = Optional.ofNullable(date(issuedOn)).orElse(LocalDate.now()); ti.expectedReturn = date(expectedReturn);
-        ti.notes = cut(notes, 300); ti.issuedBy = user();
+        ti.notes = cut(notes, 300); ti.issuedBy = user(); ti.qty = q;
         toolIssues.save(ti);
-        t.status = "ISSUED"; tools.save(t);
-        ra.addFlashAttribute("success", t.tag + " issued to " + who + ".");
+        refreshSet(t, out + q); tools.save(t);
+        ra.addFlashAttribute("success", (t.isSet() ? q + " of " : "") + t.tag + " issued to " + who + "." + (t.isSet() ? " " + (left - q) + " left." : ""));
         return "redirect:/Inventory/ToolsAndEquipments";
     }
 
     @PostMapping("/ToolsAndEquipments/{id}/return")
     @Transactional
     public String returnTool(@PathVariable Long id, @RequestParam(required = false) String returnedOn, @RequestParam(defaultValue = "GOOD") String condition,
-                             @RequestParam(required = false) String notes, RedirectAttributes ra) {
-        Tool t = tools.findById(id).orElse(null);
+                             @RequestParam(required = false) String notes, @RequestParam(required = false) String issueId,
+                             @RequestParam(required = false) String qty, RedirectAttributes ra) {
+        Tool t = tools.lockById(id).orElse(null);
         if (t == null) return "redirect:/Inventory/ToolsAndEquipments";
-        ToolIssue ti = toolIssues.findByToolIdOrderByIdDesc(id).stream().filter(ToolIssue::isOut).findFirst().orElse(null);
+        ToolIssue ti = toolIssues.findByToolIdOrderByIdDesc(id).stream().filter(x -> x.isOut() && (blank(issueId) || x.id.equals(Forms.id(issueId)))).findFirst().orElse(null);
         if (ti == null) { ra.addFlashAttribute("error", t.tag + " isn't checked out."); return "redirect:/Inventory/ToolsAndEquipments"; }
+        Integer q = blank(qty) ? Integer.valueOf(ti.pieces()) : pieces(qty);
+        if (q == null || q < 1 || q > ti.pieces()) { ra.addFlashAttribute("error", "Enter how many came back, from 1 to " + ti.pieces() + "."); return "redirect:/Inventory/ToolsAndEquipments"; }
+        int still = ti.pieces() - q;
+        if (still > 0) { // only some came back: they get their own returned record, the rest stays out
+            ti.qty = still; toolIssues.save(ti);
+            ToolIssue b = new ToolIssue();
+            b.toolId = ti.toolId; b.employeeId = ti.employeeId; b.issuedTo = ti.issuedTo; b.jobOrderId = ti.jobOrderId; b.issuedOn = ti.issuedOn;
+            b.expectedReturn = ti.expectedReturn; b.notes = ti.notes; b.issuedBy = ti.issuedBy; b.createdAt = ti.createdAt; b.qty = q;
+            ti = b;
+        }
         ti.returnedOn = Optional.ofNullable(date(returnedOn)).orElse(LocalDate.now());
         ti.returnCondition = List.of("GOOD", "FAIR", "NEEDS_REPAIR").contains(condition) ? condition : "GOOD";
         if (!blank(notes)) ti.notes = cut((ti.notes == null ? "" : ti.notes + " · ") + "Return: " + notes.trim(), 300);
         ti.receivedBy = user();
-        toolIssues.save(ti);
+        toolIssues.saveAndFlush(ti);
+        if (t.isSet()) {
+            boolean broken = "NEEDS_REPAIR".equals(ti.returnCondition);
+            if (broken) t.repairQty = t.inRepair() + q;
+            refreshSet(t, piecesOut(id));
+            tools.save(t);
+            ra.addFlashAttribute("success", q + " of " + t.tag + " returned" + (broken ? " and set to repair" : "") + "." + (still > 0 ? " " + still + " still with " + ti.issuedTo + "." : ""));
+            return "redirect:/Inventory/ToolsAndEquipments";
+        }
         t.condition = ti.returnCondition;
         t.status = "NEEDS_REPAIR".equals(ti.returnCondition) ? "MAINTENANCE" : "AVAILABLE";
         tools.save(t);

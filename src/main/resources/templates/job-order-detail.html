@@ -540,7 +540,7 @@
               <h3 class="jo-sub">Tools on this job</h3>
               <table class="data-table"><tbody>
                 <tr th:each="t : ${mat.toolsOut()}">
-                  <td><span class="mono" th:text="${t.tool() != null ? t.tool().tag : ''}"></span> <span th:text="${t.tool() != null ? t.tool().name : ''}"></span><div class="cell-sub" th:text="${'With ' + t.issue().issuedTo + ' since ' + #temporals.format(t.issue().issuedOn, 'MMM d')}"></div></td>
+                  <td><span class="mono" th:text="${t.tool() != null ? t.tool().tag : ''}"></span> <span th:text="${(t.tool() != null ? t.tool().name : '') + (t.issue().pieces() > 1 ? ' × ' + t.issue().pieces() : '')}"></span><div class="cell-sub" th:text="${'With ' + t.issue().issuedTo + ' since ' + #temporals.format(t.issue().issuedOn, 'MMM d')}"></div></td>
                 </tr>
               </tbody></table>
             </th:block>

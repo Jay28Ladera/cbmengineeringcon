@@ -19,6 +19,9 @@ public class ToolIssue {
     @Column(length = 300) public String notes;
     @Column(name = "issued_by", length = 120) public String issuedBy;
     @Column(name = "received_by", length = 120) public String receivedBy;
+    /** Pieces out; empty means 1. When only some come back, they are split off as a returned record of their own. */
+    @Column(name = "qty") public Integer qty;
+    public int pieces() { return qty == null || qty < 1 ? 1 : qty; }
     @Column(name = "created_at") public LocalDateTime createdAt = LocalDateTime.now();
     public Long getId() { return id; }
     public boolean isOut() { return returnedOn == null; }

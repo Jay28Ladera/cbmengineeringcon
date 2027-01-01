@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** A tool or piece of equipment tracked one by one (by asset tag), not by quantity. */
+/** A tool or piece of equipment with its asset tag: one piece, or a set of the same pieces counted by quantity (62 scaffolding frames). */
 @Entity @Table(name = "inv_tool")
 public class Tool {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) public Long id;
@@ -25,6 +25,13 @@ public class Tool {
     @Column(length = 120) public String location;
     @Column(name = "next_maintenance") public LocalDate nextMaintenance;
     @Column(length = 600) public String notes;
+    /** How many pieces are under this tag; empty means 1. */
+    @Column(name = "quantity") public Integer quantity;
+    /** Of a set: how many pieces are being repaired. */
+    @Column(name = "repair_qty") public Integer repairQty;
+    public int pieces() { return quantity == null || quantity < 1 ? 1 : quantity; }
+    public int inRepair() { return repairQty == null ? 0 : repairQty; }
+    public boolean isSet() { return pieces() > 1; }
     @Column(name = "created_at") public LocalDateTime createdAt = LocalDateTime.now();
     public Long getId() { return id; }
     public boolean isMaintenanceDue() { return nextMaintenance != null && !nextMaintenance.isAfter(LocalDate.now().plusDays(7)) && !"RETIRED".equals(status); }
