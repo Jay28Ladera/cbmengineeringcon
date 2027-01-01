@@ -360,6 +360,28 @@ public class InventoryService {
         });
     }
 
+    /**
+     * Removes a material added by mistake or as a test. Only when nothing real happened to it: none on hand, every delivery and
+     * issuance of it voided, never adjusted or moved. Voided papers keep their number; requests, canvasses, POs and quotations keep the typed description.
+     */
+    @Transactional
+    public Material deleteMaterial(Long id) {
+        Material m = materials.lockById(id).orElseThrow(() -> new StockException("That material no longer exists."));
+        List<String> live = new ArrayList<>(jdbc.queryForList("select distinct r.number from inv_stock_receipt r join inv_stock_receipt_line l on l.receipt_id = r.id where l.material_id = ? and r.voided = false order by r.number", String.class, id));
+        live.addAll(jdbc.queryForList("select distinct i.number from inv_stock_issue i join inv_stock_issue_line l on l.issue_id = i.id where l.material_id = ? and i.voided = false order by i.number", String.class, id));
+        if (!live.isEmpty()) throw new StockException("Void " + String.join(", ", live.subList(0, Math.min(5, live.size()))) + (live.size() > 5 ? " and " + (live.size() - 5) + " more" : "") + " first, then delete " + m.code + ".");
+        Long other = jdbc.queryForObject("select count(*) from inv_stock_movement where material_id = ? and kind not in ('RECEIPT', 'ISSUE', 'VOID')", Long.class, id);
+        if (m.onHand.signum() != 0 || (other != null && other > 0)) throw new StockException(m.code + " has an opening stock, adjustment or transfer, so its history must stay. Edit it and turn off Active to hide it instead.");
+        for (String t : new String[]{"pur_purchase_order_line", "pur_canvass_item", "pur_material_request_item"}) jdbc.update("update " + t + " set material_id = null where material_id = ?", id);
+        jdbc.update("update quotation_line_items set material_id = null, batch_id = null where material_id = ?", id);
+        jdbc.update("delete from pur_market_price where material_id = ?", id);
+        jdbc.update("delete from inv_batch_take where movement_id in (select id from inv_stock_movement where material_id = ?)", id);
+        jdbc.update("delete from inv_stock_movement where material_id = ?", id);
+        jdbc.update("delete from inv_batch where material_id = ?", id);
+        materials.delete(m);
+        return m;
+    }
+
     /** Takes a delivery back out of stock (wrong entry). Fails if the stock has already been used. */
     @Transactional
     public void voidReceipt(StockReceipt r, String reason, String by) {

@@ -24,7 +24,7 @@
         <div class="table-wrap"><table class="data-table">
           <thead><tr><th>Material</th><th>Batch</th><th class="num">Qty</th><th class="money">Unit price</th><th class="money">Amount</th></tr></thead>
           <tbody><tr th:each="l : ${lines}" th:with="m=${materialMap[l.materialId]}">
-            <td><a th:href="@{/Inventory/Materials/{id}(id=${l.materialId})}" th:text="${m != null ? m.code + ' · ' + m.name : '?'}"></a></td>
+            <td><a th:if="${m != null}" th:href="@{/Inventory/Materials/{id}(id=${l.materialId})}" th:text="${m.code + ' · ' + m.name}"></a><span th:if="${m == null}" class="text-muted">Deleted material</span></td>
             <td class="small" th:text="${l.batches ?: '—'}"></td>
             <td class="num" th:text="${l.qty.stripTrailingZeros().toPlainString() + (m != null ? ' ' + m.unit : '')}"></td>
             <td class="money" th:text="${#numbers.formatDecimal(l.unitCost, 1, 'COMMA', 2, 'POINT')}"></td>

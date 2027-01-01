@@ -12,6 +12,7 @@
           <h1 class="page-title" th:text="${m.name}"></h1>
           <p class="page-sub"><span th:text="${category ?: 'No category'}"></span><span th:if="${m.location}" th:text="${' · ' + m.location}"></span><span th:unless="${m.active}" class="status status-rejected ms-2">Inactive</span></p></div>
         <div class="page-actions">
+          <form th:if="${isAdmin}" th:action="@{/Inventory/Materials/{id}/delete(id=${m.id})}" method="post" th:attr="data-confirm=${'Delete ' + m.code + ' ' + m.name + '? This cannot be undone. Only for items added by mistake or as a test.'}" data-confirm-tone="danger" data-confirm-ok="Delete"><button class="btn btn-ghost" type="submit"><i class="bi bi-trash"></i>Delete</button></form>
           <a class="btn btn-outline" th:href="@{/Purchasing/MarketPrices(material=${m.id})}"><i class="bi bi-graph-up"></i>Prices</a>
           <a class="btn btn-outline" th:href="@{/MaterialRequests/new(material=${m.id})}"><i class="bi bi-cart-plus"></i>Reorder</a>
           <a class="btn btn-outline" th:href="@{/Inventory/Transfers}"><i class="bi bi-arrow-left-right"></i>Transfer</a>

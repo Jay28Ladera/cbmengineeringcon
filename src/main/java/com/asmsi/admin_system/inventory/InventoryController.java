@@ -176,6 +176,16 @@ public class InventoryController {
         return "redirect:/Inventory/Materials";
     }
 
+    @PostMapping("/Materials/{id}/delete")
+    public String deleteMaterial(@PathVariable Long id, RedirectAttributes ra) {
+        var a = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (a == null || a.getAuthorities().stream().noneMatch(g -> com.asmsi.admin_system.service.AccessService.isAdminRole(g.getAuthority())))
+            throw new ResponseStatusException(org.springframework.http.HttpStatus.FORBIDDEN);
+        if (!materials.existsById(id)) return "redirect:/Inventory/Materials";
+        try { Material m = inventory.deleteMaterial(id); ra.addFlashAttribute("success", "Deleted " + m.code + " " + m.name + "."); return "redirect:/Inventory/Materials"; }
+        catch (InventoryService.StockException ex) { ra.addFlashAttribute("error", "Can't delete: " + ex.getMessage()); return "redirect:/Inventory/Materials/" + id; }
+    }
+
     public record CardRow(StockMovement move, Lookups.JobRef job) {}
 
     @GetMapping("/Materials/{id}")
