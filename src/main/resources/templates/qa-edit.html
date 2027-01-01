@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Update QA Monitoring')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="QA" data-title="Update QA Monitoring">
+      <div class="page-header">
+        <div><div class="page-eyebrow"><a th:href="@{/QA}">QA monitoring</a></div><h1 class="page-title" th:text="${'Update for ' + #temporals.format(today, 'MMMM d, yyyy')}"></h1><p class="page-sub">Change only what moved. Leave a trade empty or type X when it is not part of the project. Billed and received come from Accounting.</p></div>
+      </div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <form th:action="@{/QA/edit}" method="post" th:unless="${#lists.isEmpty(rows)}">
+        <section class="panel">
+          <div class="table-wrap qa-scroll"><table class="data-table qa-edit" id="qaEdit">
+            <thead><tr><th>Project</th><th>Mech. %</th><th>Civil %</th><th>Ducts %</th><th>Progress %</th><th>Submitted %</th><th>Started, turnover</th><th>Remarks</th></tr></thead>
+            <tbody><tr th:each="e : ${rows}" th:with="id=${e.row().job().id()},n=${e.row().job().number()}">
+              <td class="qa-project"><input type="hidden" name="job" th:value="${id}" /><input type="hidden" th:name="${'was_' + id}" th:value="${e.was()}" />
+                <span class="mono fw-semibold" th:text="${n}"></span><div th:text="${e.row().job().project()}"></div><div class="cell-sub" th:if="${e.row().sitePct() != null}" th:text="${'Site report ' + #temporals.format(e.row().siteOn(), 'MMM d') + ': ' + e.row().sitePct() + '%'}"></div></td>
+              <td th:each="f : ${ {'mech','civil','ducts','overall','submitted'} }"><input class="form-control form-control-sm qa-pct" inputmode="decimal" maxlength="7" th:name="${f + '_' + id}" th:value="${e.v().get(f)}" th:aria-label="${n + ' ' + f}" th:placeholder="${f == 'mech' or f == 'civil' or f == 'ducts' ? 'X' : ''}" /></td>
+              <td><label class="qa-date" th:each="f : ${ {'started','turnover'} }"><span th:text="${f == 'started' ? 'Start' : 'Turn.'}"></span><input type="date" class="form-control form-control-sm" th:name="${f + '_' + id}" th:value="${e.v().get(f)}" th:aria-label="${n + ' ' + f}" /></label></td>
+              <td><input class="form-control form-control-sm qa-note" maxlength="500" th:name="${'remarks_' + id}" th:value="${e.v().get('remarks')}" th:aria-label="${n + ' remarks'}" /></td></tr></tbody>
+          </table></div>
+          <div class="panel-body qa-save"><label class="form-check mb-0"><input class="form-check-input" type="checkbox" name="checkedAll" value="true" th:checked="${checkedAll}" /> I checked every project today, also those without a change</label>
+            <div class="d-flex gap-2"><a class="btn btn-ghost" th:href="@{/QA}">Cancel</a><button class="btn btn-primary" type="submit"><i class="bi bi-check-lg"></i>Save</button></div></div>
+        </section>
+      </form>
+      <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><h3>No projects yet</h3><p>Job orders show here as soon as they are created.</p></div>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

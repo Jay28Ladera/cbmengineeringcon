@@ -20,6 +20,14 @@ public interface SiteReportRepository extends JpaRepository<SiteReport, Long> {
             + " and (:issues = false or (r.issues is not null and r.issues <> '')) order by r.reportDate desc, r.id desc")
     List<SiteReport> feed(@Param("job") Long job, @Param("from") LocalDate from, @Param("to") LocalDate to, @Param("issues") boolean issues, Pageable page);
 
+    /** Job order, date and progress of its newest report with a progress, on or before the day (the last row of a job wins). */
+    @Query("select r.jobOrderId, r.reportDate, r.progressPct from SiteReport r where r.progressPct is not null and r.reportDate ="
+            + " (select max(x.reportDate) from SiteReport x where x.jobOrderId = r.jobOrderId and x.progressPct is not null and x.reportDate <= :day) order by r.id")
+    List<Object[]> progressAsOf(@Param("day") LocalDate day);
+
+    @Query("select r.jobOrderId, min(r.reportDate) from SiteReport r group by r.jobOrderId")
+    List<Object[]> firstDates();
+
     /** The last report date of each job order that has any. */
     @Query("select r.jobOrderId, max(r.reportDate) from SiteReport r group by r.jobOrderId")
     List<Object[]> lastDates();

@@ -308,6 +308,8 @@
         </form>
       </dialog>
 
+      <section th:replace="~{fragments/qa :: panel(${qaLines})}"></section>
+
       <section class="panel mb-4" id="site-reports" th:with="latest=${#lists.isEmpty(siteReports) ? null : siteReports[0].report()}">
         <div class="panel-header">
           <h2 class="panel-title"><i class="bi bi-camera"></i>Site reports <span class="count-badge" th:text="${siteReportCount}">0</span></h2>

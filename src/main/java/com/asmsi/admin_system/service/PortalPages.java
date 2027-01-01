@@ -24,6 +24,7 @@ public final class PortalPages {
         add("/Safety/Inspections", "Inspections");
         add("/Safety/Hazards", "Hazards");
         add("/Safety/Incidents", "Incident Reports");
+        add("/QA", "QA Monitoring");
         add("/Purchasing/Suppliers", "Suppliers");
         add("/Purchasing/Canvasses", "Canvasses");
         add("/Purchasing/Procurements", "Procurements");

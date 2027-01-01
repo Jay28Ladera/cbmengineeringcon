@@ -1,0 +1,14 @@
+<!-- QA's record of one job order (job order page). -->
+<section class="panel mb-4" id="qa" xmlns:th="http://www.thymeleaf.org" th:fragment="panel(lines)" th:unless="${#lists.isEmpty(lines)}">
+  <div class="panel-header"><h2 class="panel-title"><i class="bi bi-clipboard-data"></i>QA monitoring</h2><a class="btn btn-sm btn-outline no-print" th:href="@{/QA}" th:if="${navOff == null or !navOff.contains('/QA')}">All projects</a></div>
+  <div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Date</th><th class="num">Mech.</th><th class="num">Civil</th><th class="num">Ducts</th><th class="num">Progress</th><th class="num">Submitted</th><th>Turnover</th><th>Remarks</th></tr></thead>
+    <tbody><tr th:each="q : ${lines}">
+      <td class="text-nowrap"><span th:text="${#temporals.format(q.asOf, 'MMM d, yyyy')}"></span><div class="cell-sub" th:text="${q.updatedBy}"></div></td>
+      <td class="num" th:each="p : ${ {q.mechanical, q.civil, q.ducts} }" th:text="${p == null ? 'X' : T(com.asmsi.admin_system.service.QaService).pct(p) + '%'}"></td>
+      <td class="num fw-semibold" th:text="${q.overall == null ? '—' : T(com.asmsi.admin_system.service.QaService).pct(q.overall) + '%'}"></td>
+      <td class="num" th:text="${q.submitted == null ? '—' : T(com.asmsi.admin_system.service.QaService).pct(q.submitted) + '%'}"></td>
+      <td class="text-nowrap" th:text="${q.turnoverOn == null ? '—' : #temporals.format(q.turnoverOn, 'MMM d, yyyy')}"></td>
+      <td class="cell-wrap" th:text="${q.remarks}"></td></tr></tbody>
+  </table></div>
+</section>

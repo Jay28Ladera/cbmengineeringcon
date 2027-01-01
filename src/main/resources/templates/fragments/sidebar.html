@@ -101,6 +101,12 @@
         </div>
       </li>
 
+      <li th:if="${access.contains('IMPLEMENTATION') and (navOff == null or !navOff.contains('/QA'))}">
+        <a th:href="@{/QA}" class="sidebar-link" title="QA Monitoring" th:classappend="${activePage == 'qa'} ? ' active'">
+          <i class="bi bi-clipboard-data"></i><span class="sidebar-text">QA Monitoring</span>
+        </a>
+      </li>
+
       <li th:unless="${access.contains('PURCHASING')}">
         <a th:href="@{/MaterialRequests}" class="sidebar-link" title="Material Requests" th:classappend="${activePage == 'material-requests'} ? ' active'">
           <i class="bi bi-clipboard-plus"></i><span class="sidebar-text">Material Requests</span>

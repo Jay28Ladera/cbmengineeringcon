@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('QA Monitoring')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+    <main class="content-area" th:fragment="page" data-section="QA" data-title="QA Monitoring">
+      <style>@media print { @page { size: A4 landscape; margin: 9mm; } }</style>
+      <div class="page-header">
+        <div><div class="page-eyebrow">Quality assurance</div><h1 class="page-title">QA monitoring</h1><p class="page-sub" th:text="${'Every project, as of ' + #temporals.format(day, 'MMMM d, yyyy') + '.'}"></p></div>
+        <div class="page-actions">
+          <form method="get" th:action="@{/QA}" class="d-flex gap-2"><input type="hidden" name="show" th:value="${show}" th:if="${show != ''}" /><input type="date" name="date" class="form-control" th:value="${day}" th:max="${today}" aria-label="Show the sheet of this day" /><button class="btn btn-outline" type="submit">Show</button></form>
+          <button class="btn btn-outline" type="button" onclick="window.print()"><i class="bi bi-printer"></i>Print</button>
+          <a class="btn btn-primary" th:if="${isToday}" th:href="@{/QA/edit}"><i class="bi bi-pencil-square"></i>Update today</a>
+          <a class="btn btn-primary" th:unless="${isToday}" th:href="@{/QA}">Back to today</a>
+        </div>
+      </div>
+      <div th:if="${success}" class="alert alert-success mb-3" th:text="${success}"></div>
+      <div th:if="${error}" class="alert alert-danger mb-3" th:text="${error}"></div>
+      <div class="alert alert-info mb-3" th:unless="${isToday}">This is an earlier day. Billing is shown only on today's sheet.</div>
+      <div class="kpi-grid mb-3 no-print">
+        <a class="kpi" th:href="@{/QA(date=${isToday ? null : day})}"><div class="kpi-label">Projects<i class="bi bi-diagram-3"></i></div><div class="kpi-value" th:text="${activeCount}">0</div><div class="kpi-note" th:text="${doneCount + ' at 100%' + (average != null ? ', average ' + average + '%' : '')}"></div></a>
+        <a class="kpi" th:href="@{/QA(show='OVERDUE',date=${isToday ? null : day})}" th:classappend="${nOVERDUE > 0} ? ' kpi-warn'"><div class="kpi-label">Past turnover<i class="bi bi-calendar-x"></i></div><div class="kpi-value" th:text="${nOVERDUE}">0</div><div class="kpi-note">turnover date passed, not finished</div></a>
+        <a class="kpi" th:href="@{/QA(show='TO_BILL',date=${isToday ? null : day})}" th:classappend="${nTO_BILL > 0} ? ' kpi-warn'"><div class="kpi-label">Ready to bill<i class="bi bi-receipt"></i></div><div class="kpi-value" th:text="${isToday ? nTO_BILL : '—'}">0</div><div class="kpi-note">work done is 10% or more above billed</div></a>
+        <a class="kpi" th:href="@{/QA(show='NO_UPDATE',date=${isToday ? null : day})}" th:classappend="${nNO_UPDATE > 0} ? ' kpi-warn'"><div class="kpi-label">No update<i class="bi bi-clock-history"></i></div><div class="kpi-value" th:text="${nNO_UPDATE}">0</div><div class="kpi-note">in progress, nothing new for 3 days</div></a>
+      </div>
+      <nav class="d-flex flex-wrap gap-2 mb-3 no-print" aria-label="Show">
+        <a class="btn btn-sm" th:classappend="${show == ''} ? ' btn-primary' : ' btn-outline'" th:href="@{/QA(date=${isToday ? null : day})}" th:text="${'Active · ' + activeCount}"></a>
+        <a class="btn btn-sm" th:each="f : ${flags}" th:classappend="${show == f.flag().name()} ? ' btn-primary' : ' btn-outline'" th:href="@{/QA(show=${f.flag().name()},date=${isToday ? null : day})}" th:text="${f.flag().label + ' · ' + f.count()}"></a>
+        <a class="btn btn-sm" th:classappend="${show == 'all'} ? ' btn-primary' : ' btn-outline'" th:href="@{/QA(show='all',date=${isToday ? null : day})}" th:text="${'All, with paid · ' + allCount}"></a>
+      </nav>
+      <section class="panel">
+        <div class="panel-header no-print"><h2 class="panel-title"><i class="bi bi-table"></i>Projects <span class="count-badge" th:text="${#lists.size(rows)}">0</span></h2>
+          <div class="table-toolbar"><div class="search-input"><i class="bi bi-search"></i><input type="search" class="form-control" placeholder="Search project, remarks…" data-filter-table="qaTable" aria-label="Search" /></div></div></div>
+        <div class="table-wrap" th:unless="${#lists.isEmpty(rows)}"><table class="data-table report-table qa-table" id="qaTable">
+          <thead><tr><th>Project</th><th class="num">Mech.</th><th class="num">Civil</th><th class="num">Ducts</th><th class="num">Progress</th><th>Updated</th><th>Started</th><th>Turnover</th><th>Billed / received</th><th class="num">Submitted</th><th>Remarks</th></tr></thead>
+          <tbody><tr th:each="r : ${rows}" th:with="q=${r.line()}" th:classappend="${r.paid() ? ' qa-paid' : (r.paused() ? ' qa-paused' : '')}">
+            <td class="qa-project"><a class="mono fw-semibold" th:href="@{/JobOrders/{id}(id=${r.job().id()})} + '#qa'" th:text="${r.job().number()}"></a><div th:text="${r.job().project()}"></div>
+              <div class="d-flex flex-wrap gap-1 mt-1" th:unless="${r.flags().isEmpty()}"><span class="qa-flag" th:each="f : ${r.flags()}" th:classappend="${f.name() == 'OVERDUE' ? ' qa-flag-bad' : ''}" th:text="${f.label}"></span></div></td>
+            <td class="num" th:each="p : ${ {q?.mechanical, q?.civil, q?.ducts} }" th:classappend="${p != null and p.intValue() >= 100} ? ' qa-full'" th:text="${p == null ? 'X' : T(com.asmsi.admin_system.service.QaService).pct(p) + '%'}"></td>
+            <td class="num" th:classappend="${r.overall() != null and r.overall().intValue() >= 100} ? ' qa-full'"><b th:text="${r.overall() == null ? '—' : T(com.asmsi.admin_system.service.QaService).pct(r.overall()) + '%'}"></b>
+              <div class="cell-sub" th:if="${r.moved() != null}" th:classappend="${r.moved().signum() < 0} ? ' text-danger'" th:text="${(r.moved().signum() > 0 ? '+' : '') + T(com.asmsi.admin_system.service.QaService).pct(r.moved()) + ' since ' + #temporals.format(q.prevOn, 'MMM d')}"></div>
+              <div class="cell-sub" th:if="${r.fromSite()}">from site report</div>
+              <div class="cell-sub" th:if="${!r.fromSite() and r.has('MISMATCH')}" th:text="${'site says ' + r.sitePct() + '%'}"></div></td>
+            <td class="text-nowrap" th:text="${r.updated() == null ? '—' : #temporals.format(r.updated(), 'MMM d, yyyy')}"></td>
+            <td class="text-nowrap" th:text="${r.started() == null ? 'Not yet' : #temporals.format(r.started(), 'MMM d, yyyy')}"></td>
+            <td class="text-nowrap"><span th:if="${r.turnover() != null}" th:text="${#temporals.format(r.turnover(), 'MMM d, yyyy')}"></span><span th:if="${r.turnover() == null and !r.paused()}" th:text="${r.finished() != null ? 'Done ' + #temporals.format(r.finished(), 'MMM d, yyyy') : '—'}"></span>
+              <div th:if="${r.paused()}"><span class="status status-on_hold">Paused</span></div>
+              <div th:if="${r.hit()}"><span class="status status-completed">Hit</span></div>
+              <div class="cell-sub text-danger fw-semibold" th:if="${!r.paused() and r.late() > 0}" th:text="${r.late() + (r.late() == 1 ? ' day' : ' days') + (r.finished() != null ? ' late' : ' past')}"></div></td>
+            <td class="text-nowrap"><th:block th:if="${r.money() != null and r.money().contract().signum() > 0}"><div th:text="${T(com.asmsi.admin_system.service.QaService).pct(r.billedPct()) + '%' + (r.dpOnly() ? ' DP' : '') + ' billed'}"></div><div class="cell-sub" th:text="${r.paid() ? 'Paid in full' : T(com.asmsi.admin_system.service.QaService).pct(r.receivedPct()) + '% received'}"></div></th:block>
+              <span class="cell-sub" th:if="${r.money() == null or r.money().contract().signum() == 0}" th:text="${isToday ? 'No terms yet' : '—'}"></span></td>
+            <td class="num" th:text="${r.submitted() == null ? '—' : T(com.asmsi.admin_system.service.QaService).pct(r.submitted()) + '%'}"></td>
+            <td class="qa-remarks" th:text="${r.remarks()}"></td></tr></tbody>
+        </table></div>
+        <div class="empty-state" th:if="${#lists.isEmpty(rows)}"><div class="empty-icon"><i class="bi bi-clipboard-data"></i></div><h3>Nothing here</h3><p>No project matches. Job orders show here as soon as they are created.</p></div>
+      </section>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

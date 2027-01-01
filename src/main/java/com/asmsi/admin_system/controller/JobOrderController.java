@@ -52,6 +52,7 @@ public class JobOrderController {
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.inventory.Lookups lookups;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.SafetyRecordRepository safetyRecords;
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.repository.IncidentReportRepository incidents;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.QaService qa;
     static final int SITE_REPORTS_SHOWN = 10;
     private static final com.asmsi.admin_system.service.FlowService.Step JO_CREATE = com.asmsi.admin_system.service.FlowService.Step.JO_CREATE;
 
@@ -117,6 +118,7 @@ public class JobOrderController {
         var order = jobOrders.findWithDetailsById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Job order not found"));
         model.addAttribute("jobOrder", order);
+        model.addAttribute("qaLines", qa.history(id, 5));
         model.addAttribute("nextStatuses", allowedNext(order.getStatus()));
         var pre = prerequisites.findByJobOrderIdOrderByIdAsc(id);
         model.addAttribute("prerequisites", pre);
