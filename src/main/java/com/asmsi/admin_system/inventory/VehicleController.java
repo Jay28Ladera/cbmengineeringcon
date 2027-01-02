@@ -99,6 +99,47 @@ public class VehicleController {
         return "redirect:/Vehicles";
     }
 
+    /** Corrects what was typed when the vehicle was added. */
+    @PostMapping("/{id}/edit")
+    @Transactional
+    public String edit(@PathVariable Long id, @RequestParam(required = false) String tag, @RequestParam(required = false) String name, @RequestParam(required = false) String brandModel,
+                       @RequestParam(required = false) String officeId, RedirectAttributes ra) {
+        adminOnly("edit a vehicle here");
+        Tool t = tools.lockById(id).orElseThrow(VehicleController::gone);
+        if (blank(tag) || blank(name)) { ra.addFlashAttribute("error", "Enter the plate number and the name."); return "redirect:/Vehicles"; }
+        String tg = cut(tag, 40).toUpperCase(Locale.ROOT);
+        if (!tg.equals(t.tag) && tools.existsByTag(tg)) { ra.addFlashAttribute("error", tg + " is already in Tools & Equipment."); return "redirect:/Vehicles"; }
+        t.tag = tg; t.name = cut(name, 160); t.brandModel = cut(brandModel, 120); t.officeId = id(officeId);
+        tools.save(t);
+        ra.addFlashAttribute("success", "Saved " + t.tag + " " + t.name + ".");
+        return "redirect:/Vehicles";
+    }
+
+    /** Takes a tool or vehicle added by mistake off the register. One that was used keeps its history, so it is retired instead. */
+    @PostMapping("/{id}/delete")
+    @Transactional
+    public String delete(@PathVariable Long id, @RequestParam(defaultValue = "") String from, RedirectAttributes ra) {
+        adminOnly("delete a tool or vehicle");
+        String back = "tools".equals(from) ? "redirect:/Inventory/ToolsAndEquipments" : "redirect:/Vehicles";
+        Tool t = tools.lockById(id).orElse(null);
+        if (t == null) return back; // already deleted
+        List<String> used = new ArrayList<>();
+        if (toolIssues.existsByToolId(id)) used.add("issued before");
+        if (checks.existsByToolId(id)) used.add("on a vehicle checklist");
+        if (repairs.existsByToolId(id)) used.add("on a repair record");
+        if (!used.isEmpty()) {
+            ra.addFlashAttribute("error", "Can't delete " + t.tag + " " + t.name + ": it was " + String.join(" and ", used) + ", so its history must stay. In Tools & Equipment, edit it and set the status to Retired instead.");
+            return back;
+        }
+        tools.delete(t);
+        ra.addFlashAttribute("success", "Deleted " + t.tag + " " + t.name + ".");
+        return back;
+    }
+
+    private void adminOnly(String what) {
+        if (!AccessService.isAdminRole(auth.getCurrentUser().getRole())) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only an administrator can " + what + ".");
+    }
+
     @GetMapping("/check")
     @Transactional(readOnly = true)
     public String form(@RequestParam(required = false) Long vehicle, Model model) {

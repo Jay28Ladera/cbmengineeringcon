@@ -55,6 +55,7 @@
                     <li><button class="dropdown-item" type="button" data-fill="toolDialog" th:attr="data-title=${'Edit ' + t.tag},data-f-id=${t.id},data-f-tag=${t.tag},data-f-quantity=${t.pieces()},data-f-repair-qty=${t.repairQty},data-f-name=${t.name},data-f-category=${t.category},data-f-brand-model=${t.brandModel},data-f-serial-number=${t.serialNumber},data-f-purchase-date=${t.purchaseDate},data-f-cost=${t.cost},data-f-condition=${t.condition},data-f-office-id=${t.officeId},data-f-location=${t.location},data-f-next-maintenance=${t.nextMaintenance},data-f-status=${t.status},data-f-notes=${t.notes}"><i class="bi bi-pencil"></i>Edit</button></li>
                     <li><a class="dropdown-item" th:href="@{/Inventory/ToolsAndEquipments(history=${t.id})}"><i class="bi bi-clock-history"></i>History</a></li>
                     <li th:if="${navOff == null or !navOff.contains('/Vehicles/Repairs')}"><a class="dropdown-item" th:href="@{/Vehicles/Repairs/{id}(id=${t.id})}"><i class="bi bi-wrench"></i>Repairs &amp; cost</a></li>
+                    <li th:if="${isAdmin}"><form th:action="@{/Vehicles/{id}/delete(id=${t.id},from='tools')}" method="post" th:attr="data-confirm=${'Delete ' + t.tag + ' ' + t.name + '? This cannot be undone. Only for items added by mistake.'}" data-confirm-tone="danger" data-confirm-ok="Delete"><button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash"></i>Delete</button></form></li>
                   </ul>
                 </div>
               </td>

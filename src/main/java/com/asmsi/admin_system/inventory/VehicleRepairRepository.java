@@ -7,4 +7,5 @@ import java.util.List;
 public interface VehicleRepairRepository extends JpaRepository<VehicleRepair, Long> {
     List<VehicleRepair> findByToolIdOrderByStartedOnDescIdDesc(Long toolId);
     List<VehicleRepair> findByFinishedOnIsNull();
+    boolean existsByToolId(Long toolId);
 }
