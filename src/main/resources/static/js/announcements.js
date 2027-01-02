@@ -42,9 +42,8 @@
       '<div class="ann-card">' +
       (opts.preview ? '<span class="ann-preview-tag">Preview</span>' : '') +
       '<div class="ann-top"><div class="ann-badge" aria-hidden="true"><i class="bi bi-megaphone-fill"></i></div>' +
-      '<div style="position:relative;z-index:1;min-width:0"><div class="ann-from"></div><div class="ann-date"></div></div>' +
+      '<div class="ann-heading"><h2 class="ann-title" id="annTitle"></h2><div class="ann-sub"></div></div>' +
       '<div class="ann-count" hidden></div></div>' +
-      '<h2 class="ann-title" id="annTitle"></h2>' +
       '<div class="ann-scroll"><img class="ann-img" alt="Picture of the announcement" hidden><div class="ann-body"></div></div>' +
       '<div class="ann-foot"><span class="ann-hint" aria-live="polite"></span>' +
       '<button type="button" class="ann-ok"><i class="bi bi-check2-circle"></i><span>Okay</span></button></div></div>';
@@ -56,13 +55,16 @@
 
     function render() {
       var it = items[i];
-      find('.ann-from').textContent = it.from ? 'From ' + it.from : 'Announcement';
-      find('.ann-date').textContent = it.posted ? (it.updated ? 'Updated ' : 'Posted ') + it.posted : '';
+      find('.ann-sub').textContent = [it.from ? 'From ' + it.from : '', it.posted ? (it.updated ? 'Updated ' : 'Posted ') + it.posted : ''].filter(Boolean).join(' · ');
       find('.ann-count').hidden = items.length < 2;
       find('.ann-count').textContent = (i + 1) + ' of ' + items.length;
       find('.ann-title').textContent = it.title || '';
       if (it.imageUrl) { img.src = it.imageUrl; img.hidden = false; } else { img.removeAttribute('src'); img.hidden = true; }
-      find('.ann-body').innerHTML = it.bodyHtml || '';     // cleaned to an allow-list on the server when it was saved
+      // cleaned to an allow-list on the server when it was saved; an empty line alone takes no room
+      var body = find('.ann-body');
+      body.innerHTML = it.bodyHtml || '';
+      if (!body.textContent.trim() && !body.querySelector('hr')) body.innerHTML = '';
+      fit();
       find('.ann-scroll').scrollTop = 0;
       okText.textContent = i < items.length - 1 ? 'Okay, next' : 'Okay';
       hint.className = 'ann-hint';
@@ -71,8 +73,19 @@
       okBtn.focus({ preventScroll: true });
     }
 
+    /** As wide as the picture can be while all of it still fits on the screen, with room for some text under it. */
+    function fit() {
+      if (img.hidden || !img.naturalWidth) { if (img.hidden) card.style.removeProperty('--ann-w'); return; }
+      var others = find('.ann-top').offsetHeight + find('.ann-foot').offsetHeight + 26 + Math.min(find('.ann-body').offsetHeight, window.innerHeight * 0.35);
+      var width = (window.innerHeight - others) * img.naturalWidth / img.naturalHeight;
+      card.style.setProperty('--ann-w', Math.round(Math.max(460, Math.min(1000, width))) + 'px');
+    }
+    img.addEventListener('load', fit);
+    window.addEventListener('resize', fit);
+
     function close() {
       finished = true;
+      window.removeEventListener('resize', fit);
       overlay.classList.remove('in');
       setTimeout(function () {
         if (overlay.open) overlay.close();
@@ -112,7 +125,10 @@
 
     overlay.showModal();
     render();
-    requestAnimationFrame(function () { overlay.classList.add('in'); });
+    // With a picture, wait for it a moment so the card opens in its final size.
+    var opened = false, open = function () { if (!opened) { opened = true; requestAnimationFrame(function () { overlay.classList.add('in'); }); } };
+    if (img.hidden || img.complete) open();
+    else { img.addEventListener('load', open); img.addEventListener('error', open); setTimeout(open, 1500); }
   }
 
   function check() {
