@@ -92,6 +92,7 @@ public class AnnouncementController {
                                   @RequestParam(defaultValue = "") String title,
                                   @RequestParam(defaultValue = "") String fromOffice,
                                   @RequestParam(defaultValue = "") String body,
+                                  @RequestParam(defaultValue = "") String code,
                                   jakarta.servlet.http.HttpServletRequest request,
                                   @RequestParam(defaultValue = "") String startsAt,
                                   @RequestParam(defaultValue = "") String endsAt,
@@ -101,7 +102,7 @@ public class AnnouncementController {
                                   @RequestParam(name = "photo", required = false) MultipartFile photo) {
         String[] audience = request.getParameterValues("audience"); // as sent: a department's name may have a comma in it
         return answer(() -> {
-            var d = new AnnouncementService.Draft(id, title, fromOffice, body, audience == null ? List.of() : List.of(audience),
+            var d = new AnnouncementService.Draft(id, title, fromOffice, body, code, audience == null ? List.of() : List.of(audience),
                     parse(startsAt, "Show from"), parse(endsAt, "Show until"), active, askAgain, removeImage);
             return Map.of("ok", true, "id", service.save(d, photo, auth.getCurrentUser()).getId());
         });

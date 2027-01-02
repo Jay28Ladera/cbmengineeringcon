@@ -3,6 +3,7 @@ package com.asmsi.admin_system.service;
 import com.asmsi.admin_system.entity.*;
 import com.asmsi.admin_system.repository.*;
 import org.jsoup.Jsoup;
+import org.jsoup.nodes.Attribute;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.safety.Safelist;
@@ -25,6 +26,7 @@ import java.util.stream.Collectors;
 public class AnnouncementService {
 
     public static final int MAX_BODY = 60_000;
+    public static final int MAX_CODE = 300_000;
     private static final DateTimeFormatter POSTED = DateTimeFormatter.ofPattern("MMM d, yyyy");
 
     private final AnnouncementRepository announcements;
@@ -84,6 +86,7 @@ public class AnnouncementService {
         m.put("title", a.getTitle());
         m.put("from", a.getFromOffice() == null ? "" : a.getFromOffice());
         m.put("bodyHtml", a.getBodyHtml() == null ? "" : a.getBodyHtml());
+        m.put("codeHtml", a.getCodeHtml() == null ? "" : a.getCodeHtml());
         m.put("imageUrl", a.getPictureId() == null ? "" : "/announcements/" + a.getId() + "/picture?v=" + a.getPictureId());
         LocalDateTime posted = a.getUpdatedAt() != null && a.getRevision() > 1 ? a.getUpdatedAt() : a.getCreatedAt();
         m.put("posted", posted == null ? "" : posted.format(POSTED));
@@ -95,7 +98,7 @@ public class AnnouncementService {
     // For administrators
     // ------------------------------------------------------------------
 
-    public record Draft(Long id, String title, String fromOffice, String bodyHtml, List<String> audience,
+    public record Draft(Long id, String title, String fromOffice, String bodyHtml, String codeHtml, List<String> audience,
                         LocalDateTime startsAt, LocalDateTime endsAt, boolean active, boolean askAgain,
                         boolean removeImage) {}
 
@@ -104,7 +107,8 @@ public class AnnouncementService {
         String title = d.title() == null ? "" : d.title().strip();
         if (title.isEmpty()) throw new IllegalArgumentException("Please write a title.");
         if (title.length() > 200) throw new IllegalArgumentException("The title is too long (200 characters at most).");
-        String body = clean(d.bodyHtml());
+        String code = cleanCode(d.codeHtml());
+        String body = code.isEmpty() ? clean(d.bodyHtml()) : ""; // one or the other
         Announcement a = d.id() == null ? new Announcement() : find(d.id());
         boolean newPicture = photo != null && !photo.isEmpty();
         if (newPicture) {
@@ -112,12 +116,13 @@ public class AnnouncementService {
             if (!AttachmentService.isImage(type) || !AttachmentService.opensInBrowser(type)) throw new IllegalArgumentException("The picture must be a JPG, PNG or WebP file.");
         }
         boolean hasPicture = newPicture || !d.removeImage() && a.getPictureId() != null;
-        if (Jsoup.parse(body).text().isBlank() && !hasPicture) throw new IllegalArgumentException("Write a message or add a picture.");
+        if (code.isEmpty() && Jsoup.parse(body).text().isBlank() && !hasPicture) throw new IllegalArgumentException("Write a message or add a picture.");
         if (d.startsAt() != null && d.endsAt() != null && !d.endsAt().isAfter(d.startsAt()))
             throw new IllegalArgumentException("\"Show until\" must be after \"Show from\".");
         a.setTitle(title);
         a.setFromOffice(clip(blankToNull(d.fromOffice()), 150));
         a.setBodyHtml(body);
+        a.setCodeHtml(blankToNull(code));
         String audience = d.audience() == null ? "" : d.audience().stream().map(DepartmentAccess::keyOf).filter(s -> !s.isEmpty())
                 .distinct().sorted().collect(Collectors.joining("\n"));
         a.setAudience(audience.isEmpty() ? null : audience);
@@ -179,7 +184,9 @@ public class AnnouncementService {
             m.put("percent", target.isEmpty() ? 0 : ok * 100 / target.size());
             m.put("by", a.getCreatedByName() != null ? a.getCreatedByName() : a.getCreatedBy());
             m.put("window", windowLabel(a));
-            m.put("plain", clip(Jsoup.parse(a.getBodyHtml() == null ? "" : a.getBodyHtml()).text(), 160));
+            boolean coded = a.getCodeHtml() != null;
+            String plain = Jsoup.parse(coded ? a.getCodeHtml() : a.getBodyHtml() == null ? "" : a.getBodyHtml()).body().text();
+            m.put("plain", coded && plain.isBlank() ? "(custom design)" : clip(plain, 160));
             rows.add(m);
         }
         return rows;
@@ -289,6 +296,7 @@ public class AnnouncementService {
     // Cleaning the formatted text
     // ------------------------------------------------------------------
 
+    private static final String UNSAFE_TAGS = "script, iframe, frame, frameset, object, embed, applet, base, meta[http-equiv]";
     private static final Set<String> STYLE_PROPS = Set.of(
             "color", "background-color", "text-align", "font-size", "font-weight", "font-style",
             "text-decoration", "text-decoration-line");
@@ -329,6 +337,29 @@ public class AnnouncementService {
         }
         String result = doc.body().html().strip();
         return Jsoup.parse(result).text().isBlank() && !result.contains("<hr") ? "" : result;
+    }
+
+    /**
+     * The poster's own HTML and CSS. It is shown in a sandboxed frame where scripts cannot run (js/announcements.js);
+     * whatever could only be meant to run or load something is taken out here as well. Anything else stays as typed.
+     */
+    public static String cleanCode(String html) {
+        if (html == null || html.isBlank()) return "";
+        if (html.length() > MAX_CODE) throw new IllegalArgumentException("The code is too long. Use links to pictures instead of pictures inside the code.");
+        Document doc = Jsoup.parse(html);
+        boolean changed = !doc.select(UNSAFE_TAGS).isEmpty();
+        doc.select(UNSAFE_TAGS).remove();
+        for (Element e : doc.getAllElements()) {
+            for (Attribute at : e.attributes().asList()) {
+                String value = at.getValue() == null ? "" : at.getValue().replaceAll("[\\s\\p{Cntrl}]", "").toLowerCase(Locale.ROOT);
+                if (at.getKey().toLowerCase(Locale.ROOT).startsWith("on") || value.startsWith("javascript:")) { e.removeAttr(at.getKey()); changed = true; }
+            }
+        }
+        if (doc.body().text().isBlank() && doc.body().childrenSize() == 0)
+            throw new IllegalArgumentException("The code has nothing to show. Add some HTML, not only styles or scripts.");
+        if (!changed) return html.strip();
+        doc.outputSettings(new Document.OutputSettings().prettyPrint(false));
+        return doc.outerHtml().strip();
     }
 
     private static String cleanStyle(String style) {

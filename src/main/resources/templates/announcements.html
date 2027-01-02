@@ -100,8 +100,13 @@
                   <span class="an-sep"></span>
                   <button type="button" data-cmd="undo" title="Undo (Ctrl+Z)" aria-label="Undo"><i class="bi bi-arrow-counterclockwise"></i></button>
                   <button type="button" data-cmd="redo" title="Redo (Ctrl+Y)" aria-label="Redo"><i class="bi bi-arrow-clockwise"></i></button>
+                  <span class="an-sep"></span>
+                  <button type="button" class="an-code-btn" id="anCodeBtn" title="Use your own HTML and CSS" aria-pressed="false"><i class="bi bi-code-slash"></i>Code</button>
+                  <button type="button" class="an-code-btn" id="anCodeSample">Insert sample</button>
                 </div>
                 <div class="an-area" id="anBody" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="anBodyLabel" data-placeholder="Write the announcement here. Select words to make them bold, italic or colored."></div>
+                <textarea class="an-code" id="anCode" maxlength="300000" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="HTML and CSS code" placeholder="Paste or type your HTML and CSS here, e.g. &lt;style&gt;…&lt;/style&gt; and &lt;h1&gt;…&lt;/h1&gt;" hidden></textarea>
+                <div class="an-code-note" id="anCodeNote" hidden></div>
               </div>
             </div>
 

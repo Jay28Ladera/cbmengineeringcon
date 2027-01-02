@@ -27,6 +27,10 @@ public class Announcement {
     @Column(name = "body_html", columnDefinition = "TEXT")
     private String bodyHtml;
 
+    /** The poster's own HTML and CSS, shown in a sandboxed frame in place of the formatted text, or null. */
+    @Column(name = "code_html", columnDefinition = "TEXT")
+    private String codeHtml;
+
     /** The attached picture (sys_attachment), or null. */
     @Column(name = "picture_id")
     private Long pictureId;
@@ -84,6 +88,8 @@ public class Announcement {
     public void setFromOffice(String fromOffice) { this.fromOffice = fromOffice; }
     public String getBodyHtml() { return bodyHtml; }
     public void setBodyHtml(String bodyHtml) { this.bodyHtml = bodyHtml; }
+    public String getCodeHtml() { return codeHtml; }
+    public void setCodeHtml(String codeHtml) { this.codeHtml = codeHtml; }
     public Long getPictureId() { return pictureId; }
     public void setPictureId(Long pictureId) { this.pictureId = pictureId; }
     public String getAudience() { return audience; }

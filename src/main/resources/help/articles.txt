@@ -787,6 +787,18 @@ find: announcement popup pop-up memo post poster notice pahibalo
 4. Click **Preview** to check it, then **Post**.
 You can see who pressed Okay.
 
+## Can I use my own HTML and CSS in an announcement?
+need: ADMIN
+page: /Admin/Announcements | Open Announcements
+find: announcement html css code animation animated design custom pop-up popup
+Yes. Your design is shown instead of the normal message.
+1. Open **Announcements** and click **New announcement**.
+2. In the toolbar of the message, click **Code**.
+3. Paste your HTML and CSS, or click **Insert sample** and change the words.
+4. Click **Preview** to see it move, then **Post**.
+- CSS animations work. Scripts (JavaScript) do not run and are removed.
+- For pictures inside the code, use a link that starts with https.
+
 ## Who changed or deleted a record?
 need: ADMIN
 page: /Admin/Trails | Open Audit Trail

@@ -28,6 +28,35 @@
     }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
   }
 
+  /**
+   * The poster's own HTML and CSS, in a frame of its own: its styles cannot touch the portal, and scripts and
+   * forms do not run (no allow-scripts in the sandbox, and the policy below). Links open in a new tab.
+   */
+  var FRAME_TOP = '<!DOCTYPE html><meta charset="utf-8">' +
+    '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\' https:; img-src \'self\' https: data:; font-src https: data:; media-src https: data:">' +
+    '<meta name="viewport" content="width=device-width, initial-scale=1"><base target="_blank">' +
+    '<style>body{margin:16px 22px;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#142033;overflow-wrap:break-word}img,svg,video{max-width:100%}</style>';
+  var FRAME_START = 420;
+
+  function codeFrame(code) {
+    var f = document.createElement('iframe');
+    f.title = 'Announcement';
+    f.setAttribute('sandbox', 'allow-same-origin allow-popups allow-popups-to-escape-sandbox');   // same-origin only so its height can be read
+    f.style.height = FRAME_START + 'px';
+    f.addEventListener('load', function () { measure(f); });
+    f.srcdoc = FRAME_TOP + code;
+    setTimeout(function () { measure(f); }, 400);   // a slow picture should not hold it back
+    return f;
+  }
+  /** As tall as what is in it. A design made for a full screen (100vh) gets the starting height. */
+  function measure(f) {
+    var doc = f.contentDocument, root = doc && doc.documentElement;
+    if (!root || !doc.body || !doc.body.childNodes.length) return;
+    f.style.height = FRAME_START + 'px';
+    var h = Math.ceil(root.getBoundingClientRect().height);
+    f.style.height = (h >= 40 ? h : Math.max(FRAME_START, root.scrollHeight)) + 'px';
+  }
+
   /** Shows the items one after another. */
   function show(items, opts) {
     opts = opts || {};
@@ -44,14 +73,14 @@
       '<div class="ann-top"><div class="ann-badge" aria-hidden="true"><i class="bi bi-megaphone-fill"></i></div>' +
       '<div class="ann-heading"><h2 class="ann-title" id="annTitle"></h2><div class="ann-sub"></div></div>' +
       '<div class="ann-count" hidden></div></div>' +
-      '<div class="ann-scroll"><img class="ann-img" alt="Picture of the announcement" hidden><div class="ann-body"></div></div>' +
+      '<div class="ann-scroll"><img class="ann-img" alt="Picture of the announcement" hidden><div class="ann-body"></div><div class="ann-code"></div></div>' +
       '<div class="ann-foot"><span class="ann-hint" aria-live="polite"></span>' +
       '<button type="button" class="ann-ok"><i class="bi bi-check2-circle"></i><span>Okay</span></button></div></div>';
     document.body.appendChild(overlay);
     document.documentElement.classList.add('ann-lock');
 
     var find = function (s) { return overlay.querySelector(s); };
-    var card = find('.ann-card'), okBtn = find('.ann-ok'), okText = find('.ann-ok span'), hint = find('.ann-hint'), img = find('.ann-img');
+    var card = find('.ann-card'), okBtn = find('.ann-ok'), okText = find('.ann-ok span'), hint = find('.ann-hint'), img = find('.ann-img'), frame = null;
 
     function render() {
       var it = items[i];
@@ -64,6 +93,10 @@
       var body = find('.ann-body');
       body.innerHTML = it.bodyHtml || '';
       if (!body.textContent.trim() && !body.querySelector('hr')) body.innerHTML = '';
+      frame = it.codeHtml ? codeFrame(it.codeHtml) : null;
+      find('.ann-code').textContent = '';
+      card.classList.toggle('coded', !!frame);
+      if (frame) find('.ann-code').appendChild(frame);
       fit();
       find('.ann-scroll').scrollTop = 0;
       okText.textContent = i < items.length - 1 ? 'Okay, next' : 'Okay';
@@ -76,16 +109,17 @@
     /** As wide as the picture can be while all of it still fits on the screen, with room for some text under it. */
     function fit() {
       if (img.hidden || !img.naturalWidth) { if (img.hidden) card.style.removeProperty('--ann-w'); return; }
-      var others = find('.ann-top').offsetHeight + find('.ann-foot').offsetHeight + 26 + Math.min(find('.ann-body').offsetHeight, window.innerHeight * 0.35);
+      var others = find('.ann-top').offsetHeight + find('.ann-foot').offsetHeight + 26 + Math.min(find('.ann-body').offsetHeight + find('.ann-code').offsetHeight, window.innerHeight * 0.35);
       var width = (window.innerHeight - others) * img.naturalWidth / img.naturalHeight;
       card.style.setProperty('--ann-w', Math.round(Math.max(460, Math.min(1000, width))) + 'px');
     }
     img.addEventListener('load', fit);
-    window.addEventListener('resize', fit);
+    function resized() { fit(); if (frame) measure(frame); }
+    window.addEventListener('resize', resized);
 
     function close() {
       finished = true;
-      window.removeEventListener('resize', fit);
+      window.removeEventListener('resize', resized);
       overlay.classList.remove('in');
       setTimeout(function () {
         if (overlay.open) overlay.close();
@@ -231,6 +265,48 @@
     $('anPicLabel').textContent = url ? 'Change picture' : 'Add picture';
   }
 
+  // ---------- Own HTML and CSS ----------
+  var SAMPLE = [
+    '<style>',
+    '  body { margin: 0; }',
+    '  .box { position: relative; overflow: hidden; padding: 56px 24px; text-align: center; color: #fff;',
+    '         background: linear-gradient(120deg, #0b1524, #1d3f73, #c8151d); background-size: 300% 300%;',
+    '         animation: move 8s ease infinite; }',
+    '  .box h1 { margin: 0 0 10px; font-size: 2.2rem; line-height: 1.2; animation: pop .9s ease both; }',
+    '  .box p  { margin: 0; font-size: 1.1rem; animation: pop .9s .4s ease both; }',
+    '  .star   { position: absolute; top: -40px; font-size: 1.5rem; animation: fall 5s linear infinite; }',
+    '  @keyframes move { 50% { background-position: 100% 50%; } }',
+    '  @keyframes pop  { from { opacity: 0; transform: translateY(24px) scale(.9); } }',
+    '  @keyframes fall { to { transform: translateY(420px) rotate(360deg); } }',
+    '</style>',
+    '',
+    '<div class="box">',
+    '  <span class="star" style="left:10%">✨</span>',
+    '  <span class="star" style="left:35%; animation-delay:1.5s">🎉</span>',
+    '  <span class="star" style="left:62%; animation-delay:3s">✨</span>',
+    '  <span class="star" style="left:86%; animation-delay:.8s">🎊</span>',
+    '  <h1>Write your heading here</h1>',
+    '  <p>Write your message here.</p>',
+    '</div>'
+  ].join('\n');
+  function coding() { return !$('anCode').hidden; }
+  function setCoding(on) {
+    $('anCode').hidden = !on; $('anBody').hidden = on;
+    document.querySelector('.an-editor').classList.toggle('coding', on);
+    $('anCodeBtn').classList.toggle('on', on);
+    $('anCodeBtn').setAttribute('aria-pressed', on);
+    codeNote();
+  }
+  function codeNote() {
+    var on = coding(), code = $('anCode').value, note = $('anCodeNote');
+    $('anCodeSample').hidden = !on || !!code.trim();
+    note.hidden = !on && !code.trim();
+    note.textContent = !on ? 'Your code is not used while Code is off. Turn it on to post the code.'
+      : /<script|\son\w+\s*=/i.test(code) ? 'Scripts do not run here and are removed when you post. CSS animations work.'
+      : 'HTML and CSS only. This is shown instead of the normal message. Press Preview to see it.';
+  }
+  function codeText() { return coding() ? $('anCode').value.trim() : ''; }
+
   // ---------- Editor ----------
   function chosen() { return document.querySelector('input[name="anAud"]:checked').value === 'some'; }
   function fill(d) {
@@ -242,6 +318,8 @@
     $('anTitle').value = d.title || '';
     $('anFrom').value = d.from || '';
     $('anBody').innerHTML = d.bodyHtml || '';
+    $('anCode').value = d.codeHtml || '';
+    setCoding(!!d.codeHtml);
     photoBlob = null; removeImage = false; showPicture(d.imageUrl);
     var only = d.audience || [];
     document.querySelector('input[name="anAud"][value="' + (only.length ? 'some' : 'all') + '"]').checked = true;
@@ -260,7 +338,8 @@
     var btn = $('anSave'), msg = $('anMsg'), title = $('anTitle').value.trim(), only = [];
     msg.textContent = '';
     if (!title) { msg.textContent = 'Please write a title.'; $('anTitle').focus(); return; }
-    if (!$('anBody').textContent.trim() && !photoUrl) { msg.textContent = 'Write a message or add a picture.'; $('anBody').focus(); return; }
+    if (coding() && !codeText()) { msg.textContent = 'Write the code, or turn Code off.'; $('anCode').focus(); return; }
+    if (!coding() && !$('anBody').textContent.trim() && !photoUrl) { msg.textContent = 'Write a message or add a picture.'; $('anBody').focus(); return; }
     if (chosen()) {
       document.querySelectorAll('.an-department:checked').forEach(function (c) { only.push(c.value); });
       if (!only.length) { msg.textContent = 'Tick at least one department, or choose Everyone.'; return; }
@@ -269,7 +348,8 @@
     if ($('anId').value) fd.append('id', $('anId').value);
     fd.append('title', title);
     fd.append('fromOffice', $('anFrom').value.trim());
-    fd.append('body', $('anBody').innerHTML);
+    fd.append('body', coding() ? '' : $('anBody').innerHTML);
+    fd.append('code', codeText());
     only.forEach(function (k) { fd.append('audience', k); });
     fd.append('startsAt', $('anStart').value);
     fd.append('endsAt', $('anEnd').value);
@@ -281,7 +361,7 @@
     post(BASE + '/save', fd).then(reload, function (e) { msg.textContent = e.message; btn.disabled = false; });
   }
   function preview() {
-    show([{ title: $('anTitle').value.trim() || '(no title)', from: $('anFrom').value.trim(), bodyHtml: $('anBody').innerHTML, imageUrl: photoUrl,
+    show([{ title: $('anTitle').value.trim() || '(no title)', from: $('anFrom').value.trim(), bodyHtml: coding() ? '' : $('anBody').innerHTML, codeHtml: codeText(), imageUrl: photoUrl,
       posted: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) }], { preview: true });
   }
 
@@ -332,6 +412,9 @@
       exec('createLink', /^(https?:|mailto:)/i.test(url) ? url : 'https://' + url);
     });
     tools.querySelectorAll('.an-swatch-wrap').forEach(buildSwatches);
+    $('anCodeBtn').addEventListener('click', function () { setCoding(!coding()); (coding() ? $('anCode') : area).focus(); });
+    $('anCodeSample').addEventListener('click', function () { $('anCode').value = SAMPLE; codeNote(); $('anCode').focus(); });
+    $('anCode').addEventListener('input', codeNote);
     d.addEventListener('click', function (e) { if (!e.target.closest('.an-swatch-wrap')) closeSwatches(); });
     d.addEventListener('keydown', function (e) { if (e.key === 'Escape') e.preventDefault(); });   // never lose a half-written text
     area.addEventListener('drop', function (e) { if (e.dataTransfer && e.dataTransfer.files.length) e.preventDefault(); });

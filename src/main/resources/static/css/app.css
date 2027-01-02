@@ -1756,7 +1756,9 @@ html.ann-lock, html.ann-lock body { overflow: hidden !important; }
 .ann-img {
   display: block; width: 100%; height: auto; cursor: zoom-in; /* edge to edge; the card takes the shape of the picture */
 }
-.ann-body:empty { display: none; }
+.ann-body:empty, .ann-code:empty { display: none; }
+.ann-card.coded { width: min(var(--ann-w, 760px), 100%); }
+.ann-code iframe { display: block; width: 100%; border: 0; }
 .ann-body { padding: 16px 22px 12px; color: var(--ink); font-size: .98rem; line-height: 1.65; word-wrap: break-word; }
 .ann-body p, .ann-body div { margin: 0 0 .55em; }
 .ann-body h2 { font-size: 1.3rem; font-weight: 800; color: var(--navy-900); margin: .6em 0 .35em; }
@@ -1872,6 +1874,14 @@ html.ann-lock, html.ann-lock body { overflow: hidden !important; }
 .an-area h2 { font-size: 1.3rem; font-weight: 800; }
 .an-area h3 { font-size: 1.12rem; font-weight: 700; }
 .an-area blockquote { border-left: 4px solid var(--steel-300); background: var(--steel-50); padding: 6px 12px; margin: 0 0 .6em; }
+.an-tools .an-code-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 9px; font-size: .82rem; font-weight: 600; }
+.an-tools [hidden], .an-editor.coding .an-tools > :not(.an-code-btn) { display: none; }
+.an-code {
+  display: block; width: 100%; height: 300px; resize: vertical; padding: 12px 14px; border: 0; outline: none;
+  font: .82rem/1.55 Consolas, "Cascadia Mono", Menlo, monospace; tab-size: 2; color: var(--ink); background: #fff;
+}
+.an-code[hidden] { display: none; }
+.an-code-note { padding: 6px 14px; border-top: 1px solid var(--steel-200); font-size: .78rem; color: var(--steel-500); }
 .an-pic { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .an-pic img { max-width: 160px; max-height: 110px; border-radius: 8px; border: 1px solid var(--steel-200); object-fit: cover; }
 .an-roles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin-top: 6px; }
