@@ -18,6 +18,8 @@
       <i class="bi bi-plus-lg"></i><span>New inquiry</span>
     </a>
 
+    <a class="bell-button" id="helpButton" th:href="@{/Help}" th:attr="data-help=@{/Help}" aria-label="Help" title="Help"><i class="bi bi-question-circle"></i></a>
+
     <button class="bell-button chat-button" type="button" id="chatButton" aria-label="Chats" title="Chats" aria-expanded="false">
       <i class="bi bi-chat-dots"></i>
       <span class="bell-badge" id="chatBadge" hidden></span>
@@ -54,11 +56,11 @@
     </div>
   </div>
 
-  <a class="report-fab" th:if="${myUserId != null}" th:href="@{/Issues/new}" title="Report a problem" aria-label="Report a problem"><i class="bi bi-exclamation-triangle"></i></a>
-
   <!-- The chat (floating, on every page): drawn by /js/chat.js, which moves it out of the top bar. -->
   <div id="cw-root" class="cw-root" th:if="${myUserId != null}"
        th:attr="data-me=${myUserId},data-inbox=@{/Messages},data-sockjs=@{/webjars/sockjs-client/1.5.1/sockjs.min.js},data-stomp=@{/webjars/stomp-websocket/2.3.4/stomp.min.js},data-socket=@{/chat-ws}"></div>
 </header>
+<!-- Outside the top bar: its blur would pin a fixed button to the bar instead of the window. -->
+<a class="report-fab" th:if="${myUserId != null}" th:href="@{/Issues/new}" title="Report a problem" aria-label="Report a problem"><i class="bi bi-exclamation-triangle"></i></a>
 <div th:replace="~{fragments/letterhead :: print}"></div>
 </th:block>

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Help')}"></head>
+<body>
+<div class="app-shell">
+  <div th:replace="~{fragments/sidebar :: sidebar(role=${role}, activePage=${activePage})}"></div>
+  <div class="main-content">
+    <div th:replace="~{fragments/header :: header(${username})}"></div>
+
+    <main class="content-area" th:fragment="page" data-section="Help" data-title="Help">
+      <div class="hp" id="helpPage">
+        <div class="hp-top">
+          <h1 class="page-title">How can we help?</h1>
+          <label class="visually-hidden" for="helpSearch">Search for an answer</label>
+          <div class="hp-search"><i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" id="helpSearch" class="form-control" autocomplete="off" maxlength="120" placeholder="Type your question, in English or Bisaya" /></div>
+        </div>
+
+        <section class="hp-group hp-about" th:unless="${#lists.isEmpty(about)}">
+          <h2><i class="bi bi-geo-alt"></i>About the page you were on</h2>
+          <div class="hp-list"><a class="hp-jump" th:each="a : ${about}" th:href="${'#' + a.id}" th:attr="data-help-open=${a.id}"><span th:text="${a.question}"></span><i class="bi bi-chevron-right"></i></a></div>
+        </section>
+
+        <section class="hp-group" id="helpResults" hidden>
+          <h2><i class="bi bi-search"></i><span id="helpCount" role="status"></span></h2>
+          <div class="hp-list" id="helpFound"></div>
+        </section>
+
+        <div class="hp-none" id="helpNone" hidden>
+          <i class="bi bi-chat-left-text"></i>
+          <p><b>No answer found.</b><br />Try fewer or different words. If it is about a page you can't open, it is not listed here.</p>
+          <a class="btn btn-outline" th:href="@{/Messages}"><i class="bi bi-chat-dots"></i>Ask in Messages</a>
+        </div>
+
+        <section class="hp-group" data-help-group th:each="g : ${groups}">
+          <h2><i class="bi" th:classappend="${g.icon}"></i><span th:text="${g.name}"></span></h2>
+          <div class="hp-list">
+            <details class="hp-item" th:each="a : ${g.articles}" th:id="${a.id}" th:attr="data-find=${a.find}">
+              <summary><span th:text="${a.question}"></span><i class="bi bi-chevron-down" aria-hidden="true"></i></summary>
+              <div class="hp-answer">
+                <p th:each="l,i : ${a.lines}" th:class="${'hp-' + l.kind}"><th:block th:each="p : ${l.parts}"><b th:if="${p.bold}" th:text="${p.text}"></b><th:block th:unless="${p.bold}" th:text="${p.text}"></th:block></th:block></p>
+                <a class="btn btn-sm btn-outline" th:if="${a.page != null}" th:href="@{${a.page}}"><span th:text="${a.pageLabel}"></span><i class="bi bi-arrow-right"></i></a>
+              </div>
+            </details>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+</div>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

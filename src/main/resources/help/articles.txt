@@ -1,0 +1,802 @@
+// The answers on the Help page (/Help). Edit this file whenever a page of the portal changes.
+//
+//   # Group | icon
+//   ## Question
+//   need: who sees it. ALL (default), ADMIN, PAYROLL, SUPERVISOR, or a module key such as HR or INVENTORY
+//   page: /Path | Button text       (also hides the answer when that page is switched off for the person)
+//   find: extra search words, Bisaya too
+//   Then the answer: "1. step", "- point", "! important note", or plain text. **bold** for button names.
+//   "- {INVENTORY} point" shows that point only to people with that access.
+//
+// Never write names of staff or clients here.
+
+# Common questions | bi-star
+
+## Can I edit or delete what I entered?
+find: edit delete change correct mistake wrong sayop encode usab ilisan papas tangtang maka-edit maka-delete undo cancel
+It depends on the record. Most records that affect money or stock are voided, not deleted, so there is always a history.
+- Files and photos: the person who attached them, or an administrator, can remove them.
+- {INQUIRY} Inquiry: tick it and click **Archive**. Archived inquiries without a quotation can be deleted for good.
+- {INQUIRY} Quotation: change it while it is a draft. Waiting for approval? Use **Withdraw to draft** first.
+- {SALES} Prospect: an administrator, or the person who added it on the same day, can delete it. Otherwise mark it as **Lost**.
+- {IMPLEMENTATION} Site report: the person who posted it, or an administrator, can delete it.
+- {PURCHASING} Purchase order: change or delete it while it is a draft. Already placed? Use **Back to draft** or **Cancel order**.
+- {INVENTORY} Material, tool and vehicle: only an administrator can delete. Used before? It stays for the history.
+- {INVENTORY} Delivery and issuance: open it and click **Void**, then type the reason. Stock goes back by itself.
+- {INVENTORY} Vehicle checklist: an administrator, or the person who wrote it on the same day, can remove it.
+- {ACCOUNTING} Bill, voucher, billing, collection, petty cash and journal entry: open it and click **Void** with a reason.
+- {HR} Employee with payroll records: can't be deleted. Untick **Active** instead.
+! Not sure? Ask an administrator before you void or delete.
+
+## I can't see a page or menu. Why?
+find: missing menu hidden access wala makita dili makita permission switched off forbidden
+Each person sees only the pages given to their department or to them.
+1. Check that you are signed in with your own account.
+2. Ask an administrator to give you access. They do it in **Department Access** or in **Users**.
+3. After they save, refresh the page.
+
+## How do I report a problem?
+page: /Issues/new | Report a problem
+find: error issue bug sira guba problema sumbong report
+1. Click the warning button at the lower right of any page.
+2. Choose the job order, if there is one, and the kind of problem.
+3. Type what happened and add photos.
+4. Tick **Urgent** if it can't wait, then click **Send report**.
+The people who handle it are notified right away.
+
+## What do the letters in the numbers mean (RR, ADJ, IS, PO)?
+find: code prefix number meaning pasabot unsa adj rr is po dv pb jv abbreviation
+Every document number starts with letters that tell what it is, then the year and a count.
+- {PURCHASING} **PO**: purchase order
+- {INVENTORY} **RR**: receiving report, a delivery received
+- {INVENTORY} **IS**: stock issuance, materials released
+- {INVENTORY} **ADJ**: stock adjustment, a correction of the count
+- {ACCOUNTING} **BL**: supplier bill. **DV**: payment voucher
+- {ACCOUNTING} **PB**: client billing. **CR**: collection receipt
+- {ACCOUNTING} **PCV**: petty cash voucher. **CA**: cash advance. **JV**: journal entry
+- {ACCOUNTING} **SC**: subcontract. **SCB**: subcontractor billing. **RM**: remittance
+- {HR} **MEMO**: memo or warning. **CON**: contract
+- {IMPLEMENTATION} **INC**: incident report
+- {POS} **SH**: store shift. **RT**: store return. **SRR**: store delivery
+- **JO**: job order. **MRF**: material request form
+
+# My account | bi-person
+
+## How do I change my password or photo?
+page: /profile | Open My profile
+find: password picture profile photo ilis usab
+1. Click your name at the top right, then **My profile**.
+2. For a photo, click the camera on your picture and choose one.
+3. For a password, type your current password, then the new one two times.
+4. Click **Save changes**.
+
+## I forgot my password
+find: forgot password reset nakalimot login sign in
+1. On the sign-in page, click **Forgot password?**
+2. Type your email and follow the link sent to you.
+No email? Check your spam folder, then ask an administrator.
+
+## How do I save my signature?
+page: /profile | Open My profile
+find: signature pirma sign approve cannot approve
+You need a saved signature before you can approve documents.
+1. Open **My profile** and go to **My signature**.
+2. Draw it in the box, or click **Upload a picture instead**.
+3. Click **Save signature**.
+It is printed on each document you approve.
+
+## How do I turn on the sign-in code?
+page: /profile | Open My profile
+find: authenticator code security second step otp lost phone
+1. Open **My profile** and go to **Second step at sign-in**.
+2. Use an authenticator app on your phone, or a code by email.
+3. Type the code it shows and click **Turn on**.
+Lost your phone? An administrator can reset your sign-in code in Users.
+
+# My HR | bi-person-badge
+
+## How do I file a leave?
+page: /MyHR | Open My HR
+find: leave absent vacation sick bakasyon sakit file request
+1. Open **My HR** and click **File leave**.
+2. Choose the kind of leave, the dates and the reason. Tick **Half day** for a half day.
+3. Send it. The Operations Manager, HR or your Project Manager approves it.
+Attach the medical certificate for a sick leave. While a leave is still waiting, you can cancel it yourself. After that, ask HR.
+
+## How do I file overtime or night differential?
+page: /MyHR | Open My HR
+find: ot overtime night diff gabii extra hours
+1. Open **My HR** and click **Overtime / night diff.**
+2. Type the date, the overtime hours, the night hours (10 PM to 6 AM) and the reason or project.
+3. Click **File**.
+Only approved overtime is paid.
+
+## How do I ask for a loan or cash advance?
+page: /MyHR | Open My HR
+find: loan cash advance utang bale vale hulam
+1. Open **My HR** and click **Loan or cash advance**.
+2. Type your employee ID and click **Find**.
+3. Choose **Loan** or **Cash advance**, then type the amount and the reason.
+4. For a loan, type how many times you will pay. It is the number of payments, not pesos.
+The Project Manager, the Operations Manager and the General Manager approve it. HR then releases the money.
+
+## Where is my payslip?
+page: /MyHR | Open My HR
+find: payslip sweldo salary suweldo pay slip
+Open **My HR**. Each cut-off is under Payslips. Click **View** to open or print it.
+It shows only after the payroll of that cut-off is locked.
+
+## What if an employee has no login?
+find: no account request form company id website walay account worker site
+They can file leave, overtime, a loan or a cash advance without signing in.
+1. Open **/employee-requests** on the company website.
+2. Type the employee ID and click **Find**.
+3. Choose the request, fill it in and send it.
+
+# Approvals | bi-patch-check
+
+## How do I approve or return a document?
+find: approve sign approval aprobar return revision pirma uyon
+1. Click the bell, or open **Approvals** in the menu.
+2. Check the details of the document.
+3. Click **Approve**, or **Return (Revision)** and type what should be changed.
+Material requests, leave, overtime and loans are approved on their own pages. The bell takes you there.
+! You need a saved signature first. See "How do I save my signature?"
+
+## Who approves each document?
+find: approver flow sequence kinsa order steps process
+- Quotation: Operations Manager checks, then the General Manager approves.
+- Material request (MRF): Project Manager or Operations Manager, then the QS notes it.
+- Canvass: Operations Manager, then General Manager, then Finance or Purchasing when it is processed.
+- Billing request from the site: Project Manager, then Operations Manager, then the client signs.
+- Loan or cash advance: Project Manager, Operations Manager, then General Manager. The General Manager can approve at any step.
+- Leave and overtime: any one of the people set for it, such as the Project Manager, Operations Manager or HR.
+- Payment voucher: General Manager.
+The steps follow the positions on the organizational chart. An administrator sees who holds each one in **Approval Summary**.
+
+# Messages | bi-chat-dots
+
+## How do I send a message?
+page: /Messages | Open Messages
+find: chat message text group mensahe send file
+1. Click the chat button at the top, or open **Messages**.
+2. Choose a person, or make a group.
+3. Type your message and send it. You can also send pictures and files up to 10 MB.
+
+# Sales | bi-megaphone
+
+## How do I add a prospect?
+need: SALES
+page: /Sales | Open Prospects
+find: prospect lead client possible sales add
+1. Open **Sales > Prospects** and click **Add prospect**.
+2. Fill in the client, what they need and the value, then save.
+3. Open the prospect to record each call, meeting or visit under **Record an activity**.
+
+## The prospect wants a quotation. What next?
+need: SALES
+page: /Sales | Open Prospects
+find: inquiry convert won lost quotation prospect
+1. Open the prospect and click **Make an inquiry**.
+2. Check the details and click **Make the inquiry**. It goes to Inquiry > Clients for pricing.
+3. When the client decides, click **Won** or **Lost**. Type the reason if it is lost.
+
+## How do I submit my sales report?
+need: SALES
+page: /Sales/Reports | Open Sales Reports
+find: weekly monthly report submit sales
+1. Open **Sales > Reports** and choose the period.
+2. The counts come from your recorded activities.
+3. Type what went well, the problems and the next steps.
+4. Click **Submit report**.
+
+# Inquiries and quotations | bi-inboxes
+
+## How do I add a client inquiry?
+need: INQUIRY
+page: /Clients | Open Clients
+find: client inquiry new add walk-in kliyente customer
+1. Click **New inquiry** at the top, or **Add inquiry** in Inquiry > Clients.
+2. Fill in the contact, the services needed and the project.
+3. Click **Save inquiry**.
+Requests from the company website appear here by themselves.
+
+## How do I make a quotation?
+need: INQUIRY
+page: /Quotations | Open Quotations
+find: quotation quote price presyo costing markup estimate
+1. In **Inquiry > Clients**, click **Create quotation** beside the inquiry.
+2. Open it and click **Add item** for each line. Type the description, quantity, unit and price.
+3. Type our cost for each line so you can see the profit. The client never sees the cost.
+4. Set the discount, VAT and terms, then click **Save quotation**.
+5. Click **Submit for approval**.
+
+## How do I send a quotation to the client?
+need: INQUIRY
+page: /Quotations | Open Quotations
+find: send email client quotation padala link accept
+1. Wait until the quotation is approved, then open it.
+2. Click **Send to client**, check the email address and the message, then click **Send email**.
+3. The client opens the link, then accepts and signs it, or declines it.
+Giving it by hand or by chat? Click **Mark as sent without email** and copy the client link.
+
+## The quotation is locked. How do I change it?
+need: INQUIRY
+page: /Quotations | Open Quotations
+find: locked edit change quotation revise draft withdraw usab
+- Waiting for approval: click **Withdraw to draft**.
+- Approved but not sent: click **Back to draft**.
+It must be approved again after the change.
+
+## How do I turn a quotation into a job order?
+need: INQUIRY
+page: /Quotations | Open Quotations
+find: job order create accepted convert project start
+1. Open the accepted quotation.
+2. Click **Create job order**.
+This step is for the people set for it, such as the QS or QA. Administrators can always do it.
+
+# Job orders | bi-diagram-3
+
+## How do I start a job order?
+need: IMPLEMENTATION
+page: /JobOrders | Open Job Orders
+find: start project jo prerequisites clear proceed permit jha begin
+1. Open the job order. Under **Prerequisites**, add what is needed, or click **Add the usual list**.
+2. Attach the papers under **Files** and mark each item complete.
+3. Click **Clear to proceed**. This is for the QS, QA or an administrator.
+4. Under status, click **Start / resume implementation**.
+
+## How do I add or transfer people on a job order?
+need: IMPLEMENTATION
+page: /JobOrders | Open Job Orders
+find: crew manpower workers add transfer tawo balhin trabahador
+1. Open the job order and go to **Crew**.
+2. Click **Add people**, tick the names and click **Add to crew**.
+3. To move someone, click **Transfer** beside the name and choose the other job order.
+A person is on one job order at a time. Their pay is charged to that job.
+
+## How do I post a site report?
+need: IMPLEMENTATION
+page: /JobOrders | Open Job Orders
+find: daily site report photo progress accomplishment update
+1. Open the job order and go to **Site reports**.
+2. Type the progress (%) of the whole job, the number of workers and what was done today.
+3. Write any problem and the plan for the next work day.
+4. Add the site photos and click **Post report**.
+
+## How do I request a billing from the site?
+need: IMPLEMENTATION
+page: /JobOrders | Open Job Orders
+find: progress billing request downpayment retention bill client site singil
+1. Post a site report with the progress first.
+2. Open the job order, go to **Client billing** and click **Bill progress**.
+3. Type the % to bill now and click **Send for approval**.
+4. The Project Manager approves, then the Operations Manager.
+5. Let the client sign the billing letter, then click **Attach signed letter**. It goes to Accounting.
+For the downpayment, click **Bill downpayment** and attach the signed letter. It goes straight to Accounting.
+The work does not wait for the client's payment.
+
+## How do I finish a job order?
+need: IMPLEMENTATION
+page: /JobOrders | Open Job Orders
+find: complete done finished close project human tapos
+Open the job order and click **Mark completed**.
+! This is the final status and can't be undone. The whole crew is released from the job.
+
+## How do I add a subcontractor?
+need: IMPLEMENTATION
+page: /Subcontractors | Open Subcontractors
+find: subcon subcontractor add contractor
+1. Open **Implementation > Subcontractors** and click **Add subcontractor**.
+2. Fill in the name, trade, TIN and tax, then save.
+3. To put them on a project, open the job order and click **Add subcontractor**.
+Their contract price and billings are in Accounting > Subcon Billings.
+
+## How do I update QA Monitoring?
+need: IMPLEMENTATION
+page: /QA | Open QA Monitoring
+find: qa monitoring progress mechanical civil ducts update
+1. Open **QA Monitoring** and click **Update today**.
+2. Change only the numbers that moved. Leave a trade empty or type X if it is not part of the project.
+3. If nothing else changed, tick **I checked every project today**.
+4. Save. To see an earlier day, choose the date and click **Show**.
+Billed and received amounts come from Accounting.
+
+# Safety | bi-cone-striped
+
+## How do I record a toolbox meeting or inspection?
+need: IMPLEMENTATION
+page: /Safety | Open Safety
+find: toolbox meeting inspection safety checklist
+1. Open **Safety > Overview**.
+2. Beside the job order, click **Toolbox meeting** or **Inspect**.
+3. Fill it in, add photos and save.
+Anything marked Not OK becomes a problem on the job order until it is fixed.
+
+## How do I report a hazard or an accident?
+need: IMPLEMENTATION
+page: /Safety/Incidents | Open Incident Reports
+find: accident injury hazard incident near miss aksidente disgrasya peligro
+- Something unsafe: open **Safety > Hazards** and click **Report hazard**.
+- An accident, injury or near miss: open **Safety > Incident Reports** and click **New incident report**.
+You can save an incident now and add the cause later. Click **Close report** when the correction is done.
+
+# Purchasing | bi-cart3
+
+## How do I request materials?
+page: /MaterialRequests | Open Material Requests
+find: mrf material request pangayo materyales order
+1. Open **Material Requests** and click **New request**.
+2. Choose the job order and when it is needed.
+3. Add each item with its quantity and unit. Not in the list? Type it under Description.
+4. Click **Send for approval**.
+You can change or cancel it before it is approved.
+
+## How do I compare supplier prices (canvass)?
+need: PURCHASING
+page: /Purchasing/Canvasses | Open Canvasses
+find: canvass compare supplier price quote barato
+1. Open the approved request and click **Start canvass**, or click **New canvass** in Canvasses.
+2. Click **Add supplier quote** and type each supplier's prices.
+3. The cheapest price is chosen for you. Click another price to choose that one.
+4. Click **Submit for approval**.
+5. Once it is noted and approved, click **Create purchase orders**.
+
+## How do I make a purchase order?
+need: PURCHASING
+page: /Purchasing/Procurements | Open Procurements
+find: po purchase order buy palit supplier
+1. Open **Purchasing > Procurements** and click **New purchase order**, or make it from an approved canvass.
+2. Choose the supplier, the job order and the terms, then add the items.
+3. Click **Save draft** while you work on it.
+4. Click **Place order** when it is final. Prices are fixed after that.
+
+## Why can't I place the purchase order?
+need: PURCHASING
+page: /Purchasing/Procurements | Open Procurements
+find: blocked place order pay before ordering cod payment
+Its terms are "Pay before ordering". The supplier must be paid first.
+1. Open the order and click **Request payment**.
+2. Wait for Accounting to release the payment voucher.
+3. Click **Place order**.
+
+## How do I add a supplier?
+need: PURCHASING
+page: /Purchasing/Suppliers | Open Suppliers
+find: supplier vendor add hardware upload list
+1. Open **Purchasing > Suppliers** and click **Add supplier**.
+2. Fill in the name, TIN, terms, VAT and withholding tax, then save.
+To hide a supplier you no longer use, click **Edit** and untick **Active**.
+
+# Inventory | bi-boxes
+
+## How do I add a material?
+need: INVENTORY
+page: /Inventory/Materials | Open Materials
+find: material item add new stock bag-o opening
+1. Open **Inventory > Materials** and click **Add material**.
+2. Type the name, unit, category and reorder level.
+3. Already on the shelf? Type the opening stock and its unit cost.
+4. Click **Save**.
+Stock on hand is never typed in. It changes through deliveries, issuances and adjustments.
+
+## Can I delete a material?
+need: INVENTORY
+page: /Inventory/Materials | Open Materials
+find: delete remove material papas tangtang test wrong
+Only an administrator can delete a material, and only one added by mistake.
+1. Click the material to open it.
+2. Click **Delete** and confirm.
+If it has deliveries or issuances, void those first. With an opening stock, adjustment or transfer it can't be deleted: click **Edit** and untick **Active** to hide it.
+
+## How do I receive a delivery?
+need: INVENTORY
+page: /Inventory/StockReceiving | Open Stock Receiving
+find: delivery receive rr stock dawat abot supplier receiving
+1. Open **Inventory > Stock Receiving** and click **Receive** beside the purchase order.
+2. Type the DR number, who received it and where it is delivered.
+3. Type the quantity received for each item. Use 0 for items that did not arrive.
+4. Attach the delivery receipt and click **Record delivery**.
+No purchase order? Click **Receive without PO**.
+
+## I entered a delivery twice or with a mistake
+need: INVENTORY
+page: /Inventory/StockReceiving | Open Stock Receiving
+find: void wrong delivery sayop twice doble cancel receiving
+1. Open the receiving report and click **Void**.
+2. Type the reason and click **Void delivery**. The stock is taken back out.
+3. Enter the delivery again, correctly.
+It can't be voided if some of that stock was already issued or adjusted.
+
+## How do I issue materials to a job?
+need: INVENTORY
+page: /Inventory/StockIssuance | Open Stock Issuance
+find: issue release materials gawas hatag job site withdraw
+1. Open **Inventory > Stock Issuance** and click **Issue materials**.
+2. Choose the job order and the location the stock comes from. Without a job order, it is an admin expense.
+3. Choose each material and type the quantity. The oldest batch is used first.
+4. Type who received it and click **Issue**.
+Made a mistake? Open it and click **Void**. The materials go back into stock.
+
+## The count is wrong. How do I correct the stock?
+need: INVENTORY
+page: /Inventory/StockAdjustment | Open Stock Adjustment
+find: adjust adj count physical kulang sobra damaged lost returned adjustment correct
+1. Open **Inventory > Stock Adjustment** and click **New adjustment**.
+2. Choose the material and the reason, such as physical count, damaged, lost or returned from a job site.
+3. Choose **Add** or **Remove** and type the quantity.
+4. Write a short note and save.
+
+## How do I move stock to another location?
+need: INVENTORY
+page: /Inventory/Transfers | Open Stock Transfer
+find: transfer move location manila mandaue warehouse balhin
+1. Open **Inventory > Stock Transfer**.
+2. Choose **From** and **To**.
+3. Choose each material and type the quantity.
+4. Click **Transfer**. Nothing is charged to a job order.
+
+## How do I add, issue or return a tool?
+need: INVENTORY
+page: /Inventory/ToolsAndEquipments | Open Tools & Equipment
+find: tool equipment gamit borrow hulam return uli quantity
+1. Open **Inventory > Tools & Equipment**. Click **Add tool** to register one, with its asset tag and quantity.
+2. To lend it, click **Issue**. Choose how many, the employee, the job order and the due date.
+3. When it comes back, click **Return** and type how many came back and their condition.
+The ⋯ button has **Edit** and **History**.
+
+## Can I delete a tool or vehicle?
+need: INVENTORY
+page: /Inventory/ToolsAndEquipments | Open Tools & Equipment
+find: delete remove tool vehicle papas tangtang retired
+Only an administrator can delete one, and only if it was added by mistake.
+1. Click the ⋯ button beside it, then **Delete**.
+If it was issued before, or has a checklist or repair, it can't be deleted. Edit it in Tools & Equipment and set its status to **Retired**.
+
+# Vehicles | bi-truck
+
+## How do I make a vehicle checklist?
+need: INVENTORY
+page: /Vehicles | Open Vehicle Checklist
+find: vehicle checklist guard driver car truck sakyanan odometer out in
+1. Open **Vehicles > Vehicle Checklist** and click **New checklist**.
+2. Choose the vehicle, and **Out** or **In**.
+3. Type the driver and the odometer.
+4. Answer every item with OK, Not OK or N/A, and add photos if needed.
+5. Let the driver sign, then click **Save checklist**.
+
+## How do I add or edit a vehicle?
+need: INVENTORY
+page: /Vehicles | Open Vehicle Checklist
+find: vehicle plate add edit car truck sakyanan
+Click **Add vehicle**, type the plate number and name, then save.
+To correct one, an administrator clicks the ⋯ button, then **Edit**.
+
+## How do I record a vehicle repair?
+need: INVENTORY
+page: /Vehicles/Repairs | Open Repairs & Expenses
+find: repair expense vehicle ayo guba mechanic parts cost
+1. Open **Vehicles > Repairs & Expenses** and click the vehicle.
+2. Click **Add repair**.
+3. Type what is broken, what was repaired and the cost of parts and labor.
+4. Attach the receipts and save.
+Only an administrator can remove a repair.
+
+# Human Resources | bi-people
+
+## How do I process payroll?
+need: HR
+page: /HR/PayrollPeriod | Open Payroll Periods
+find: payroll sweldo suweldo salary process cut-off cutoff pay unsaon
+1. **Payroll Periods:** click **New period** for the cut-off.
+2. **Time Logs:** check missing time-ins and time-outs, then click **Send to time sheet**.
+3. **Leave** and **Overtime:** make sure all requests are approved or rejected.
+4. **Time Sheets:** check the regular hours, overtime and lates, then click **Save**.
+5. **Pay Sheets:** check each person's pay and add incentives or other lines. Fix the rows that need attention.
+6. Click **Print & export** for the payslips, signature sheet and Excel file.
+7. Click **Lock payroll**. Payslips become final and loan balances go down.
+8. Accounting posts it in **Payroll Posting** and releases the net pay.
+! Steps 5 to 7 are only for the administrators allowed to open the pay sheets.
+
+## How do I correct a payroll that is already locked?
+need: PAYROLL
+page: /HR/PayrollPeriod | Open Payroll Periods
+find: unlock locked payroll wrong correct sayop
+1. If Accounting already posted it, ask them to click **Unpost** first.
+2. In **Payroll Periods**, click the ⋯ button, then **Unlock**.
+3. Correct the time sheet or pay sheet.
+4. Click **Lock payroll** again. Accounting can then post it again.
+
+## How do I add or remove a line on someone's pay?
+need: PAYROLL
+page: /HR/PaySheets | Open Pay Sheets
+find: incentive allowance deduction bonus add line pay sheet
+1. Open **Pay Sheets** and click the employee.
+2. Choose the type, then type the amount and description.
+3. Click **Add line**.
+It is only for this cut-off. For something deducted every cut-off, use Loans & Deductions.
+
+## How do I add an employee?
+need: HR
+page: /HR/Employees | Open Employees
+find: employee add new hire empleyado tawo bag-o
+People on the organizational chart are listed by themselves. Add only the others, such as site crews and drivers.
+1. Open **Human Resources > Employees** and click **Add employee**.
+2. Fill in the name, employee ID, position and payroll details, then save.
+The pay rate is set by an administrator.
+
+## What is the status code of an employee?
+need: HR
+page: /HR/Employees | Open Employees
+find: status code r regular pr probationary meaning unsa pasabot
+It is the short code printed on the pay sheet. For example, R means Regular and PR means Probationary.
+To change it, click **Edit** beside the employee and go to 02 Payroll.
+
+## Someone left the company. What do I do?
+need: HR
+page: /HR/Employees | Open Employees
+find: resign left remove employee inactive nihawa delete
+1. In **Employees**, click **Edit** and untick **Active**.
+2. Take them off the crew of their job order.
+3. Ask an administrator to mark them as resigned on the organizational chart and to remove their login.
+Don't delete someone with payroll records. Their history must stay.
+
+## How do I add a missing time-in or time-out?
+need: HR
+page: /HR/TimeLogs | Open Time Logs
+find: punch time in out missing biometric forgot nakalimot logs dtr
+1. Open **Time Logs** and click **Add punch**.
+2. Choose the employee and date, then type the time in or time out.
+3. Type the reason and click **Add**.
+
+## How do I upload the biometric file?
+need: HR
+page: /HR/TimeLogs | Open Time Logs
+find: biometric upload attendance deli zkteco file usb excel dtr
+1. Export the attendance record from the machine.
+2. Open **Time Logs** and click **Upload file**, then choose the file.
+3. Check the **Unmatched IDs** tab and link each ID to the right employee.
+Uploading the same file twice is safe. Saved punches are skipped.
+
+## How do I encode a leave or overtime form?
+need: HR
+page: /HR/Leave | Open Leave
+find: encode leave overtime form paper hr file
+- Leave: open **Leave**, fill in the form under **File leave** and click **File for approval**.
+- Overtime: open **Overtime**, click **Encode OT / night form**, fill it in and click **Send for approval**.
+Only approved leave and overtime count on the pay sheet.
+
+## How do I process a loan or cash advance?
+need: HR
+page: /HR/Loans | Open Loans & Deductions
+find: loan cash advance utang release bale deduct
+1. Open **Loans & Deductions** and click **New loan or cash advance**.
+2. Choose the employee and type the amount, the payment each cut-off and the first deduction.
+3. It goes to the Project Manager, the Operations Manager, then the General Manager.
+4. Once approved, click **Release** and attach the signed proof.
+It is then deducted every cut-off until it is paid.
+
+## How do I make a memo or written warning?
+need: HR
+page: /HR/Memos | Open Memos & Warnings
+find: memo warning notice explain nte discipline
+1. Open **Memos & Warnings** and click **New memo**, **Notice to explain** or **Written warning**.
+2. Write it and save. It is a draft, so nobody gets it yet.
+3. Click **Issue** to send it.
+The employee reads and signs it in My HR, or on paper.
+
+## How do I make a contract?
+need: HR
+page: /HR/Contracts | Open Contracts
+find: contract employee subcontractor kontrata sign
+1. Open **Contracts** and click **Employee contract** or **Subcontractor**.
+2. Fill in the details and click **Make the contract**. You can edit every word.
+3. Send it to an administrator to sign for the company.
+4. The other person signs by link, on screen or on paper.
+A contract that was already sent can't be changed. Cancel it and make a new one.
+
+## How do I do a performance appraisal?
+need: HR
+page: /HR/Evaluations | Open Evaluations
+find: appraisal evaluation performance grade rate score
+1. Open **Evaluations** and click **New appraisal**, or **Upload Excel**.
+2. Set the raters and their weights, then click **Save raters**.
+3. Each rater scores in **My Appraisals**.
+4. When all are done, click **Finish**.
+
+## How do I post a job opening?
+need: HR
+page: /HR/Jobs | Open Job Openings
+find: job opening hiring vacancy website applicant
+1. Open **Job Openings** and add the job with its duties and qualifications.
+2. Tick **Show on the website** and save.
+Applications are listed under **Applicants**.
+
+# Accounting | bi-calculator
+
+## How do I bill a client?
+need: ACCOUNTING
+page: /Accounting/Billing | Open Client Billing
+find: billing client progress downpayment retention singil invoice
+1. Open **Client Billing** and click **Set up** or **Open** beside the job order.
+2. Check the billing terms and click **Save terms**. This is done once per job.
+3. Click **Bill downpayment** or **New progress billing**.
+4. Type the % to date, save the draft and submit it for approval.
+5. Once approved, send it to the client or print it.
+
+## How do I record a client's payment?
+need: ACCOUNTING
+page: /Accounting/Collections | Open Collections
+find: collection payment client bayad or receipt 2307 dawat
+1. Open **Collections** and click **Record collection**.
+2. Choose the job order and tick the billings being paid.
+3. Type the amount settled and the tax withheld.
+4. Type the date, method, bank and OR number, then save.
+A cheque bounced? Open the collection and click **Void**.
+
+## How do I pay a supplier?
+need: ACCOUNTING
+page: /Accounting/Payables | Open Payables
+find: pay supplier bill voucher cheque check bayad dv payment
+1. In **Payables**, record the bill from its purchase order, or click **Enter bill**.
+2. Open the bill and click **Prepare payment**.
+3. Check the amount, the bank and the cheque, then click **Submit for approval**.
+4. The General Manager approves it.
+5. Open the voucher and click **Release payment**.
+
+## How do I record petty cash?
+need: ACCOUNTING
+page: /Accounting/PettyCash | Open Petty Cash
+find: petty cash voucher small expense resibo receipt pcv
+1. Open **Petty Cash** and click **Petty cash voucher**.
+2. Choose the fund, who was paid, the amount and what it is for.
+3. Choose the job order or office, attach the receipt and click **Record**.
+When the fund is low, click **Replenish**.
+
+## How do I give and liquidate a cash advance?
+need: ACCOUNTING
+page: /Accounting/PettyCash | Open Petty Cash
+find: cash advance liquidate liquidation receipts site purchase
+1. In **Petty Cash**, click **Cash advance**, fill it in and click **Give advance**.
+2. When the employee returns with receipts, open the advance and add each receipt.
+3. Type the cash returned. The rest can be paid now or deducted from pay.
+4. Click **Liquidate**.
+
+## How do I post the payroll to the books?
+need: ACCOUNTING
+page: /Accounting/Payroll | Open Payroll Posting
+find: payroll posting release net pay salary post sweldo
+1. Wait for the payroll to be locked, then open it in **Payroll Posting**.
+2. Check **Charge to** for each person. It follows the crew of the job orders.
+3. Click **Post payroll**.
+4. When the salaries are paid, click **Release net pay**.
+
+## How do I pay a subcontractor?
+need: ACCOUNTING
+page: /Accounting/SubconBillings | Open Subcon Billings
+find: subcontractor subcon billing pay bayad contract
+1. Open **Subcon Billings** and make the subcontract if there is none yet.
+2. Open it and click **Record progress billing**, or **Downpayment**.
+3. Type the % done to date and check the amount.
+4. Click **Post billing**, then **Prepare payment**.
+
+## It says the period is closed
+need: ACCOUNTING
+page: /Accounting/Closing | Open Closing
+find: closed period posting refused override reopen month
+That month was already closed, so nothing can be dated in it.
+1. Use a date in an open month, if that is correct.
+2. Otherwise, ask the General Manager to open the dates for a short time in **Closing**.
+
+## Which payments have no receipt yet?
+need: ACCOUNTING
+page: /Accounting/Receipts | Open Missing Receipts
+find: missing receipt resibo proof attach wala
+1. Open **Missing Receipts** and choose the month.
+2. Click **Attach** on each row and add a scan or clear photo.
+
+# Reports | bi-bar-chart-line
+
+## How do I print or save a report?
+need: REPORTS
+find: print pdf report download excel save
+1. Open the report and choose the dates.
+2. Click **Show**.
+3. Click **Print**. To save a file, choose "Save as PDF" as the printer.
+
+## Is a project making money?
+need: REPORTS
+page: /Reports/ProjectProfitability | Open Project Profitability
+find: profit project cost ganansya income kita margin loss lugi
+Open **Project Profitability**. It compares what was billed with the cost of each job.
+Click a job for its details. Early in a job the projected profit can look high, because costs are still coming in.
+
+# Store POS | bi-shop
+
+## How do I start the day and make a sale?
+need: POS
+page: /POS | Open Sell
+find: open shift sell sale cashier store baligya tindahan pos
+1. Open **Store POS > Sell**, count the drawer, type the amount and click **Open shift**.
+2. Scan or tap the items.
+3. Click **Pay**, choose how the customer pays and type the amount.
+4. Click **Complete sale**, then print the receipt.
+
+## How do I close my shift?
+need: POS
+page: /POS | Open Sell
+find: close shift end day count drawer z reading cashier
+1. Click **My shift**, then **Close shift**.
+2. Type how many of each bill and coin you counted.
+3. Click **Close shift**, then print the **Z reading**.
+! A closed shift can't be changed.
+
+## How do I void or return a sale?
+need: POS
+page: /POS/Sales | Open store sales
+find: void return refund wrong sale uli sayop
+1. Open **Store POS > Sales** and click the receipt number.
+2. Click **Void** if the whole sale was a mistake and the shift is still open.
+3. Click **Return items** if the customer brings items back.
+A supervisor must type their PIN.
+
+## How do I add items and change prices in the store?
+need: SUPERVISOR
+page: /POS/Products | Open Products & Prices
+find: product price item store presyo add change barcode
+1. Open **Store POS > Products & Prices** and click **New item**, or **Edit** to change a price.
+2. Type the name, unit and price. The price includes VAT.
+3. Click **Save**.
+For many items at once, click **Upload a list**.
+
+# Administration | bi-shield-lock
+
+## How do I give someone a login?
+need: ADMIN
+page: /users | Open Users
+find: account user create login invite activate new
+1. Add the person to the organizational chart with their email.
+2. Open **Users**, then the **Staff from org chart** tab.
+3. Click **Create account**. They get an email to set their password.
+
+## How do I change what a person or department can open?
+need: ADMIN
+page: /Admin/DepartmentAccess | Open Department Access
+find: access permission module tick hide page department user rights
+- For a department: open **Department Access**, tick the modules, open **Pages** to switch single pages off, then save.
+- For one person: open **Users**, click **Edit**, then **Choose modules for this person**.
+Administrators always open everything, except the pay pages kept for the people set for them.
+
+## How do I change who approves a document?
+need: ADMIN
+page: /Admin/ApprovalSummary | Open Approval Summary
+find: approver change position org chart approval steps assign
+The steps belong to positions on the organizational chart.
+1. Open **Approval Summary** to see who approves each document now.
+2. Change the positions of a step there, or edit the box on the organizational chart.
+Whoever holds the position approves once their login is active.
+
+## How do I post an announcement?
+need: ADMIN
+page: /Admin/Announcements | Open Announcements
+find: announcement popup pop-up memo post poster notice pahibalo
+1. Open **Announcements** and click **New announcement**.
+2. Type a title and message, or add a picture.
+3. Choose who sees it and, if you want, the dates.
+4. Click **Preview** to check it, then **Post**.
+You can see who pressed Okay.
+
+## Who changed or deleted a record?
+need: ADMIN
+page: /Admin/Trails | Open Audit Trail
+find: audit trail who changed deleted history kinsa log
+Open **Audit Trail**. Filter by date, person or kind of change, or search for a number or name.
+Each line shows the values before and after.
+
+## How do I download a backup?
+need: ADMIN
+page: /Admin/Data | Open Import & Backup
+find: backup download copy data import excel restore
+1. Open **Import & Backup** and click **Download backup**.
+2. Keep the file somewhere safe. It has pay and private data.
