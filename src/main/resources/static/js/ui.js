@@ -7,7 +7,7 @@
  *   - Sidebar collapse (desktop) and slide-in menu (mobile)
  *   - Breadcrumb in the top bar, read from <main data-section data-title>
  *   - <dialog> helpers: [data-open-dialog="id"], [data-close-dialog="id"], click outside to close
- *       [data-open-now] on a dialog opens it with the page
+ *       [data-open-now] on a dialog opens it with the page; [data-keep-open] ignores clicks outside it
  *   - Confirmation for any form with data-confirm="Message"
  *       optional: data-confirm-title, data-confirm-ok, data-confirm-tone="danger|success|primary"
  *   - Busy state on submit buttons, which also stops double submissions
@@ -73,7 +73,7 @@
     if (t.tagName === 'DIALOG' && t.open) {
       var r = t.getBoundingClientRect();
       var inside = event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
-      if (!inside) t.close('cancel');
+      if (!inside && !t.hasAttribute('data-keep-open')) t.close('cancel');
       return;
     }
 

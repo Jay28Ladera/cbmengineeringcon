@@ -276,6 +276,12 @@
         </div>
       </li>
 
+      <li th:if="${isAdmin}">
+        <a th:href="@{/Admin/Announcements}" class="sidebar-link" th:classappend="${activePage == 'announcements'} ? ' active'" title="Announcements">
+          <i class="bi bi-megaphone"></i><span class="sidebar-text">Announcements</span>
+        </a>
+      </li>
+
       <li class="sidebar-group" th:if="${isAdmin}">
         <button class="sidebar-link sidebar-group-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#cbmAdmin"
                 title="Administration" aria-controls="cbmAdmin"

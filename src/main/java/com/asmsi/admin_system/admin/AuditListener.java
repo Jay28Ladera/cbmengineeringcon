@@ -42,7 +42,7 @@ public class AuditListener implements PostInsertEventListener, PostUpdateEventLi
     static final char SEP = '\u001f';
 
     /** Never logged. */
-    private static final Set<String> SKIP = Set.of("AuditEntry", "PasswordResetToken", "StaffActivation", "AttachmentData", "PosHold", "LoginDevice");
+    private static final Set<String> SKIP = Set.of("AuditEntry", "PasswordResetToken", "StaffActivation", "AttachmentData", "PosHold", "LoginDevice", "AnnouncementAck");
     /** Logged as a count per save. */
     private static final Set<String> SUMMARY = Set.of("TimeEntry", "TimesheetRow", "PayrollResult", "JournalLine",
             "StockMovement", "AttendanceLog", "MarketPrice", "BiometricUser", "StatementLine", "PayLine", "DepreciationLine",

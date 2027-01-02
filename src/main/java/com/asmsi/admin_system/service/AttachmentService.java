@@ -47,6 +47,7 @@ public class AttachmentService {
         ADVANCE("Cash advance", AccessModule.ACCOUNTING, "/Accounting/PettyCash/advance/%d", "Official receipt", "Liquidation form", "Other"),
         COLLECTION("Collection", AccessModule.ACCOUNTING, "/Accounting/Collections/%d", "Official receipt issued", "Deposit slip", "Cheque copy", "Signed 2307", "Other"),
         JOURNAL("Journal entry", AccessModule.ACCOUNTING, "/Accounting/Journal/%d", "Supporting document", "Official receipt", "Other"),
+        ANNOUNCE("Announcement", null, "/Admin/Announcements", "Picture"),
         ASSET("Fixed asset", AccessModule.ACCOUNTING, "/Accounting/FixedAssets/%d", "Invoice / OR", "Registration / title", "Photo", "Other");
 
         private final String label, path;
@@ -126,6 +127,7 @@ public class AttachmentService {
     public boolean isAccounting(String type) { return owner(type).getModule() == AccessModule.ACCOUNTING; }
 
     public boolean canOpen(User u, Owner o) {
+        if (o == Owner.ANNOUNCE) return u != null && AccessService.isAdminRole(u.getRole()); // readers get the picture from the pop-up
         return u != null && (o.getModule() == null || access.forUser(u).can(o.getModule())
                 || o == Owner.LEAVE && flows.canOrAdmin(u, FlowService.Step.LEAVE_APPROVE) // the approver checks the certificate
                 || o == Owner.BILLREQ && (access.forUser(u).can(AccessModule.ACCOUNTING) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_PM) || flows.canOrAdmin(u, FlowService.Step.BILLREQ_OM)));
