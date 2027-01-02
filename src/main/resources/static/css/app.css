@@ -1899,6 +1899,9 @@ html.ann-lock, html.ann-lock body { overflow: hidden !important; }
 .an-foot-left { margin-right: auto; }
 @media print { .ann-overlay { display: none !important; } }
 
+/* My HR: the PIN is shown as dots, without the browser offering to save it as a password */
+.pin-input { -webkit-text-security: disc; text-align: center; font-size: 1.25rem; letter-spacing: .3em; }
+
 /* Help page (help.html, js/help.js) */
 .hp { max-width: 820px; margin: 0 auto; }
 .hp-top { margin-bottom: 26px; }

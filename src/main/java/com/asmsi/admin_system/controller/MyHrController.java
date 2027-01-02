@@ -3,6 +3,7 @@ package com.asmsi.admin_system.controller;
 import com.asmsi.admin_system.entity.*;
 import com.asmsi.admin_system.payroll.*;
 import com.asmsi.admin_system.repository.*;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -64,19 +65,25 @@ public class MyHrController {
 
     @GetMapping
     @Transactional(readOnly = true)
-    public String page(@AuthenticationPrincipal User me, Model model) {
+    public String page(@AuthenticationPrincipal User me, @RequestParam(required = false) String pin, HttpSession session, Model model) {
         Employee e = mine(me);
         model.addAttribute("activePage", "my-hr");
         model.addAttribute("employee", e);
         if (e == null) return "my-hr";
         int year = LocalDate.now().getYear();
+        long paySeconds = pins.secondsLeft(me, session);
+        boolean show = paySeconds > 0; // the amounts are not put in the page otherwise
+        if (pin == null) pins.forgetNext(session);
+        model.addAttribute("paySeconds", paySeconds);
+        model.addAttribute("askPin", pin != null);
+        model.addAttribute("hasPin", pins.hasPin(me.getId()));
         List<Slip> slips = new ArrayList<>();
         int looked = 0;
         for (PayrollPeriod p : periods.findAllByOrderByStartDateDesc()) {
             if (!p.isLocked()) continue;
             if (++looked > 24) break; // about a year of cut-offs
             PayLine l = myLine(p, e);
-            if (l != null) slips.add(new Slip(p, l.grossPay, l.totalDeductions, l.netPay));
+            if (l != null) slips.add(show ? new Slip(p, l.grossPay, l.totalDeductions, l.netPay) : new Slip(p, null, null, null));
         }
         List<LeaveRow> leaves = new ArrayList<>();
         List<LeaveRequest> filed = leaveRequests.findTop50ByEmployeeIdOrderByStartDateDesc(e.getId());
@@ -105,11 +112,13 @@ public class MyHrController {
 
     @GetMapping("/payslip/{periodId}")
     @Transactional(readOnly = true)
-    public String payslip(@PathVariable Long periodId, @AuthenticationPrincipal User me, Model model) {
+    public String payslip(@PathVariable Long periodId, @AuthenticationPrincipal User me, HttpSession session, Model model) {
         Employee e = mine(me);
         PayrollPeriod p = periods.findById(periodId).orElse(null);
         PayLine l = e == null || p == null ? null : myLine(p, e);
         if (l == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!pins.isOpen(me, session)) return pins.ask("/MyHR/payslip/" + periodId, session);
+        model.addAttribute("paySeconds", pins.secondsLeft(me, session));
         model.addAttribute("period", p);
         model.addAttribute("pages", List.of(List.of(l)));
         model.addAttribute("settings", payroll.settings());
@@ -181,6 +190,33 @@ public class MyHrController {
     }
 
     @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.HrNotices notices;
+
+    // ---- the PIN in front of the amounts
+
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.PayPinService pins;
+
+    @PostMapping("/pin/{what}")
+    public String pin(@PathVariable String what, @AuthenticationPrincipal User me, @RequestParam(required = false) String pin, @RequestParam(required = false) String again,
+                      @RequestParam(required = false) String current, @RequestParam(required = false) String password, @RequestParam(required = false) String code,
+                      HttpSession session, RedirectAttributes ra) {
+        if (mine(me) == null) return "redirect:/MyHR";
+        try {
+            switch (what) {
+                case "enter" -> pins.enter(me, pin, session);
+                case "create" -> { pins.create(me, password, pin, again, session); ra.addFlashAttribute("success", "Your PIN is set."); }
+                case "change" -> { pins.change(me, current, pin, again, session); ra.addFlashAttribute("success", "Your PIN was changed."); }
+                case "code" -> { pins.sendCode(me, session); ra.addFlashAttribute("pinForm", "renew"); return "redirect:/MyHR?pin=1"; }
+                case "renew" -> { pins.renew(me, code, password, pin, again, session); ra.addFlashAttribute("success", "Your new PIN is set."); }
+                case "hide" -> { pins.hide(session); return "redirect:/MyHR"; }
+                default -> throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+            return "redirect:" + pins.takeNext(session);
+        } catch (IllegalArgumentException e) {
+            ra.addFlashAttribute("pinError", e.getMessage());
+            ra.addFlashAttribute("pinForm", what.equals("change") || what.equals("renew") ? what : "enter");
+            return "redirect:/MyHR?pin=1";
+        }
+    }
 
     private interface Action { String run(Employee e); }
 

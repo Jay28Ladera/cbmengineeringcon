@@ -39,6 +39,14 @@
       .page:last-child { page-break-after: auto; }
     }
   </style>
+  <script th:if="${paySeconds != null}" th:inline="javascript">
+    // The person's own payslip: asks for the PIN again when the time is up.
+    (function () {
+      var until = Date.now() + /*[[${paySeconds}]]*/ 0 * 1000;
+      function look() { if (Date.now() >= until) { document.body.hidden = true; location.reload(); until = Infinity; } }
+      setInterval(look, 1000); document.addEventListener("visibilitychange", look);
+    })();
+  </script>
 </head>
 <body>
   <div class="bar">

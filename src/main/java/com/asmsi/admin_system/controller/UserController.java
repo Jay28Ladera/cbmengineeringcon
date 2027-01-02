@@ -44,6 +44,8 @@ public class UserController {
     @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.service.LoginStepService stepService;
     @org.springframework.beans.factory.annotation.Autowired
+    private com.asmsi.admin_system.service.PayPinService payPins;
+    @org.springframework.beans.factory.annotation.Autowired
     private com.asmsi.admin_system.service.PositionStepService positionSteps;
     private final AuthUtil authUtil;
     private final AccessService accessService;
@@ -109,6 +111,7 @@ public class UserController {
         java.util.Map<Long, java.util.Set<String>> flowBy = flows.byUser();
         java.util.Set<Long> twoStep = new java.util.HashSet<>();
         loginSteps.findAll().forEach(t -> { if (t.isOn()) twoStep.add(t.userId); });
+        Set<Long> havePin = payPins.withPin();
         model.addAttribute("flowBy", flowBy);
         model.addAttribute("flowSteps", com.asmsi.admin_system.service.FlowService.Step.values());
         Map<Long, Set<String>> fromPosition = positionSteps.byUser();
@@ -134,6 +137,7 @@ public class UserController {
             d.put("flow", flowBy.getOrDefault(u.getId(), java.util.Set.of()));
             d.put("positionSteps", fromPosition.getOrDefault(u.getId(), Set.of()));
             d.put("twoStep", twoStep.contains(u.getId()));
+            d.put("payPin", havePin.contains(u.getId()));
             d.put("self", u.getId().equals(me));
             d.put("linked", n != null);
             d.put("position", n == null ? null : n.getTitle());
@@ -228,6 +232,7 @@ public class UserController {
         if (paymentApprovers.existsById(userId)) paymentApprovers.deleteById(userId);
         canvassSigners.deleteAll(canvassSigners.findByUserId(userId));
         stepService.turnOff(userId);
+        payPins.reset(userId);
         accessService.changed();
     }
 
@@ -250,6 +255,7 @@ public class UserController {
             @RequestParam(required = false, name = "modules") List<String> modules,
             @RequestParam(required = false, name = "pages") List<String> pages,
             @RequestParam(required = false) String pagesShown,
+            @RequestParam(defaultValue = "false") boolean resetPayPin,
             RedirectAttributes redirect) {
 
         User existing = userService.getUserById(id);
@@ -296,6 +302,7 @@ public class UserController {
         flows.assign(id, steps);
         positionSteps.sync();
         if (resetTwoStep) stepService.turnOff(id);
+        if (resetPayPin) payPins.reset(id);
 
         UserAccess ua = userAccess.findById(id).orElse(new UserAccess(id));
         ua.setFollowDepartment(followDepartment);

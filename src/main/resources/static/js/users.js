@@ -57,6 +57,8 @@
     var ts = document.getElementById('editTwoStepWrap');
     if (ts) { ts.hidden = !d.twoStep; document.getElementById('editResetTwoStep').checked = false; }
     var admin = document.getElementById('editAdmin');
+    var pp = document.getElementById('editPayPinWrap');
+    if (pp) { pp.hidden = !d.payPin; document.getElementById('editResetPayPin').checked = false; }
     admin.checked = !!d.admin;
     admin.disabled = !!(d.self && d.admin);           // can't remove your own admin rights
     document.getElementById('editAdminSelfNote').hidden = !(d.self && d.admin);

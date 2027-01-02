@@ -21,6 +21,7 @@ public class SignController {
     private final HrMemoCopyRepository copies;
     private final HrContractRepository contracts;
     private final HrPaperService paper;
+    @org.springframework.beans.factory.annotation.Autowired private com.asmsi.admin_system.service.PayPinService pins;
 
     public SignController(HrMemoRepository memos, HrMemoCopyRepository copies, HrContractRepository contracts, HrPaperService paper) {
         this.memos = memos; this.copies = copies; this.contracts = contracts; this.paper = paper;
@@ -60,10 +61,12 @@ public class SignController {
     }
 
     @GetMapping("/c/{token}")
-    public String contract(@PathVariable String token, @AuthenticationPrincipal User me, Model model, HttpServletResponse response) {
+    public String contract(@PathVariable String token, @AuthenticationPrincipal User me, Model model, HttpServletRequest request, HttpServletResponse response) {
         quiet(response);
         HrContract c = contracts.findByPublicToken(token).orElse(null);
         if (c == null || c.isDraft()) return none(model, response);
+        // It states the pay: someone else at this person's open account should not read it.
+        if (me != null && mine(me, c.employeeId) && !pins.isOpen(me, request.getSession())) return pins.ask("/c/" + token, request.getSession());
         if (c.seenAt == null && mine(me, c.employeeId)) { c.seenAt = LocalDateTime.now(); contracts.save(c); }
         model.addAttribute("c", c);
         model.addAttribute("signedIn", me != null);

@@ -34,15 +34,20 @@
 
           <div class="col-lg-6">
             <section class="panel h-100">
-              <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Payslips</h2></div>
+              <div class="panel-header"><h2 class="panel-title"><i class="bi bi-receipt"></i>Payslips</h2>
+                <div class="d-flex gap-2" th:if="${hasPin or !#lists.isEmpty(slips)}" th:attr="data-pay-seconds=${paySeconds}">
+                  <button type="button" class="btn btn-sm btn-outline" data-open-dialog="payPin" data-pay-hidden th:hidden="${paySeconds > 0}"><i class="bi bi-eye"></i>Show amounts</button>
+                  <button type="button" class="btn btn-sm btn-ghost" data-open-dialog="payPinChange" data-pay-open th:hidden="${paySeconds <= 0}">Change PIN</button>
+                  <form th:action="@{/MyHR/pin/hide}" method="post" data-pay-open th:hidden="${paySeconds <= 0}"><button type="submit" class="btn btn-sm btn-outline"><i class="bi bi-eye-slash"></i>Hide</button></form>
+                </div></div>
               <div class="table-wrap" th:unless="${#lists.isEmpty(slips)}"><table class="data-table">
                 <thead><tr><th>Cut-off</th><th class="money">Gross</th><th class="money">Deductions</th><th class="money">Net pay</th><th class="actions"></th></tr></thead>
                 <tbody><tr th:each="s : ${slips}">
                   <td th:text="${s.period().label}"></td>
-                  <td class="money" th:text="${#numbers.formatDecimal(s.gross(), 1, 'COMMA', 2, 'POINT')}"></td>
-                  <td class="money" th:text="${#numbers.formatDecimal(s.deductions(), 1, 'COMMA', 2, 'POINT')}"></td>
-                  <td class="money fw-semibold" th:text="${'₱' + #numbers.formatDecimal(s.net(), 1, 'COMMA', 2, 'POINT')}"></td>
-                  <td class="actions"><a class="btn btn-sm btn-outline" target="_blank" rel="noopener" th:href="@{/MyHR/payslip/{id}(id=${s.period().id})}">View</a></td>
+                  <td class="money" data-pay th:text="${s.gross() == null ? '••••••' : #numbers.formatDecimal(s.gross(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="money" data-pay th:text="${s.deductions() == null ? '••••••' : #numbers.formatDecimal(s.deductions(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="money fw-semibold" data-pay th:text="${s.net() == null ? '••••••' : '₱' + #numbers.formatDecimal(s.net(), 1, 'COMMA', 2, 'POINT')}"></td>
+                  <td class="actions"><a class="btn btn-sm btn-outline" data-full-load th:target="${paySeconds > 0 ? '_blank' : null}" rel="noopener" th:href="@{/MyHR/payslip/{id}(id=${s.period().id})}">View</a></td>
                 </tr></tbody>
               </table></div>
               <div class="empty-state" th:if="${#lists.isEmpty(slips)}"><h3>No payslips yet</h3><p>A payslip shows here once the payroll for the cut-off is final.</p></div>
@@ -84,6 +89,54 @@
           <div class="empty-state" th:if="${#lists.isEmpty(ot)}"><h3>No overtime</h3></div>
         </section>
 
+        <!-- The PIN in front of the amounts -->
+        <dialog class="app-dialog app-dialog-sm" id="payPin" aria-labelledby="payPinTitle" th:attr="data-open-now=${askPin and paySeconds <= 0 and pinForm != 'renew' and pinForm != 'change' ? 'now' : null}">
+          <form th:if="${hasPin}" th:action="@{/MyHR/pin/enter}" method="post" autocomplete="off">
+            <header class="dialog-header"><h2 id="payPinTitle">Enter your PIN</h2><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="payPin"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body">
+              <label class="form-label" for="pp1">6-digit PIN for your pay</label>
+              <input id="pp1" name="pin" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin data-pin-send required />
+              <div class="text-danger small mt-2" role="alert" th:if="${pinError}" th:text="${pinError}"></div>
+            </div>
+            <footer class="dialog-footer"><button type="submit" class="btn btn-ghost me-auto" formnovalidate th:formaction="@{/MyHR/pin/code}">Forgot PIN?</button><button type="submit" class="btn btn-primary">Show</button></footer>
+          </form>
+          <form th:unless="${hasPin}" th:action="@{/MyHR/pin/create}" method="post" autocomplete="off">
+            <header class="dialog-header"><h2 id="payPinTitle">Create your PIN</h2><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="payPin"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="row g-3">
+              <p class="col-12 form-hint mb-0">Your pay stays hidden until you type this PIN. Don't share it.</p>
+              <div class="col-12"><label class="form-label" for="pc1">Your portal password</label><input id="pc1" type="password" name="password" class="form-control" autocomplete="off" required /></div>
+              <div class="col-6"><label class="form-label" for="pc2">New PIN (6 digits)</label><input id="pc2" name="pin" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-6"><label class="form-label" for="pc3">Type it again</label><input id="pc3" name="again" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-12 text-danger small" role="alert" th:if="${pinError}" th:text="${pinError}"></div>
+            </div></div>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="payPin">Cancel</button><button type="submit" class="btn btn-primary">Save PIN</button></footer>
+          </form>
+        </dialog>
+        <dialog class="app-dialog app-dialog-sm" id="payPinChange" aria-labelledby="payPinChangeTitle" th:if="${hasPin}" th:attr="data-open-now=${pinForm == 'change' ? 'now' : null}">
+          <form th:action="@{/MyHR/pin/change}" method="post" autocomplete="off">
+            <header class="dialog-header"><h2 id="payPinChangeTitle">Change your PIN</h2><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="payPinChange"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="row g-3">
+              <div class="col-12"><label class="form-label" for="ph1">Current PIN</label><input id="ph1" name="current" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-6"><label class="form-label" for="ph2">New PIN (6 digits)</label><input id="ph2" name="pin" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-6"><label class="form-label" for="ph3">Type it again</label><input id="ph3" name="again" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-12 text-danger small" role="alert" th:if="${pinError}" th:text="${pinError}"></div>
+            </div></div>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="payPinChange">Cancel</button><button type="submit" class="btn btn-primary">Change PIN</button></footer>
+          </form>
+        </dialog>
+        <dialog class="app-dialog app-dialog-sm" id="payPinRenew" aria-labelledby="payPinRenewTitle" th:if="${hasPin and pinForm == 'renew'}" data-open-now>
+          <form th:action="@{/MyHR/pin/renew}" method="post" autocomplete="off">
+            <header class="dialog-header"><h2 id="payPinRenewTitle">Make a new PIN</h2><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="payPinRenew"><i class="bi bi-x-lg"></i></button></header>
+            <div class="dialog-body"><div class="row g-3">
+              <div class="col-12"><label class="form-label" for="pr1">The code we emailed you</label><input id="pr1" name="code" class="form-control" inputmode="numeric" autocomplete="one-time-code" maxlength="6" data-pin required /></div>
+              <div class="col-12"><label class="form-label" for="pr2">Your portal password</label><input id="pr2" type="password" name="password" class="form-control" autocomplete="off" required /></div>
+              <div class="col-6"><label class="form-label" for="pr3">New PIN (6 digits)</label><input id="pr3" name="pin" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-6"><label class="form-label" for="pr4">Type it again</label><input id="pr4" name="again" class="form-control pin-input" inputmode="numeric" autocomplete="off" maxlength="6" data-pin required /></div>
+              <div class="col-12 text-danger small" role="alert" th:if="${pinError}" th:text="${pinError}"></div>
+            </div></div>
+            <footer class="dialog-footer"><button type="button" class="btn btn-ghost" data-close-dialog="payPinRenew">Cancel</button><button type="submit" class="btn btn-primary">Save PIN</button></footer>
+          </form>
+        </dialog>
         <dialog class="app-dialog app-dialog-sm" id="myLeave" aria-labelledby="myLeaveTitle">
           <form th:action="@{/MyHR/leave}" method="post" data-leave-check th:attr="data-leave=${filingJson}">
             <header class="dialog-header"><div><h2 id="myLeaveTitle">File leave</h2></div><button class="dialog-close" type="button" aria-label="Close" data-close-dialog="myLeave"><i class="bi bi-x-lg"></i></button></header>

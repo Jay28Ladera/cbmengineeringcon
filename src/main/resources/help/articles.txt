@@ -123,8 +123,20 @@ The Project Manager, the Operations Manager and the General Manager approve it. 
 ## Where is my payslip?
 page: /MyHR | Open My HR
 find: payslip sweldo salary suweldo pay slip
-Open **My HR**. Each cut-off is under Payslips. Click **View** to open or print it.
+1. Open **My HR**. Each cut-off is under Payslips.
+2. Click **Show amounts** and type your PIN. The first time, you create the PIN with your portal password.
+3. Click **View** to open or print a payslip.
 It shows only after the payroll of that cut-off is locked.
+
+## What is the PIN for my pay, and what if I forget it?
+page: /MyHR | Open My HR
+find: pin code payslip hide amounts dots sweldo salary rate forgot pin nakalimot tago private contract
+Your pay and your contract stay hidden until you type your own 6-digit PIN. They are hidden again after 5 minutes.
+1. Forgot it? Click **Show amounts**, then **Forgot PIN?** A code goes to your email.
+2. Type the code, your portal password and a new PIN.
+- No email? Ask an administrator to reset it.
+- {ADMIN} To reset it: open **Users**, edit the person and tick **Reset their payslip PIN**.
+! After 5 wrong tries, wait 15 minutes. Never share your PIN or password.
 
 ## What if an employee has no login?
 find: no account request form company id website walay account worker site
