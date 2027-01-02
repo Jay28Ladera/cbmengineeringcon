@@ -34,7 +34,7 @@
             <td class="text-nowrap text-end"><a class="btn btn-sm btn-outline" th:if="${navOff == null or !navOff.contains('/Vehicles/Repairs')}" th:href="@{/Vehicles/Repairs/{id}(id=${t.id},check=${c != null and c.badCount > 0 ? c.id : null})}"><i class="bi bi-wrench"></i>Repairs</a>
               <a class="btn btn-sm btn-primary" th:href="@{/Vehicles/check(vehicle=${t.id})}" th:text="${c != null and c.out ? 'Check in' : 'Check out'}"></a>
               <div class="dropdown d-inline-block" th:if="${isAdmin}">
-                <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" aria-label="More"><i class="bi bi-three-dots"></i></button>
+                <button class="btn btn-sm btn-ghost btn-icon" type="button" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-label="More"><i class="bi bi-three-dots"></i></button>
                 <ul class="dropdown-menu dropdown-menu-end">
                   <li><button class="dropdown-item" type="button" data-fill="vehDialog" th:attr="data-title=${'Edit ' + t.tag},data-action=@{/Vehicles/{id}/edit(id=${t.id})},data-f-tag=${t.tag},data-f-name=${t.name},data-f-brand-model=${t.brandModel},data-f-office-id=${t.officeId}"><i class="bi bi-pencil"></i>Edit</button></li>
                   <li><form th:action="@{/Vehicles/{id}/delete(id=${t.id})}" method="post" th:attr="data-confirm=${'Delete ' + t.tag + ' ' + t.name + '? This cannot be undone. Only for items added by mistake.'}" data-confirm-tone="danger" data-confirm-ok="Delete"><button class="dropdown-item text-danger" type="submit"><i class="bi bi-trash"></i>Delete</button></form></li>
