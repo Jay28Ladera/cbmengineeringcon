@@ -1363,7 +1363,10 @@ dialog.lightbox[open] { display: flex; align-items: center; justify-content: cen
 .cw-launcher .cw-badge { top: -2px; right: -2px; }
 .cw-badge { position: absolute; min-width: 20px; height: 20px; padding: 0 6px; border: 2px solid #fff; border-radius: 999px; background: var(--red); color: #fff; font-size: .66rem; font-weight: 700; line-height: 16px; text-align: center; }
 .cw-badge[hidden] { display: none; }
-.cw-heads { display: flex; flex-direction: column-reverse; gap: 10px; align-items: center; }
+.cw-side { pointer-events: none; } /* its box lies over the help button */
+.cw-side > * { pointer-events: auto; }
+.cw-heads { display: flex; flex-direction: column-reverse; gap: 10px; align-items: center; margin-bottom: 58px; } /* above the help button */
+.cw-heads:empty, body:has(.pos) .cw-heads { margin-bottom: 0; }
 .cw-head { position: relative; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: 0 3px 10px rgba(11,21,36,.22); cursor: pointer; animation: cw-pop .32s cubic-bezier(.2,1.4,.4,1); }
 .cw-head .cw-badge { top: -3px; right: -3px; }
 .cw-head-x { position: absolute; top: -6px; left: -6px; width: 20px; height: 20px; border: 0; border-radius: 50%; background: #fff; color: var(--steel-700); font-size: .7rem; display: none; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.2); }
@@ -1567,12 +1570,12 @@ dialog.lightbox[open] { display: flex; align-items: center; justify-content: cen
 /* The POS till keeps its corner for the cart: chat stays in the top bar there. */
 body:has(.pos) .cw-side { display: none; }
 /* "Report a problem", above the chat button on every page. */
-.report-fab { position: fixed; right: 27px; bottom: 92px; z-index: 1040; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--red-600, #c8102e); border: 1px solid var(--steel-300); box-shadow: 0 4px 12px rgba(11,21,36,.18); font-size: 1.1rem; }
-.report-fab:hover { background: var(--steel-100); }
-.report-fab:focus-visible { outline: 3px solid var(--steel-300); outline-offset: 3px; }
-body:has(.pos) .report-fab { display: none; }
-@media (max-width: 576px) { .report-fab { right: 19px; bottom: 78px; } }
-@media print { .report-fab { display: none !important; } }
+.help-fab { position: fixed; right: 27px; bottom: 92px; z-index: 1040; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #fff; color: var(--navy-800); border: 1px solid var(--steel-300); box-shadow: 0 4px 12px rgba(11,21,36,.18); font-size: 1.1rem; }
+.help-fab:hover { background: var(--steel-100); }
+.help-fab:focus-visible { outline: 3px solid var(--steel-300); outline-offset: 3px; }
+body:has(.pos) .help-fab { display: none; }
+@media (max-width: 576px) { .help-fab { right: 19px; bottom: 78px; } }
+@media print { .help-fab { display: none !important; } }
 
 /* Employee request form: details found by company ID, and leave days left */
 .request-who { padding: 14px 16px; margin-bottom: 18px; border: 1px solid var(--steel-200); border-radius: var(--radius-sm); background: var(--steel-50); }
@@ -1915,3 +1918,34 @@ html.ann-lock, html.ann-lock body { overflow: hidden !important; }
 .hp-none > .bi { font-size: 1.7rem; color: var(--steel-400); }
 .hp-none p { margin: 8px 0 16px; }
 .topbar a.bell-button { text-decoration: none; }
+
+/* CBM Help, the chat at the lower right (fragments/header.html, js/help.js) */
+.hc { position: fixed; right: 24px; bottom: 92px; z-index: 1047; width: 380px; height: min(600px, calc(100vh - 116px)); display: flex; flex-direction: column; overflow: hidden; background: #fff; border: 1px solid var(--steel-200); border-radius: 10px; box-shadow: 0 12px 34px rgba(11, 21, 36, .18); }
+.hc[hidden] { display: none; }
+.hc-head { display: flex; align-items: center; gap: 9px; padding: 11px 10px 11px 16px; background: var(--navy-900); color: #fff; }
+.hc-head h2 { flex: 1; margin: 0; font-size: 1rem; font-weight: 600; color: #fff; }
+.hc-close { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: #fff; }
+.hc-close:hover { background: var(--navy-700); }
+.hc-close:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.hc-log { position: relative; flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; overflow-y: auto; overscroll-behavior: contain; padding: 14px; background: var(--steel-50); outline-offset: -2px; }
+.hc-msg { max-width: 94%; padding: 10px 13px; border: 1px solid var(--steel-200); border-radius: 10px; background: #fff; font-size: .88rem; line-height: 1.5; overflow-wrap: anywhere; }
+.hc-msg.mine { align-self: flex-end; max-width: 84%; border-color: var(--navy-800); background: var(--navy-800); color: #fff; }
+.hc-msg p { margin: 0 0 7px; }
+.hc-msg > div > p:last-child { margin-bottom: 0; }
+.hc-msg h3 { margin: 0 0 8px; font-size: .92rem; font-weight: 600; color: var(--navy-900); }
+.hc-msg .hp-answer { padding: 0; }
+.hc-msg .hp-step, .hc-msg .hp-point { padding-left: 24px; }
+.hc-msg .hp-step::before { left: 2px; }
+.hc-msg .hp-point::before { left: 7px; }
+.hc-more { margin-top: 12px; }
+.hc-more p { margin-bottom: 6px; font-size: .78rem; color: var(--steel-600); }
+.hc-chip { display: block; width: 100%; margin-top: 6px; padding: 8px 11px; border: 1px solid var(--steel-300); border-radius: 8px; background: #fff; color: var(--blue); font-size: .84rem; text-align: left; }
+.hc-chip:hover { background: var(--steel-50); }
+.hc-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hc-form { display: flex; gap: 8px; margin: 0; padding: 11px 14px 8px; border-top: 1px solid var(--steel-200); }
+.hc-form input { flex: 1; min-width: 0; }
+.hc-foot { display: flex; justify-content: space-between; gap: 12px; padding: 0 14px 11px; font-size: .8rem; }
+.hc-foot a { display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; color: var(--steel-700); text-decoration: none; }
+.hc-foot a:hover { text-decoration: underline; }
+@media (max-width: 576px) { .hc { inset: 0; width: auto; height: 100dvh; border: 0; border-radius: 0; } .hc-form input { font-size: 16px; } }
+@media print { .hc { display: none !important; } }

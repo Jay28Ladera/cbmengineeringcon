@@ -61,6 +61,19 @@
        th:attr="data-me=${myUserId},data-inbox=@{/Messages},data-sockjs=@{/webjars/sockjs-client/1.5.1/sockjs.min.js},data-stomp=@{/webjars/stomp-websocket/2.3.4/stomp.min.js},data-socket=@{/chat-ws}"></div>
 </header>
 <!-- Outside the top bar: its blur would pin a fixed button to the bar instead of the window. -->
-<a class="report-fab" th:if="${myUserId != null}" th:href="@{/Issues/new}" title="Report a problem" aria-label="Report a problem"><i class="bi bi-exclamation-triangle"></i></a>
+<th:block th:if="${myUserId != null}">
+<a class="help-fab" id="helpFab" th:href="@{/Help}" title="CBM Help" aria-label="CBM Help" aria-controls="helpChat" aria-expanded="false"><i class="bi bi-question-lg"></i></a>
+<!-- Ask a question, get the answer from the Help page (js/help.js). -->
+<section class="hc" id="helpChat" role="dialog" aria-labelledby="helpChatTitle" th:attr="data-help=@{/Help},data-messages=@{/Messages},data-report=@{/Issues/new}" hidden>
+  <header class="hc-head"><i class="bi bi-question-circle" aria-hidden="true"></i><h2 id="helpChatTitle">CBM Help</h2><button type="button" class="hc-close" id="helpChatClose" aria-label="Close help"><i class="bi bi-x-lg"></i></button></header>
+  <div class="hc-log" id="helpChatLog" role="log" aria-live="polite" tabindex="0" aria-label="Questions and answers"></div>
+  <form class="hc-form" id="helpChatForm" autocomplete="off">
+    <label class="visually-hidden" for="helpChatInput">Your question</label>
+    <input id="helpChatInput" class="form-control" maxlength="120" placeholder="Ask in English or Bisaya" />
+    <button type="submit" class="btn btn-primary" aria-label="Ask"><i class="bi bi-send"></i></button>
+  </form>
+  <footer class="hc-foot"><a th:href="@{/Issues/new}"><i class="bi bi-exclamation-triangle"></i>Report a problem</a><a th:href="@{/Help}"><i class="bi bi-list-ul"></i>All answers</a></footer>
+</section>
+</th:block>
 <div th:replace="~{fragments/letterhead :: print}"></div>
 </th:block>

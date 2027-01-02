@@ -38,7 +38,7 @@ Each person sees only the pages given to their department or to them.
 ## How do I report a problem?
 page: /Issues/new | Report a problem
 find: error issue bug sira guba problema sumbong report
-1. Click the warning button at the lower right of any page.
+1. Click the **CBM Help** button at the lower right of any page, then **Report a problem**.
 2. Choose the job order, if there is one, and the kind of problem.
 3. Type what happened and add photos.
 4. Tick **Urgent** if it can't wait, then click **Send report**.
